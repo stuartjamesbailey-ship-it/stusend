@@ -40,13 +40,13 @@ jobs:
         uses: google-github-actions/auth@v2
         with:
           credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
-          token_format: access_token
+
+      - uses: google-github-actions/setup-gcloud@v2
 
       # Both steps below are safe to repeat: they do nothing if it's already set up.
       - name: Make sure the hosting site exists
-        env:
-          TOKEN: ${{ steps.auth.outputs.access_token }}
         run: |
+          TOKEN=$(gcloud auth print-access-token)
           code=$(curl -s -o site.json -w '%{http_code}' -X POST \
             -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' -d '{}' \
             "https://firebasehosting.googleapis.com/v1beta1/projects/$PROJECT/sites?siteId=$SITE")
@@ -57,9 +57,8 @@ jobs:
           esac
 
       - name: Allow Google sign-in on the StuSend address
-        env:
-          TOKEN: ${{ steps.auth.outputs.access_token }}
         run: |
+          TOKEN=$(gcloud auth print-access-token)
           URL="https://identitytoolkit.googleapis.com/admin/v2/projects/$PROJECT/config"
           curl -sf -H "Authorization: Bearer $TOKEN" -H "x-goog-user-project: $PROJECT" "$URL" > cfg.json
           python3 - <<'PY'
