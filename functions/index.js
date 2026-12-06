@@ -73,7 +73,7 @@ const prepare = call({memory:'1GiB', timeoutSeconds:90}, async d => strip(await 
 async function loadCreds(uid){
   const [s, k] = await Promise.all([settingsRef(uid).get(), secretRef(uid).get()]);
   const st = s.exists ? s.data() : {};
-  return {settings:st, creds:{gmailAddress:st.gmailAddress, gmailAppPassword:k.exists ? k.data().gmailAppPassword : null}};
+  return {settings:st, creds:{gmailAddress:st.gmailAddress, gmailAppPassword:k.exists ? k.data().gmailAppPassword : null, smtpHost:st.smtpHost || null, smtpPort:st.smtpPort || null}};
 }
 
 const send = call({memory:'1GiB', timeoutSeconds:180}, async (d, user) => {
@@ -120,7 +120,7 @@ const send = call({memory:'1GiB', timeoutSeconds:180}, async (d, user) => {
 const getSettings = call({}, async (d, user) => {
   const [s, k] = await Promise.all([settingsRef(user.uid).get(), secretRef(user.uid).get()]);
   const st = s.exists ? s.data() : {};
-  return {kindleEmail:st.kindleEmail || '', gmailAddress:st.gmailAddress || '', defaultImages:st.defaultImages !== false,
+  return {kindleEmail:st.kindleEmail || '', gmailAddress:st.gmailAddress || '', defaultImages:st.defaultImages !== false, smtpHost:st.smtpHost || '', smtpPort:st.smtpPort || '',
     hasPassword:k.exists && !!k.data().gmailAppPassword, you:user.email};
 });
 
@@ -129,11 +129,16 @@ const saveSettings = call({}, async (d, user) => {
   const kindleEmail = String(d.kindleEmail || '').trim().toLowerCase();
   const gmailAddress = String(d.gmailAddress || '').trim().toLowerCase();
   if (kindleEmail && !isEmail(kindleEmail)) throw new X.UserError("The Kindle address doesn't look like an email address.");
-  if (gmailAddress && !isEmail(gmailAddress)) throw new X.UserError("The Gmail address doesn't look like an email address.");
-  await settingsRef(user.uid).set({kindleEmail, gmailAddress, defaultImages:d.defaultImages !== false, updatedAt:FieldValue.serverTimestamp()}, {merge:true});
+  if (gmailAddress && !isEmail(gmailAddress)) throw new X.UserError("The sending address doesn't look like an email address.");
+  const smtpHost = String(d.smtpHost || '').trim().toLowerCase().replace(/^smtps?:\/\//, '');
+  const smtpPort = smtpHost ? (parseInt(d.smtpPort, 10) || 587) : null;
+  if (smtpHost && !/^[a-z0-9.-]+\.[a-z]{2,}$/.test(smtpHost)) throw new X.UserError("The SMTP server should look like mail.example.com.");
+  const isGmail = /@(gmail|googlemail)\.com$/.test(gmailAddress);
+  await settingsRef(user.uid).set({kindleEmail, gmailAddress, smtpHost:smtpHost || null, smtpPort, defaultImages:d.defaultImages !== false, updatedAt:FieldValue.serverTimestamp()}, {merge:true});
   if (d.gmailAppPassword){
-    const pw = String(d.gmailAppPassword).replace(/\s+/g, '');
-    if (pw.length < 12) throw new X.UserError("That app password looks too short. It's 16 letters, shown in four groups.");
+    // Google shows app passwords in groups of four with spaces; other providers' passwords may contain real spaces
+    const pw = isGmail ? String(d.gmailAppPassword).replace(/\s+/g, '') : String(d.gmailAppPassword);
+    if (isGmail && pw.length < 12) throw new X.UserError("That app password looks too short. It's 16 letters, shown in four groups.");
     await secretRef(user.uid).set({gmailAppPassword:pw, updatedAt:FieldValue.serverTimestamp()});
   }
   if (d.clearPassword) await secretRef(user.uid).delete();
@@ -143,8 +148,8 @@ const saveSettings = call({}, async (d, user) => {
 /* ---------- test: check the Gmail login, optionally send a one-page book to the Kindle ---------- */
 const test = call({memory:'512MiB'}, async (d, user) => {
   const {settings, creds} = await loadCreds(user.uid);
-  await mail.verify(creds);
-  if (!d.toKindle) return {ok:true, message:'Gmail accepted the login.'};
+  const s = await mail.verify(creds);
+  if (!d.toKindle) return {ok:true, message:`${s.host} accepted the login.`};
   const now = new Date().toLocaleString('en-GB', {timeZone:'Europe/London', dateStyle:'medium', timeStyle:'short'});
   const r = await buildEpub({title:'StuSend test', author:'StuSend', html:`<p>If you can read this on your Kindle, StuSend is set up properly.</p><p>Sent ${now}.</p>`});
   await mail.sendToKindle(creds, {to:settings.kindleEmail, subject:'StuSend test', filename:'StuSend test.epub', buffer:r.buffer, contentType:'application/epub+zip'});

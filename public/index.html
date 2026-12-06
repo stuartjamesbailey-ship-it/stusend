@@ -115,7 +115,7 @@ a{color:var(--accent)}
 
   <!-- send -->
   <section id="v-send" class="hidden">
-    <div id="setup-nudge" class="msg info hidden">Add your Kindle address and Gmail details in <a href="#" data-goto="settings">Settings</a> before sending.</div>
+    <div id="setup-nudge" class="msg info hidden">Add your Kindle address and sending email details in <a href="#" data-goto="settings">Settings</a> before sending.</div>
     <div class="card">
       <div class="seg" id="seg">
         <button data-src="url" class="on">Link</button>
@@ -176,22 +176,38 @@ a{color:var(--accent)}
       <label class="switch"><span>Include pictures by default</span><input type="checkbox" id="s-img" checked><span class="tg"></span></label>
     </div>
     <div class="card">
-      <h2>Send from Gmail</h2>
-      <label class="f" for="s-gmail">Gmail address</label>
-      <input type="email" id="s-gmail" placeholder="you@gmail.com" autocapitalize="off">
-      <label class="f" for="s-pass">App password</label>
-      <input type="password" id="s-pass" placeholder="16 letters" autocomplete="new-password" autocapitalize="off">
+      <h2>Send from</h2>
+      <label class="f" for="s-gmail">Email address (Gmail or GMX)</label>
+      <input type="email" id="s-gmail" placeholder="you@gmx.com" autocapitalize="off">
+      <label class="f" for="s-pass" id="s-pass-label">Password</label>
+      <input type="password" id="s-pass" placeholder="" autocomplete="new-password" autocapitalize="off">
       <p class="hint" id="s-pass-state"></p>
-      <ol class="steps hint">
-        <li>An app password needs 2-Step Verification on the Google account.</li>
-        <li>Make one at <a href="https://myaccount.google.com/apppasswords" target="_blank" rel="noopener">myaccount.google.com/apppasswords</a> (call it StuSend) and paste it above.</li>
-        <li>On Amazon, add the Gmail address to your <b>Approved Personal Document Email List</b> (Content Library → Preferences → Personal Document Settings).</li>
-      </ol>
+      <div id="help-gmx" class="hidden">
+        <ol class="steps hint">
+          <li>In GMX webmail: Settings → POP3 &amp; IMAP → tick <b>Enable access to this account via POP3 and IMAP</b>, then Save. It's off by default.</li>
+          <li>Use your normal GMX password. If you've turned on two-factor login at GMX, make an application-specific password there instead.</li>
+          <li>On Amazon, add this address to your <b>Approved Personal Document Email List</b> (Content Library → Preferences → Personal Document Settings).</li>
+        </ol>
+      </div>
+      <div id="help-gmail" class="hidden">
+        <ol class="steps hint">
+          <li>Gmail needs an app password, not your normal one. Make it at <a href="https://myaccount.google.com/apppasswords" target="_blank" rel="noopener">myaccount.google.com/apppasswords</a> (needs 2-Step Verification; not offered on Advanced Protection accounts).</li>
+          <li>On Amazon, add this address to your <b>Approved Personal Document Email List</b> (Content Library → Preferences → Personal Document Settings).</li>
+        </ol>
+      </div>
+      <div id="help-ms" class="msg err hidden">Outlook and Hotmail no longer let apps send with a password, so they won't work here.</div>
+      <details style="margin-top:10px"><summary class="hint" style="cursor:pointer">Advanced: another mail server</summary>
+        <div class="row" style="margin-top:6px">
+          <input type="text" id="s-host" placeholder="SMTP server, e.g. mail.example.com" autocapitalize="off">
+          <input type="text" id="s-port" placeholder="587" inputmode="numeric" style="max-width:80px">
+        </div>
+        <p class="hint">Leave blank for Gmail and GMX; StuSend knows those.</p>
+      </details>
       <div class="actions">
         <button class="btn primary" id="s-save">Save</button>
       </div>
       <div class="actions">
-        <button class="btn ghost" id="s-test">Check Gmail login</button>
+        <button class="btn ghost" id="s-test">Check login</button>
         <button class="btn ghost" id="s-test-k">Send test book</button>
       </div>
       <div id="s-msg"></div>
@@ -421,15 +437,28 @@ function fillSettings(){
   $('s-gmail').value = s.gmailAddress || '';
   $('s-img').checked = s.defaultImages !== false;
   $('s-pass').value = '';
-  $('s-pass').placeholder = s.hasPassword ? '•••• saved (type to replace)' : '16 letters';
-  $('s-pass-state').textContent = s.hasPassword ? 'An app password is saved. It is never shown again or sent back to this page.' : '';
+  $('s-host').value = s.smtpHost || '';
+  $('s-port').value = s.smtpPort || '';
+  $('s-pass-state').textContent = s.hasPassword ? 'A password is saved. It is never shown again or sent back to this page.' : '';
+  providerHelp();
   needsSetup();
 }
+function providerHelp(){
+  const d = ($('s-gmail').value.split('@')[1] || '').toLowerCase().trim();
+  const gmail = /^(gmail|googlemail)\.com$/.test(d), gmx = /^gmx\./.test(d), ms = /^(outlook|hotmail|live|msn)\./.test(d);
+  $('help-gmail').classList.toggle('hidden', !gmail);
+  $('help-gmx').classList.toggle('hidden', !gmx);
+  $('help-ms').classList.toggle('hidden', !ms);
+  $('s-pass-label').textContent = gmail ? 'App password' : 'Password';
+  const saved = SETTINGS && SETTINGS.hasPassword;
+  $('s-pass').placeholder = saved ? '•••• saved (type to replace)' : gmail ? '16 letters' : '';
+}
+$('s-gmail').addEventListener('input', providerHelp);
 $('s-save').onclick = async () => {
   const b = $('s-save'); busy(b, true, 'Saving…'); show('s-msg');
   try {
-    const pw = $('s-pass').value.trim();
-    await call('saveSettings', {kindleEmail:$('s-kindle').value, gmailAddress:$('s-gmail').value, defaultImages:$('s-img').checked, gmailAppPassword:pw || undefined});
+    const pw = $('s-pass').value;
+    await call('saveSettings', {kindleEmail:$('s-kindle').value, gmailAddress:$('s-gmail').value, defaultImages:$('s-img').checked, gmailAppPassword:pw || undefined, smtpHost:$('s-host').value, smtpPort:$('s-port').value});
     SETTINGS = await call('getSettings'); fillSettings();
     show('s-msg', 'ok', 'Saved.' + (SETTINGS.kindleEmail && !/@(free\.)?kindle\.com$/.test(SETTINGS.kindleEmail) ? ' (That Kindle address doesn’t end in @kindle.com; double-check it.)' : ''));
   } catch(e){ show('s-msg', 'err', esc(errText(e))); }
