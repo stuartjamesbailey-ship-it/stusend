@@ -1,0 +1,85 @@
+# Deploys StuSend to the shared stutrack-4a248 Firebase project on every push to main.
+# Only StuSend's parts are deployed: its hosting site and its "stusend" functions codebase.
+# Its data lives in the shared (default) database under stusend/…, touched only by its functions (Admin SDK),
+# so no Firestore rules change here or in the StuTrack repo.
+name: Deploy StuSend
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+env:
+  PROJECT: stutrack-4a248
+  SITE: stusend-4a248
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install function dependencies
+        run: npm install --prefix functions --no-audit --no-fund
+
+      - name: Check and test
+        run: |
+          node --check functions/index.js
+          node --test test/*.test.js
+
+      - name: Authenticate to Google Cloud
+        id: auth
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          token_format: access_token
+
+      # Both steps below are safe to repeat: they do nothing if it's already set up.
+      - name: Make sure the hosting site exists
+        env:
+          TOKEN: ${{ steps.auth.outputs.access_token }}
+        run: |
+          code=$(curl -s -o site.json -w '%{http_code}' -X POST \
+            -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' -d '{}' \
+            "https://firebasehosting.googleapis.com/v1beta1/projects/$PROJECT/sites?siteId=$SITE")
+          case "$code" in
+            200) echo "Created hosting site $SITE" ;;
+            409) echo "Hosting site $SITE already exists" ;;
+            *) echo "Couldn't create the hosting site ($code):"; cat site.json; exit 1 ;;
+          esac
+
+      - name: Allow Google sign-in on the StuSend address
+        env:
+          TOKEN: ${{ steps.auth.outputs.access_token }}
+        run: |
+          URL="https://identitytoolkit.googleapis.com/admin/v2/projects/$PROJECT/config"
+          curl -sf -H "Authorization: Bearer $TOKEN" -H "x-goog-user-project: $PROJECT" "$URL" > cfg.json
+          python3 - <<'PY'
+          import json, os
+          site = os.environ['SITE']
+          cur = json.load(open('cfg.json')).get('authorizedDomains', [])
+          want = [f'{site}.web.app', f'{site}.firebaseapp.com']
+          new = cur + [d for d in want if d not in cur]
+          open('patch.json', 'w').write(json.dumps({'authorizedDomains': new}))
+          print('Already allowed' if new == cur else 'Adding ' + ', '.join(d for d in want if d not in cur))
+          PY
+          curl -sf -X PATCH -H "Authorization: Bearer $TOKEN" -H "x-goog-user-project: $PROJECT" -H 'Content-Type: application/json' \
+            -d @patch.json "$URL?updateMask=authorizedDomains" > /dev/null
+          rm -f cfg.json patch.json site.json
+
+      - name: Deploy (StuSend only)
+        run: >
+          npx --yes firebase-tools@latest
+          deploy
+          --project stutrack-4a248
+          --only "hosting:stusend-4a248,functions:stusend"
+          --non-interactive
+          --force

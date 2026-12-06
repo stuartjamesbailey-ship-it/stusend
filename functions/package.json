@@ -1,0 +1,20 @@
+{
+  "name": "stusend-functions",
+  "description": "StuSend: turn links, pasted text and documents into Kindle-friendly EPUBs and email them to Send to Kindle",
+  "main": "index.js",
+  "private": true,
+  "engines": {
+    "node": "22"
+  },
+  "dependencies": {
+    "@mozilla/readability": "^0.5.0",
+    "firebase-admin": "^12.7.0",
+    "firebase-functions": "^6.1.1",
+    "jsdom": "^25.0.1",
+    "jszip": "^3.10.1",
+    "mammoth": "^1.8.0",
+    "marked": "^14.1.4",
+    "nodemailer": "^6.9.16",
+    "sharp": "^0.33.5"
+  }
+}

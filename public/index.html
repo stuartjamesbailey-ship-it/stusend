@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>StuSend</title>
+<meta name="theme-color" content="#1f2a2e">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="StuSend">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#f4efe4; --card:#fffdf8; --ink:#1f2a2e; --muted:#6b6a63; --line:#e3dccb;
+  --accent:#d2691e; --accent-soft:#fbe9da; --ok:#2f6b3a; --ok-soft:#e1efe0; --err:#9b2a1f; --err-soft:#f8e1dc;
+  --r:14px; --serif:"Literata",Georgia,serif; --sans:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.45;-webkit-text-size-adjust:100%}
+button,input,textarea,select{font:inherit;color:inherit}
+header{position:sticky;top:0;z-index:5;background:rgba(244,239,228,.94);backdrop-filter:blur(8px);padding:calc(10px + env(safe-area-inset-top)) 16px 8px}
+.top{max-width:680px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.brand{display:flex;align-items:center;gap:9px;font-family:var(--serif);font-size:22px;font-weight:600;letter-spacing:-.01em}
+.brand img{width:30px;height:30px;border-radius:8px}
+.who{font-size:12px;color:var(--muted);text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:45%}
+nav.tabs{max-width:680px;margin:8px auto 0;display:flex;gap:4px;background:#e8e1d1;border-radius:12px;padding:4px}
+nav.tabs button{flex:1;border:0;background:none;padding:8px;border-radius:9px;font-weight:500;color:var(--muted);cursor:pointer}
+nav.tabs button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.08)}
+main{max-width:680px;margin:0 auto;padding:6px 16px calc(40px + env(safe-area-inset-bottom))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px;margin:12px 0}
+.card h2{font-size:12px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);margin:0 0 10px;font-weight:600}
+.seg{display:flex;gap:6px;margin-bottom:12px}
+.seg button{flex:1;border:1px solid var(--line);background:none;border-radius:10px;padding:9px 6px;cursor:pointer;font-weight:500;color:var(--muted)}
+.seg button.on{border-color:var(--ink);color:var(--ink);background:#fff}
+label.f{display:block;font-size:13px;color:var(--muted);margin:10px 0 4px}
+input[type=text],input[type=url],input[type=email],input[type=password],textarea{width:100%;border:1px solid var(--line);background:#fff;border-radius:10px;padding:11px 12px;outline:none;font-size:16px}
+input:focus,textarea:focus{border-color:var(--ink)}
+textarea{min-height:180px;resize:vertical;line-height:1.4}
+.row{display:flex;gap:8px;align-items:center}
+.row>input{flex:1;min-width:0}
+.btn{border:0;border-radius:11px;padding:11px 16px;font-weight:600;cursor:pointer;background:#e8e1d1;color:var(--ink);white-space:nowrap}
+.btn.primary{background:var(--ink);color:#fff}
+.btn.accent{background:var(--accent);color:#fff}
+.btn.ghost{background:none;border:1px solid var(--line)}
+.btn.small{padding:7px 11px;font-size:13px;border-radius:9px}
+.btn:disabled{opacity:.5;cursor:default}
+.btn.wide{width:100%;display:block;padding:14px}
+.actions{display:flex;gap:8px;margin-top:14px}
+.actions .btn{flex:1}
+.drop{border:2px dashed var(--line);border-radius:12px;padding:26px 12px;text-align:center;color:var(--muted);cursor:pointer;background:#fff}
+.drop.has{border-style:solid;border-color:var(--ink);color:var(--ink)}
+.drop b{display:block;color:var(--ink);font-weight:600;margin-bottom:2px;word-break:break-word}
+.hint{font-size:12.5px;color:var(--muted);margin:8px 0 0}
+.meta{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 0}
+.chip{font-size:12px;background:#efe9db;border-radius:999px;padding:3px 9px;color:#4c4a43}
+.switch{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0 2px}
+.switch input{display:none}
+.switch .tg{width:44px;height:26px;border-radius:13px;background:#d8d0bd;position:relative;flex:none;transition:.2s;cursor:pointer}
+.switch .tg::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:.2s;box-shadow:0 1px 2px rgba(0,0,0,.2)}
+.switch input:checked+.tg{background:var(--ok)}
+.switch input:checked+.tg::after{left:21px}
+/* the Kindle-ish preview */
+.kindle{background:#26292b;border-radius:22px;padding:16px 12px 26px;margin-top:12px;box-shadow:0 6px 20px rgba(0,0,0,.18)}
+.kindle iframe{display:block;width:100%;height:62vh;min-height:360px;border:0;border-radius:4px;background:#fbfaf6}
+.kindle .bar{height:5px;width:46px;background:#45494c;border-radius:3px;margin:12px auto 0}
+.msg{border-radius:11px;padding:11px 13px;margin:12px 0;font-size:14px}
+.msg.ok{background:var(--ok-soft);color:var(--ok)}
+.msg.err{background:var(--err-soft);color:var(--err)}
+.msg.info{background:var(--accent-soft);color:#7a3e10}
+.hist{list-style:none;margin:0;padding:0}
+.hist li{padding:11px 0;border-top:1px solid var(--line);display:flex;gap:10px;align-items:flex-start}
+.hist li:first-child{border-top:0}
+.hist .ic{width:24px;height:24px;border-radius:50%;flex:none;display:grid;place-items:center;font-size:13px;font-weight:700;margin-top:1px}
+.hist .ic.sent{background:var(--ok-soft);color:var(--ok)} .hist .ic.failed{background:var(--err-soft);color:var(--err)}
+.hist .t{font-family:var(--serif);font-weight:600;font-size:15px;line-height:1.3;word-break:break-word}
+.hist .s{font-size:12.5px;color:var(--muted);word-break:break-all}
+.hist .e{font-size:12.5px;color:var(--err)}
+.hist .again{margin-left:auto;flex:none}
+code.bm{display:block;font-size:11.5px;background:#f1ece0;border-radius:8px;padding:8px;word-break:break-all;margin:6px 0;max-height:70px;overflow:auto}
+.spin{display:inline-block;width:14px;height:14px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:sp .7s linear infinite;vertical-align:-2px;margin-right:7px}
+@keyframes sp{to{transform:rotate(360deg)}}
+.signin{text-align:center;padding:40px 10px}
+.signin h1{font-family:var(--serif);font-weight:600;font-size:26px;margin:14px 0 6px}
+.hidden{display:none!important}
+.steps{margin:6px 0 0;padding-left:20px;font-size:14px}
+.steps li{margin:4px 0}
+a{color:var(--accent)}
+</style>
+</head>
+<body>
+<header>
+  <div class="top">
+    <div class="brand"><img src="/icon.svg" alt=""><span>StuSend</span></div>
+    <div class="who" id="who"></div>
+  </div>
+  <nav class="tabs hidden" id="tabs">
+    <button data-tab="send" class="on">Send</button>
+    <button data-tab="history">History</button>
+    <button data-tab="settings">Settings</button>
+  </nav>
+</header>
+
+<main>
+  <!-- signed out -->
+  <section id="v-signin" class="signin hidden">
+    <img src="/icon.svg" width="72" height="72" alt="" style="border-radius:18px">
+    <h1>Send it to your Kindle</h1>
+    <p class="hint" style="font-size:14px;margin-bottom:20px">Links, pasted text and documents, tidied up for reading.</p>
+    <button class="btn primary" id="signin">Sign in with Google</button>
+    <div id="signin-msg"></div>
+  </section>
+
+  <!-- send -->
+  <section id="v-send" class="hidden">
+    <div id="setup-nudge" class="msg info hidden">Add your Kindle address and Gmail details in <a href="#" data-goto="settings">Settings</a> before sending.</div>
+    <div class="card">
+      <div class="seg" id="seg">
+        <button data-src="url" class="on">Link</button>
+        <button data-src="text">Text</button>
+        <button data-src="file">File</button>
+      </div>
+      <div data-pane="url">
+        <div class="row">
+          <input type="url" id="url" placeholder="https://…" autocomplete="off" autocapitalize="off" inputmode="url">
+          <button class="btn small ghost" id="paste" title="Paste from clipboard">Paste</button>
+        </div>
+      </div>
+      <div data-pane="text" class="hidden">
+        <input type="text" id="text-title" placeholder="Title (optional)">
+        <textarea id="text" placeholder="Paste or type here. Markdown works: # headings, *italics*, lists." style="margin-top:8px"></textarea>
+      </div>
+      <div data-pane="file" class="hidden">
+        <div class="drop" id="drop"><b id="drop-name">Choose a file</b><span id="drop-sub">PDF, Word (.docx), EPUB, text, Markdown or HTML · up to 15 MB</span></div>
+        <input type="file" id="file" class="hidden" accept=".pdf,.docx,.epub,.txt,.md,.markdown,.html,.htm">
+      </div>
+      <div class="actions">
+        <button class="btn" id="preview">Preview</button>
+        <button class="btn primary" id="quick">Send now</button>
+      </div>
+    </div>
+    <div id="send-msg"></div>
+
+    <div class="card hidden" id="pv">
+      <h2>Preview</h2>
+      <label class="f" for="pv-title">Title</label>
+      <input type="text" id="pv-title">
+      <div id="pv-author-wrap">
+        <label class="f" for="pv-author">Author</label>
+        <input type="text" id="pv-author" placeholder="(none)">
+      </div>
+      <div class="meta" id="pv-meta"></div>
+      <label class="switch" id="pv-img-wrap"><span>Include pictures</span><input type="checkbox" id="pv-img"><span class="tg"></span></label>
+      <div class="kindle" id="pv-kindle"><iframe id="pv-frame" sandbox="allow-same-origin" referrerpolicy="no-referrer" title="Preview"></iframe><div class="bar"></div></div>
+      <button class="btn accent wide" id="pv-send" style="margin-top:14px">Send to Kindle</button>
+    </div>
+  </section>
+
+  <!-- history -->
+  <section id="v-history" class="hidden">
+    <div class="card">
+      <div class="row" style="justify-content:space-between"><h2 style="margin:0">Sent</h2><button class="btn small ghost" id="hist-refresh">Refresh</button></div>
+      <ul class="hist" id="hist"></ul>
+    </div>
+  </section>
+
+  <!-- settings -->
+  <section id="v-settings" class="hidden">
+    <div class="card">
+      <h2>Your Kindle</h2>
+      <label class="f" for="s-kindle">Send to Kindle email address</label>
+      <input type="email" id="s-kindle" placeholder="yourname_abc123@kindle.com" autocapitalize="off">
+      <p class="hint">Find it on Amazon: Account → Content Library → Devices → your Kindle. Or in the Kindle's own settings under Your Account.</p>
+      <label class="switch"><span>Include pictures by default</span><input type="checkbox" id="s-img" checked><span class="tg"></span></label>
+    </div>
+    <div class="card">
+      <h2>Send from Gmail</h2>
+      <label class="f" for="s-gmail">Gmail address</label>
+      <input type="email" id="s-gmail" placeholder="you@gmail.com" autocapitalize="off">
+      <label class="f" for="s-pass">App password</label>
+      <input type="password" id="s-pass" placeholder="16 letters" autocomplete="new-password" autocapitalize="off">
+      <p class="hint" id="s-pass-state"></p>
+      <ol class="steps hint">
+        <li>An app password needs 2-Step Verification on the Google account.</li>
+        <li>Make one at <a href="https://myaccount.google.com/apppasswords" target="_blank" rel="noopener">myaccount.google.com/apppasswords</a> (call it StuSend) and paste it above.</li>
+        <li>On Amazon, add the Gmail address to your <b>Approved Personal Document Email List</b> (Content Library → Preferences → Personal Document Settings).</li>
+      </ol>
+      <div class="actions">
+        <button class="btn primary" id="s-save">Save</button>
+      </div>
+      <div class="actions">
+        <button class="btn ghost" id="s-test">Check Gmail login</button>
+        <button class="btn ghost" id="s-test-k">Send test book</button>
+      </div>
+      <div id="s-msg"></div>
+    </div>
+    <div class="card">
+      <h2>Send from anywhere</h2>
+      <p class="hint" style="margin-top:0"><b>Android:</b> add StuSend to your home screen (browser menu → Install app). It then shows up in the Share menu.</p>
+      <p class="hint"><b>Bookmarklets:</b> copy one, make any bookmark, then edit it and replace its address with what you copied. Tapping it on an article opens StuSend with the page ready.</p>
+      <label class="f">Open in StuSend with preview</label>
+      <code class="bm" id="bm1"></code>
+      <button class="btn small ghost" data-copy="bm1">Copy</button>
+      <label class="f">Send straight away</label>
+      <code class="bm" id="bm2"></code>
+      <button class="btn small ghost" data-copy="bm2">Copy</button>
+      <p class="hint"><b>iPhone:</b> the bookmarklet works in Safari. Or add this link to a Shortcut that takes Safari web pages: <span id="sc-url"></span></p>
+    </div>
+    <div class="card">
+      <button class="btn ghost wide" id="signout">Sign out</button>
+    </div>
+  </section>
+</main>
+
+<script type="module">
+const FB_CONFIG = {
+  apiKey:'AIzaSyAJRlV21i3yelkd_o1FjfTNIgQnMC3x6Jw', authDomain:'stutrack-4a248.firebaseapp.com', projectId:'stutrack-4a248',
+  storageBucket:'stutrack-4a248.firebasestorage.app', messagingSenderId:'353778521457', appId:'1:353778521457:web:2922234a8492aedcbf92d0'
+};
+const REGION = 'europe-west2', FN = 'stusend-';
+const V = 'https://www.gstatic.com/firebasejs/10.12.2/';
+const [A, Au, Fn] = await Promise.all(['firebase-app', 'firebase-auth', 'firebase-functions'].map(m => import(V + m + '.js')));
+const app = A.initializeApp(FB_CONFIG, 'stusend');
+const auth = Au.getAuth(app), fns = Fn.getFunctions(app, REGION);
+const call = (name, data, timeout = 200000) => Fn.httpsCallable(fns, FN + name, {timeout})(data || {}).then(r => r.data);
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;'}[c]));
+const errText = e => (e && e.message || String(e)).replace(/^(FirebaseError|functions\/[\w-]+):?\s*/i, '');
+const show = (el, cls, html) => { $(el).innerHTML = html ? `<div class="msg ${cls}">${html}</div>` : ''; };
+const busy = (btn, on, label) => { if (on){ btn.dataset.l = btn.innerHTML; btn.innerHTML = `<span class="spin"></span>${label || btn.textContent}`; btn.disabled = true; } else { btn.innerHTML = btn.dataset.l || btn.innerHTML; btn.disabled = false; } };
+const mb = n => n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
+
+let SETTINGS = null, SRC = 'url', FILE = null, PREP = null, PREP_REQ = null;
+
+/* ---------- views ---------- */
+function view(v){
+  for (const s of ['signin', 'send', 'history', 'settings']) $('v-' + s).classList.toggle('hidden', s !== v);
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === v));
+  if (v === 'history') loadHistory();
+  window.scrollTo(0, 0);
+}
+document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => view(b.dataset.tab));
+document.addEventListener('click', e => { const g = e.target.closest('[data-goto]'); if (g){ e.preventDefault(); view(g.dataset.goto); } });
+
+function setSrc(s){
+  SRC = s;
+  document.querySelectorAll('#seg button').forEach(b => b.classList.toggle('on', b.dataset.src === s));
+  document.querySelectorAll('[data-pane]').forEach(p => p.classList.toggle('hidden', p.dataset.pane !== s));
+  clearPreview();
+}
+document.querySelectorAll('#seg button').forEach(b => b.onclick = () => setSrc(b.dataset.src));
+
+/* ---------- auth ---------- */
+$('signin').onclick = async () => {
+  const prov = new Au.GoogleAuthProvider();
+  try { await Au.signInWithPopup(auth, prov); }
+  catch(e){
+    if (/popup/.test(e.code || '')) { try { await Au.signInWithRedirect(auth, prov); } catch(e2){ show('signin-msg', 'err', esc(errText(e2))); } }
+    else show('signin-msg', 'err', esc(errText(e)));
+  }
+};
+$('signout').onclick = () => Au.signOut(auth);
+
+Au.onAuthStateChanged(auth, async u => {
+  $('tabs').classList.toggle('hidden', !u);
+  $('who').textContent = u ? u.email : '';
+  if (!u) return view('signin');
+  view('send');
+  try { SETTINGS = await call('getSettings'); fillSettings(); }
+  catch(e){ show('send-msg', 'err', esc(errText(e))); }
+  handleIncoming();
+});
+
+/* ---------- incoming links (share target, bookmarklets) ---------- */
+function handleIncoming(){
+  const q = new URLSearchParams(location.search);
+  if (![...q.keys()].length) return;
+  const fromText = (q.get('text') || '').match(/https?:\/\/\S+/);
+  const url = q.get('url') || (fromText && fromText[0]);
+  history.replaceState(null, '', location.pathname);
+  if (url){ setSrc('url'); $('url').value = url; q.get('send') === '1' ? quickSend() : doPreview(); }
+  else if (q.get('text')){ setSrc('text'); $('text').value = q.get('text'); $('text-title').value = q.get('title') || ''; }
+}
+
+/* ---------- inputs ---------- */
+$('paste').onclick = async () => {
+  try { const t = (await navigator.clipboard.readText()).trim(); if (t) { $('url').value = t; clearPreview(); } }
+  catch { $('url').focus(); }
+};
+$('url').addEventListener('input', clearPreview);
+$('text').addEventListener('input', clearPreview);
+$('drop').onclick = () => $('file').click();
+$('file').onchange = () => {
+  const f = $('file').files[0]; if (!f) return;
+  if (f.size > 15 * 1048576){ show('send-msg', 'err', 'That file is over 15 MB.'); return; }
+  const r = new FileReader();
+  r.onload = () => { FILE = {name:f.name, data:String(r.result).split(',')[1], size:f.size}; $('drop-name').textContent = f.name; $('drop-sub').textContent = mb(f.size) + ' · tap to change'; $('drop').classList.add('has'); clearPreview(); };
+  r.readAsDataURL(f);
+};
+
+function request(){
+  if (SRC === 'url'){ const u = $('url').value.trim(); if (!u) throw new Error('Paste a link first.'); return {url:u}; }
+  if (SRC === 'text'){ const t = $('text').value; if (!t.trim()) throw new Error('Paste some text first.'); return {text:t, title:$('text-title').value.trim()}; }
+  if (!FILE) throw new Error('Choose a file first.');
+  return {fileName:FILE.name, fileData:FILE.data};
+}
+
+function needsSetup(){
+  const ok = SETTINGS && SETTINGS.kindleEmail && SETTINGS.gmailAddress && SETTINGS.hasPassword;
+  $('setup-nudge').classList.toggle('hidden', !!ok);
+  return !ok;
+}
+
+/* ---------- preview ---------- */
+function clearPreview(){ PREP = null; PREP_REQ = null; $('pv').classList.add('hidden'); show('send-msg'); }
+
+const PV_CSS = `body{font-family:"Literata",Georgia,serif;font-size:17px;line-height:1.55;color:#1b1b1b;margin:18px 18px 40px;text-align:justify;hyphens:auto;-webkit-hyphens:auto}
+h1,h2,h3,h4{text-align:left;line-height:1.25}h1{font-size:1.45em;margin:0 0 .4em}
+.m{font-size:.8em;color:#666;margin:0;text-align:left}hr{border:0;border-top:1px solid #aaa;margin:1em 0 1.3em}
+img{max-width:100%;height:auto;display:block;margin:0 auto}figure{margin:1em 0}figcaption{font-size:.8em;color:#555;margin-top:.3em;text-align:left}
+blockquote{margin:1em 1.4em;font-style:italic}a{color:inherit}pre{white-space:pre-wrap;font-size:.8em}table{border-collapse:collapse;font-size:.85em}td,th{border:1px solid #999;padding:2px 5px}
+body.noimg img,body.noimg figure:has(img){display:none}`;
+
+function renderPreview(){
+  const p = PREP, isFile = p.kind === 'file';
+  $('pv').classList.remove('hidden');
+  $('pv-title').value = p.title || '';
+  $('pv-author').value = p.author || '';
+  $('pv-author-wrap').classList.toggle('hidden', isFile);
+  $('pv-img-wrap').classList.toggle('hidden', isFile);
+  $('pv-kindle').classList.toggle('hidden', isFile);
+  const chips = [];
+  if (isFile){ chips.push(p.format.toUpperCase(), mb(p.size), p.format === 'pdf' ? 'sent as it is; Kindle keeps the page layout' : 'sent as it is'); }
+  else {
+    if (p.siteName) chips.push(esc(p.siteName));
+    if (p.published) chips.push(new Date(p.published).toLocaleDateString('en-GB', {day:'numeric', month:'short', year:'numeric'}));
+    chips.push(`${p.words.toLocaleString('en-GB')} words`, `about ${Math.max(1, Math.round(p.words / 230))} min`);
+    const n = (p.html.match(/<img/g) || []).length; if (n) chips.push(`${n} picture${n > 1 ? 's' : ''}`);
+  }
+  $('pv-meta').innerHTML = chips.map(c => `<span class="chip">${c}</span>`).join('');
+  if (!isFile) drawFrame();
+  $('pv').scrollIntoView({behavior:'smooth', block:'start'});
+}
+function drawFrame(){
+  const p = PREP;
+  const by = [$('pv-author').value.trim(), p.siteName].filter((x, i, a) => x && a.indexOf(x) === i).join(' · ');
+  const date = p.published ? new Date(p.published).toLocaleDateString('en-GB', {day:'numeric', month:'long', year:'numeric'}) : '';
+  $('pv-frame').srcdoc = `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="referrer" content="no-referrer">
+<link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600&display=swap" rel="stylesheet"><style>${PV_CSS}</style></head>
+<body class="${$('pv-img').checked ? '' : 'noimg'}"><h1>${esc($('pv-title').value || p.title)}</h1>${by ? `<p class="m">${esc(by)}</p>` : ''}${date ? `<p class="m">${esc(date)}</p>` : ''}<hr>${p.html}</body></html>`;
+}
+let redraw; ['pv-title', 'pv-author'].forEach(id => $(id).addEventListener('input', () => { clearTimeout(redraw); if (PREP && PREP.kind !== 'file') redraw = setTimeout(drawFrame, 400); }));
+$('pv-img').onchange = () => { const d = $('pv-frame').contentDocument; if (d && d.body) d.body.classList.toggle('noimg', !$('pv-img').checked); };
+
+async function doPreview(){
+  show('send-msg');
+  let req; try { req = request(); } catch(e){ return show('send-msg', 'err', esc(e.message)); }
+  const b = $('preview'); busy(b, true, SRC === 'url' ? 'Fetching…' : 'Reading…');
+  try {
+    PREP = await call('prepare', req, 120000); PREP_REQ = req;
+    $('pv-img').checked = !SETTINGS || SETTINGS.defaultImages !== false;
+    renderPreview();
+  } catch(e){ show('send-msg', 'err', esc(errText(e))); }
+  busy(b, false);
+}
+$('preview').onclick = doPreview;
+
+/* ---------- send ---------- */
+async function doSend(payload, btn){
+  show('send-msg');
+  if (needsSetup()) { view('send'); return; }
+  busy(btn, true, 'Sending…');
+  try {
+    const r = await call('send', payload);
+    const bits = [mb(r.bytes)];
+    if (r.images) bits.push(`${r.images} picture${r.images > 1 ? 's' : ''}`);
+    if (r.imagesFailed) bits.push(`${r.imagesFailed} couldn't be fetched`);
+    show('send-msg', 'ok', `<b>Sent “${esc(r.title)}”</b><br>${bits.join(' · ')}. It should appear on your Kindle in a few minutes.`);
+    $('send-msg').scrollIntoView({behavior:'smooth', block:'center'});
+  } catch(e){ show('send-msg', 'err', esc(errText(e))); }
+  busy(btn, false);
+}
+$('pv-send').onclick = () => {
+  if (!PREP) return;
+  const title = $('pv-title').value.trim();
+  if (PREP.kind === 'file') return doSend(Object.assign({}, PREP_REQ, {title}), $('pv-send'));
+  const prepared = {title:title || PREP.title, author:$('pv-author').value.trim() || null, siteName:PREP.siteName, published:PREP.published, lang:PREP.lang, sourceUrl:PREP.sourceUrl, html:PREP.html, words:PREP.words};
+  doSend({prepared, includeImages:$('pv-img').checked}, $('pv-send'));
+};
+async function quickSend(){
+  let req; try { req = request(); } catch(e){ return show('send-msg', 'err', esc(e.message)); }
+  doSend(req, $('quick'));
+}
+$('quick').onclick = quickSend;
+
+/* ---------- history ---------- */
+async function loadHistory(){
+  $('hist').innerHTML = '<li class="hint"><span class="spin"></span>Loading…</li>';
+  try {
+    const items = await call('history');
+    if (!items.length){ $('hist').innerHTML = '<li class="hint">Nothing sent yet.</li>'; return; }
+    $('hist').innerHTML = items.map(h => {
+      const when = h.at ? new Date(h.at).toLocaleString('en-GB', {day:'numeric', month:'short', hour:'2-digit', minute:'2-digit'}) : '';
+      const src = /^https?:/.test(h.source || '') ? `<a href="${esc(h.source)}" target="_blank" rel="noopener">${esc(h.source.replace(/^https?:\/\/(www\.)?/, '').slice(0, 60))}</a>` : esc(h.source || '');
+      const extra = h.status === 'sent' ? [h.format && h.format.toUpperCase(), h.bytes && mb(h.bytes), h.images ? `${h.images} pics` : null].filter(Boolean).join(' · ') : '';
+      const again = /^https?:/.test(h.source || '') ? `<button class="btn small ghost again" data-again="${esc(h.source)}">Again</button>` : '';
+      return `<li><span class="ic ${h.status}">${h.status === 'sent' ? '✓' : '!'}</span><div style="min-width:0"><div class="t">${esc(h.title)}</div><div class="s">${when}${extra ? ' · ' + extra : ''}</div><div class="s">${src}</div>${h.error ? `<div class="e">${esc(h.error)}</div>` : ''}</div>${again}</li>`;
+    }).join('');
+  } catch(e){ $('hist').innerHTML = `<li class="e">${esc(errText(e))}</li>`; }
+}
+$('hist-refresh').onclick = loadHistory;
+$('hist').addEventListener('click', e => { const b = e.target.closest('[data-again]'); if (b){ view('send'); setSrc('url'); $('url').value = b.dataset.again; doPreview(); } });
+
+/* ---------- settings ---------- */
+function fillSettings(){
+  const s = SETTINGS || {};
+  $('s-kindle').value = s.kindleEmail || '';
+  $('s-gmail').value = s.gmailAddress || '';
+  $('s-img').checked = s.defaultImages !== false;
+  $('s-pass').value = '';
+  $('s-pass').placeholder = s.hasPassword ? '•••• saved (type to replace)' : '16 letters';
+  $('s-pass-state').textContent = s.hasPassword ? 'An app password is saved. It is never shown again or sent back to this page.' : '';
+  needsSetup();
+}
+$('s-save').onclick = async () => {
+  const b = $('s-save'); busy(b, true, 'Saving…'); show('s-msg');
+  try {
+    const pw = $('s-pass').value.trim();
+    await call('saveSettings', {kindleEmail:$('s-kindle').value, gmailAddress:$('s-gmail').value, defaultImages:$('s-img').checked, gmailAppPassword:pw || undefined});
+    SETTINGS = await call('getSettings'); fillSettings();
+    show('s-msg', 'ok', 'Saved.' + (SETTINGS.kindleEmail && !/@(free\.)?kindle\.com$/.test(SETTINGS.kindleEmail) ? ' (That Kindle address doesn’t end in @kindle.com; double-check it.)' : ''));
+  } catch(e){ show('s-msg', 'err', esc(errText(e))); }
+  busy(b, false);
+};
+for (const [id, toKindle] of [['s-test', false], ['s-test-k', true]]){
+  $(id).onclick = async () => {
+    const b = $(id); busy(b, true, toKindle ? 'Sending…' : 'Checking…'); show('s-msg');
+    try { const r = await call('test', {toKindle}); show('s-msg', 'ok', esc(r.message)); }
+    catch(e){ show('s-msg', 'err', esc(errText(e))); }
+    busy(b, false);
+  };
+}
+const ORIGIN = location.origin;
+$('bm1').textContent = `javascript:location.href='${ORIGIN}/?url='+encodeURIComponent(location.href)`;
+$('bm2').textContent = `javascript:location.href='${ORIGIN}/?send=1&url='+encodeURIComponent(location.href)`;
+$('sc-url').innerHTML = `<code>${esc(ORIGIN)}/?url=</code> + the page's address`;
+document.querySelectorAll('[data-copy]').forEach(b => b.onclick = async () => {
+  try { await navigator.clipboard.writeText($(b.dataset.copy).textContent); b.textContent = 'Copied'; setTimeout(() => b.textContent = 'Copy', 1500); }
+  catch { const r = document.createRange(); r.selectNodeContents($(b.dataset.copy)); getSelection().removeAllRanges(); getSelection().addRange(r); }
+});
+</script>
+</body>
+</html>
