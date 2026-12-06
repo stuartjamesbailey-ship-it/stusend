@@ -5,7 +5,7 @@ Send web articles, pasted text and documents to a Kindle, tidied up for reading.
 - **Link**: fetches the page, strips menus and adverts (Mozilla Readability, the engine behind Firefox Reader View), keeps the headline, byline, date and pictures.
 - **Text**: paste anything; Markdown headings, lists and emphasis work.
 - **File**: Word (.docx) and HTML are converted; text and Markdown too. PDF and EPUB go through as they are.
-- Everything except PDF/EPUB becomes a clean EPUB 3 (pictures shrunk to Kindle size, chapters at headings for long documents), emailed from your Gmail to your Send to Kindle address.
+- Everything except PDF/EPUB becomes a clean EPUB 3 (pictures shrunk to Kindle size, chapters at headings for long documents), emailed from your Gmail or GMX account (or any SMTP server) to your Send to Kindle address.
 - Preview in a Kindle-style frame, edit the title and author, choose whether to include pictures.
 - History of what was sent, with "Again" for links.
 - Bookmarklets (preview or send straight away) and an Android share target when installed to the home screen.
@@ -50,8 +50,8 @@ Copy everything it prints into GitHub → this repo → Settings → Secrets and
 
 ## Kindle side (once)
 
-1. Settings in StuSend: your Send to Kindle address, your Gmail address and a Gmail app password (myaccount.google.com/apppasswords; needs 2-Step Verification).
-2. Amazon → Content Library → Preferences → Personal Document Settings → add the Gmail address to the Approved Personal Document Email List.
+1. Settings in StuSend: your Send to Kindle address and the sending account. GMX: your normal password, with POP3 & IMAP access turned on in GMX settings. Gmail: an app password (needs 2-Step Verification; not available with Advanced Protection). Outlook/Hotmail no longer allow password sending.
+2. Amazon → Content Library → Preferences → Personal Document Settings → add the sending address to the Approved Personal Document Email List.
 3. Settings → Send test book.
 
 ## Limits
