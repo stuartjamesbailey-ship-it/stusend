@@ -5,7 +5,9 @@
      stusend/data/users/{uid}/history/*  what was sent
      stusend/secrets/users/{uid}         the Gmail app password (never sent back to the browser)
    The web page never reads Firestore directly, so no security rules need changing in the StuTrack repo.   */
-const {onCall, HttpsError} = require('firebase-functions/v2/https');
+const {onCall, onRequest, HttpsError} = require('firebase-functions/v2/https');
+const zlib = require('zlib');
+const crypto = require('crypto');
 const {setGlobalOptions} = require('firebase-functions/v2');
 const {defineString} = require('firebase-functions/params');
 const {initializeApp} = require('firebase-admin/app');
@@ -25,6 +27,7 @@ const EXTRA_EMAILS = defineString('EXTRA_EMAILS', {default:'', description:'Othe
 const settingsRef = uid => db.doc(`stusend/data/users/${uid}`);
 const secretRef = uid => db.doc(`stusend/secrets/users/${uid}`);
 const historyCol = uid => db.collection(`stusend/data/users/${uid}/history`);
+const captureCol = () => db.collection('stusend/captures/items');
 
 const MAX_UPLOAD = 15 * 1024 * 1024;
 
@@ -58,6 +61,13 @@ function decodeUpload(d){
 }
 
 async function prepareFrom(d){
+  if (d.captureId){
+    const snap = await captureCol().doc(String(d.captureId)).get();
+    if (!snap.exists) throw new X.UserError('That captured page has expired. Tap the bookmarklet on the page again.');
+    const c = snap.data();
+    const r = X.fromHtml(zlib.gunzipSync(c.html.toUint8Array ? Buffer.from(c.html.toUint8Array()) : c.html).toString('utf8'), c.url);
+    return r;
+  }
   if (d.url) return X.fromUrl(String(d.url).trim());
   if (d.fileName){ const {name, buf} = decodeUpload(d); const r = await X.fromUpload(name, buf); if (r.kind === 'file') r._buf = buf; return r; }
   if (d.text != null) return X.fromText(String(d.text), d.title);
@@ -116,6 +126,25 @@ const send = call({memory:'1GiB', timeoutSeconds:180}, async (d, user) => {
   }
 });
 
+/* ---------- capture: the bookmarklet posts the page you're reading, straight from your browser ----------
+   Sites that refuse cloud servers never see StuSend this way. The page is parked (gzipped) under a random id
+   for up to an hour, and the app (signed in) picks it up with prepare({captureId}).                       */
+const capture = onRequest({memory:'256MiB', timeoutSeconds:30}, async (req, res) => {
+  if (req.method !== 'POST') return res.status(405).send('Use the StuSend bookmarklet.');
+  const html = String((req.body && req.body.html) || '');
+  const url = String((req.body && req.body.url) || '');
+  if (!html || !/^https?:\/\//.test(url)) return res.status(400).send('Nothing to capture.');
+  if (html.length > 15 * 1024 * 1024) return res.status(413).send('That page is too big.');
+  const gz = zlib.gzipSync(Buffer.from(html, 'utf8'), {level:9});
+  if (gz.length > 1000000) return res.status(413).send('That page is too big.');
+  const id = crypto.randomUUID();
+  await captureCol().doc(id).set({html:gz, url, at:Date.now()});
+  // tidy away old captures
+  const old = await captureCol().where('at', '<', Date.now() - 3600e3).limit(20).get();
+  await Promise.all(old.docs.map(d => d.ref.delete()));
+  res.redirect(303, `/?capture=${id}${req.body.send === '1' ? '&send=1' : ''}`);
+});
+
 /* ---------- settings ---------- */
 const getSettings = call({}, async (d, user) => {
   const [s, k] = await Promise.all([settingsRef(user.uid).get(), secretRef(user.uid).get()]);
@@ -163,4 +192,4 @@ const history = call({}, async (d, user) => {
   return q.docs.map(doc => { const x = doc.data(); return Object.assign({id:doc.id}, x, {at:x.at ? x.at.toMillis() : null}); });
 });
 
-exports.stusend = {prepare, send, getSettings, saveSettings, test, history};
+exports.stusend = {prepare, send, capture, getSettings, saveSettings, test, history};
