@@ -215,14 +215,14 @@ a{color:var(--accent)}
     <div class="card">
       <h2>Send from anywhere</h2>
       <p class="hint" style="margin-top:0"><b>Android:</b> add StuSend to your home screen (browser menu → Install app). It then shows up in the Share menu.</p>
-      <p class="hint"><b>Bookmarklets:</b> copy one, make any bookmark, then edit it and replace its address with what you copied. Tapping it on an article opens StuSend with the page ready.</p>
+      <p class="hint"><b>Bookmarklets</b> are the most reliable way: they send the page exactly as your browser shows it, so sites that block StuSend (the "429" error) can't get in the way, and articles you're logged in to work too. Copy one, make any bookmark, then edit it and replace its address with what you copied. If you set these up before 10 December, replace them; the old ones didn't do this.</p>
       <label class="f">Open in StuSend with preview</label>
       <code class="bm" id="bm1"></code>
       <button class="btn small ghost" data-copy="bm1">Copy</button>
       <label class="f">Send straight away</label>
       <code class="bm" id="bm2"></code>
       <button class="btn small ghost" data-copy="bm2">Copy</button>
-      <p class="hint"><b>iPhone:</b> the bookmarklet works in Safari. Or add this link to a Shortcut that takes Safari web pages: <span id="sc-url"></span></p>
+      <p class="hint"><b>Android Chrome:</b> name the bookmark something short like <i>kindle</i>; on an article, type that in the address bar and tap the bookmark suggestion. <b>iPhone:</b> works from Safari's bookmarks.</p>
     </div>
     <div class="card">
       <button class="btn ghost wide" id="signout">Sign out</button>
@@ -297,6 +297,7 @@ function handleIncoming(){
   const fromText = (q.get('text') || '').match(/https?:\/\/\S+/);
   const url = q.get('url') || (fromText && fromText[0]);
   history.replaceState(null, '', location.pathname);
+  if (q.get('capture')){ setSrc('url'); $('url').value = ''; return doPreview({captureId:q.get('capture')}, q.get('send') === '1'); }
   if (url){ setSrc('url'); $('url').value = url; q.get('send') === '1' ? quickSend() : doPreview(); }
   else if (q.get('text')){ setSrc('text'); $('text').value = q.get('text'); $('text-title').value = q.get('title') || ''; }
 }
@@ -352,6 +353,7 @@ function renderPreview(){
   if (isFile){ chips.push(p.format.toUpperCase(), mb(p.size), p.format === 'pdf' ? 'sent as it is; Kindle keeps the page layout' : 'sent as it is'); }
   else {
     if (p.siteName) chips.push(esc(p.siteName));
+    if (p.via === 'reader') chips.push('fetched via backup reader');
     if (p.published) chips.push(new Date(p.published).toLocaleDateString('en-GB', {day:'numeric', month:'short', year:'numeric'}));
     chips.push(`${p.words.toLocaleString('en-GB')} words`, `about ${Math.max(1, Math.round(p.words / 230))} min`);
     const n = (p.html.match(/<img/g) || []).length; if (n) chips.push(`${n} picture${n > 1 ? 's' : ''}`);
@@ -371,18 +373,21 @@ function drawFrame(){
 let redraw; ['pv-title', 'pv-author'].forEach(id => $(id).addEventListener('input', () => { clearTimeout(redraw); if (PREP && PREP.kind !== 'file') redraw = setTimeout(drawFrame, 400); }));
 $('pv-img').onchange = () => { const d = $('pv-frame').contentDocument; if (d && d.body) d.body.classList.toggle('noimg', !$('pv-img').checked); };
 
-async function doPreview(){
+async function doPreview(given, thenSend){
   show('send-msg');
-  let req; try { req = request(); } catch(e){ return show('send-msg', 'err', esc(e.message)); }
-  const b = $('preview'); busy(b, true, SRC === 'url' ? 'Fetching…' : 'Reading…');
+  let req = given;
+  if (!req){ try { req = request(); } catch(e){ return show('send-msg', 'err', esc(e.message)); } }
+  const b = $('preview'); busy(b, true, req.captureId ? 'Reading the page…' : SRC === 'url' ? 'Fetching…' : 'Reading…');
   try {
     PREP = await call('prepare', req, 120000); PREP_REQ = req;
+    if (PREP.sourceUrl && SRC === 'url') $('url').value = PREP.sourceUrl;
     $('pv-img').checked = !SETTINGS || SETTINGS.defaultImages !== false;
     renderPreview();
   } catch(e){ show('send-msg', 'err', esc(errText(e))); }
   busy(b, false);
+  if (thenSend && PREP) $('pv-send').click();
 }
-$('preview').onclick = doPreview;
+$('preview').onclick = () => doPreview();
 
 /* ---------- send ---------- */
 async function doSend(payload, btn){
@@ -473,9 +478,10 @@ for (const [id, toKindle] of [['s-test', false], ['s-test-k', true]]){
   };
 }
 const ORIGIN = location.origin;
-$('bm1').textContent = `javascript:location.href='${ORIGIN}/?url='+encodeURIComponent(location.href)`;
-$('bm2').textContent = `javascript:location.href='${ORIGIN}/?send=1&url='+encodeURIComponent(location.href)`;
-$('sc-url').innerHTML = `<code>${esc(ORIGIN)}/?url=</code> + the page's address`;
+// The bookmarklets post the page as your browser has it (pictures already loaded, logins included) to /capture.
+const bookmarklet = send => `javascript:(function(){var d=document.documentElement.cloneNode(true);d.querySelectorAll('script,style,noscript,svg,iframe,link,template,video,audio,canvas,form,button').forEach(function(e){e.remove()});var f=document.createElement('form');f.method='POST';f.action='${ORIGIN}/capture';f.target='_blank';f.acceptCharset='UTF-8';[['url',location.href],['html','<!DOCTYPE html>'+d.outerHTML],['send','${send ? 1 : 0}']].forEach(function(p){var i=document.createElement('input');i.type='hidden';i.name=p[0];i.value=p[1];f.appendChild(i)});document.body.appendChild(f);f.submit();f.remove()})()`;
+$('bm1').textContent = bookmarklet(false);
+$('bm2').textContent = bookmarklet(true);
 document.querySelectorAll('[data-copy]').forEach(b => b.onclick = async () => {
   try { await navigator.clipboard.writeText($(b.dataset.copy).textContent); b.textContent = 'Copied'; setTimeout(() => b.textContent = 'Copy', 1500); }
   catch { const r = document.createRange(); r.selectNodeContents($(b.dataset.copy)); getSelection().removeAllRanges(); getSelection().addRange(r); }

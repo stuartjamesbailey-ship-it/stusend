@@ -15,7 +15,7 @@ const quiet = () => { const vc = new VirtualConsole(); vc.on('error', () => {});
 class UserError extends Error {}
 
 /* ---------- fetching ---------- */
-async function fetchUrl(url, {timeoutMs = 20000, maxBytes = MAX_PAGE, accept} = {}){
+async function fetchUrl(url, {timeoutMs = 20000, maxBytes = MAX_PAGE, accept, headers = {}} = {}){
   let u;
   try { u = new URL(url); } catch { throw new UserError("That doesn't look like a web address."); }
   if (!/^https?:$/.test(u.protocol)) throw new UserError('Only http and https links work.');
@@ -23,13 +23,17 @@ async function fetchUrl(url, {timeoutMs = 20000, maxBytes = MAX_PAGE, accept} = 
   let res;
   try {
     res = await fetch(u, {redirect:'follow', signal:ctl.signal, headers:{
-      'User-Agent':UA, 'Accept':accept || 'text/html,application/xhtml+xml,application/pdf;q=0.9,*/*;q=0.8', 'Accept-Language':'en-GB,en;q=0.9'
+      'User-Agent':UA, 'Accept':accept || 'text/html,application/xhtml+xml,application/pdf;q=0.9,*/*;q=0.8', 'Accept-Language':'en-GB,en;q=0.9', ...headers
     }});
   } catch(e){
     clearTimeout(t);
     throw new UserError(e.name === 'AbortError' ? 'The site took too long to answer.' : `Couldn't reach the site (${e.cause?.code || e.message}).`);
   }
-  if (!res.ok){ clearTimeout(t); throw new UserError(`The site answered ${res.status}${res.status === 403 || res.status === 401 ? ' (it blocks automated readers or needs a login)' : ''}.`); }
+  if (!res.ok){
+    clearTimeout(t);
+    const why = res.status === 429 ? ' (it turns away requests from cloud servers)' : res.status === 403 || res.status === 401 ? ' (it blocks automated readers or needs a login)' : '';
+    const e = new UserError(`The site answered ${res.status}${why}.`); e.status = res.status; throw e;
+  }
   const len = Number(res.headers.get('content-length') || 0);
   if (len > maxBytes){ clearTimeout(t); throw new UserError('That file is too big.'); }
   const chunks = []; let total = 0;
@@ -230,9 +234,26 @@ async function fromUpload(name, buf){
   throw new UserError(`.${ext} files aren't supported. Try PDF, Word (.docx), EPUB, text, Markdown or HTML.`);
 }
 
+// When a site refuses us (common for news sites with cloud-server IPs), ask a reader service that loads
+// the page in a real browser and hands back its HTML. Only used as a fallback.
+async function viaReader(url){
+  const {buf} = await fetchUrl('https://r.jina.ai/' + url, {timeoutMs:45000, accept:'text/html',
+    headers:{'X-Return-Format':'html', 'X-Timeout':'30'}});
+  return fromHtml(buf.toString('utf8'), url);
+}
+
+const BLOCKED = new Set([401, 403, 429, 451, 503]);
+
 async function fromUrl(url){
   if (!/^https?:\/\//i.test(url)) url = 'https://' + url.trim();
-  const {buf, finalUrl, type} = await fetchUrl(url);
+  let got;
+  try { got = await fetchUrl(url); }
+  catch(e){
+    if (!e.status || !BLOCKED.has(e.status)) throw e;
+    try { const r = await viaReader(url); r.via = 'reader'; return r; }
+    catch(e2){ throw new UserError(`${e.message} The backup reader couldn't get it either. Use the StuSend bookmarklet on the page instead (Settings → Send from anywhere).`); }
+  }
+  const {buf, finalUrl, type} = got;
   const path = new URL(finalUrl).pathname.toLowerCase();
   if (type.includes('application/pdf') || path.endsWith('.pdf'))
     return {kind:'file', format:'pdf', filename:decodeURIComponent(path.split('/').pop() || 'document.pdf'), title:stripExt(decodeURIComponent(path.split('/').pop() || 'Document')), size:buf.length, sourceUrl:finalUrl, _buf:buf};
