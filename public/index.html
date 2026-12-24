@@ -85,9 +85,48 @@ code.bm{display:block;font-size:11.5px;background:#f1ece0;border-radius:8px;padd
 .signin{text-align:center;padding:40px 10px}
 .signin h1{font-family:var(--serif);font-weight:600;font-size:26px;margin:14px 0 6px}
 .hidden{display:none!important}
+/* formatting toolbar */
+.fmt{display:flex;gap:4px;margin-top:8px;flex-wrap:wrap}
+.fmt button{border:1px solid var(--line);background:#fff;border-radius:8px;min-width:36px;height:34px;padding:0 9px;cursor:pointer;font-size:14px;color:var(--ink)}
+.fmt button:active{background:#efe9db}
+/* editor tools above the preview */
+.edtools{display:flex;gap:6px;margin-top:12px;flex-wrap:wrap;align-items:center}
+.edtools .btn.on{background:var(--ink);color:#fff}
+.edhint{font-size:12.5px;color:var(--muted);margin:6px 0 0;min-height:1em}
+/* three action buttons fit on a phone */
+.actions.three .btn{padding:11px 8px;font-size:14px}
+/* adding-to-book banner */
+.target{display:flex;align-items:center;justify-content:space-between;gap:8px;background:var(--accent-soft);color:#7a3e10;border-radius:11px;padding:9px 12px;margin:12px 0 0;font-size:14px}
+.target b{font-family:var(--serif)}
+/* books */
+.books{list-style:none;margin:0;padding:0}
+.books li{border-top:1px solid var(--line);padding:12px 0;display:flex;gap:12px;align-items:center}
+.books li:first-child{border-top:0}
+.spine{width:34px;height:46px;border-radius:3px 6px 6px 3px;background:linear-gradient(90deg,#1f2a2e 0 6px,#33464c 6px);flex:none;box-shadow:inset -2px 0 0 rgba(255,255,255,.08)}
+.books .bt{font-family:var(--serif);font-weight:600;font-size:16px;line-height:1.25;word-break:break-word;cursor:pointer}
+.books .bs{font-size:12.5px;color:var(--muted)}
+.books .bbtn{margin-left:auto;display:flex;gap:6px;flex:none}
+.pages{list-style:none;margin:0;padding:0;counter-reset:pg}
+.pages li{border-top:1px solid var(--line);padding:11px 0;display:flex;gap:10px;align-items:flex-start}
+.pages li:first-child{border-top:0}
+.pages .num{font-family:var(--serif);color:var(--muted);width:20px;flex:none;text-align:right;padding-top:1px}
+.pages .pt{font-family:var(--serif);font-weight:600;line-height:1.3;word-break:break-word}
+.pages .ps{font-size:12.5px;color:var(--muted);word-break:break-all}
+.pages .pctl{display:flex;gap:4px;margin-top:7px;flex-wrap:wrap}
+.pages .pctl .btn{padding:5px 9px;font-size:12.5px}
+.bookhead h1{font-family:var(--serif);font-weight:600;font-size:24px;line-height:1.2;margin:4px 0 4px;word-break:break-word}
+.back{background:none;border:0;color:var(--accent);font-weight:600;padding:6px 0;cursor:pointer}
+/* modal */
+.modal{position:fixed;inset:0;z-index:50;background:rgba(20,24,26,.45);display:flex;align-items:flex-end;justify-content:center}
+.modal .sheet{background:var(--card);width:100%;max-width:520px;border-radius:18px 18px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom));max-height:80vh;overflow:auto}
+@media (min-width:600px){.modal{align-items:center}.modal .sheet{border-radius:18px}}
+.sheet h3{font-family:var(--serif);font-weight:600;font-size:19px;margin:0 0 12px}
+.sheet .pick{display:block;width:100%;text-align:left;border:1px solid var(--line);background:#fff;border-radius:11px;padding:11px 13px;margin:0 0 8px;cursor:pointer}
+.sheet .pick b{font-family:var(--serif);display:block}
+.sheet .pick span{font-size:12.5px;color:var(--muted)}
 /* draggable bookmarklets, only on big screens with a mouse */
 .bmbar{display:none;align-items:center;gap:8px;margin-left:auto}
-.bmhint{font-size:12px;color:var(--muted)}
+.bmhint{font-size:12px;color:var(--muted);white-space:nowrap}
 .bmlink{display:inline-block;padding:6px 12px;border-radius:999px;background:var(--accent);color:#fff;font-size:13px;font-weight:600;text-decoration:none;cursor:grab;white-space:nowrap}
 .bmlink.alt{background:none;color:var(--ink);border:1px solid var(--line)}
 .bmlink:active{cursor:grabbing}
@@ -102,9 +141,10 @@ a{color:var(--accent)}
   <div class="top">
     <div class="brand"><img src="/icon.svg" alt=""><span>StuSend</span></div>
     <div class="bmbar" id="bmbar" title="Drag these to your bookmarks bar">
-      <span class="bmhint">Drag to your bookmarks bar:</span>
+      <span class="bmhint">Drag to bookmarks:</span>
       <a class="bmlink" id="bml-send" href="#">Send to Kindle</a>
       <a class="bmlink alt" id="bml-prev" href="#">Kindle preview</a>
+      <a class="bmlink alt" id="bml-book" href="#">Add to book</a>
     </div>
     <div class="who" id="who"></div>
   </div>
@@ -128,6 +168,7 @@ a{color:var(--accent)}
   <!-- send -->
   <section id="v-send" class="hidden">
     <div id="setup-nudge" class="msg info hidden">Add your Kindle address and sending email details in <a href="#" data-goto="settings">Settings</a> before sending.</div>
+    <div id="target" class="target hidden"><span>Adding pages to <b id="target-name"></b></span><button class="btn small" id="target-done">Done</button></div>
     <div class="card">
       <div class="seg" id="seg">
         <button data-src="url" class="on">Link</button>
@@ -142,14 +183,24 @@ a{color:var(--accent)}
       </div>
       <div data-pane="text" class="hidden">
         <input type="text" id="text-title" placeholder="Title (optional)">
-        <textarea id="text" placeholder="Paste or type here. Markdown works: # headings, *italics*, lists." style="margin-top:8px"></textarea>
+        <div class="fmt" id="fmt">
+          <button data-f="b" title="Bold"><b>B</b></button>
+          <button data-f="i" title="Italic"><i>I</i></button>
+          <button data-f="h" title="Heading">H</button>
+          <button data-f="ul" title="Bullet list">•</button>
+          <button data-f="ol" title="Numbered list">1.</button>
+          <button data-f="q" title="Quote">❝</button>
+          <button data-f="hr" title="Divider">—</button>
+        </div>
+        <textarea id="text" placeholder="Paste or type here. Select some text and use the buttons above to format it." style="margin-top:8px"></textarea>
       </div>
       <div data-pane="file" class="hidden">
         <div class="drop" id="drop"><b id="drop-name">Choose a file</b><span id="drop-sub">PDF, Word (.docx), EPUB, text, Markdown or HTML · up to 15 MB</span></div>
         <input type="file" id="file" class="hidden" accept=".pdf,.docx,.epub,.txt,.md,.markdown,.html,.htm">
       </div>
-      <div class="actions">
+      <div class="actions three">
         <button class="btn" id="preview">Preview</button>
+        <button class="btn" id="quick-book">Add to book</button>
         <button class="btn primary" id="quick">Send now</button>
       </div>
     </div>
@@ -165,10 +216,58 @@ a{color:var(--accent)}
       </div>
       <div class="meta" id="pv-meta"></div>
       <label class="switch" id="pv-img-wrap"><span>Include pictures</span><input type="checkbox" id="pv-img"><span class="tg"></span></label>
+      <div id="pv-tools">
+        <div class="edtools">
+          <button class="btn small ghost" id="ed-text">✎ Edit text</button>
+          <button class="btn small ghost" id="ed-cut">✂ Remove bits</button>
+          <button class="btn small ghost" id="ed-undo" disabled>↶ Undo</button>
+        </div>
+        <p class="edhint" id="ed-hint"></p>
+      </div>
       <div class="kindle" id="pv-kindle"><iframe id="pv-frame" sandbox="allow-same-origin" referrerpolicy="no-referrer" title="Preview"></iframe><div class="bar"></div></div>
-      <button class="btn accent wide" id="pv-send" style="margin-top:14px">Send to Kindle</button>
+      <div class="actions" id="pv-new-actions">
+        <button class="btn" id="pv-book">Add to book</button>
+        <button class="btn accent" id="pv-send">Send to Kindle</button>
+      </div>
+      <div class="actions hidden" id="pv-page-actions">
+        <button class="btn" id="pv-cancel">Cancel</button>
+        <button class="btn primary" id="pv-save">Save page</button>
+      </div>
+    </div>
+
+    <div class="card" id="books-card">
+      <div class="row" style="justify-content:space-between"><h2 style="margin:0">Books</h2><button class="btn small ghost" id="book-new">+ New book</button></div>
+      <ul class="books" id="books"></ul>
     </div>
   </section>
+
+  <!-- one book -->
+  <section id="v-book" class="hidden">
+    <button class="back" id="book-back">‹ Back</button>
+    <div id="book-main">
+      <div class="card bookhead">
+        <h1 id="bk-title"></h1>
+        <div class="meta" id="bk-meta"></div>
+        <div class="actions">
+          <button class="btn small ghost" id="bk-rename">Rename</button>
+          <button class="btn small ghost" id="bk-delete">Delete book</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="row" style="justify-content:space-between"><h2 style="margin:0">Pages</h2><button class="btn small ghost" id="bk-add">+ Add pages</button></div>
+        <ul class="pages" id="bk-pages"></ul>
+      </div>
+      <div class="card">
+        <p class="hint" style="margin-top:0">Sent as one book. The first page is a contents page; tap a title on it to jump there.</p>
+        <label class="switch"><span>Include pictures</span><input type="checkbox" id="bk-img"><span class="tg"></span></label>
+        <button class="btn accent wide" id="bk-send" style="margin-top:12px">Send book to Kindle</button>
+        <div id="bk-msg"></div>
+      </div>
+    </div>
+    <div id="book-editor"></div>
+  </section>
+
+  <div class="modal hidden" id="modal"><div class="sheet" id="sheet"></div></div>
 
   <!-- history -->
   <section id="v-history" class="hidden">
@@ -235,6 +334,9 @@ a{color:var(--accent)}
       <label class="f">Send straight away</label>
       <code class="bm" id="bm2"></code>
       <button class="btn small ghost" data-copy="bm2">Copy</button>
+      <label class="f">Add to a book</label>
+      <code class="bm" id="bm3"></code>
+      <button class="btn small ghost" data-copy="bm3">Copy</button>
       <p class="hint"><b>Android Chrome:</b> name the bookmark something short like <i>kindle</i>; on an article, type that in the address bar and tap the bookmark suggestion. <b>iPhone:</b> works from Safari's bookmarks.</p>
     </div>
     <div class="card">
@@ -263,11 +365,14 @@ const busy = (btn, on, label) => { if (on){ btn.dataset.l = btn.innerHTML; btn.i
 const mb = n => n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
 
 let SETTINGS = null, SRC = 'url', FILE = null, PREP = null, PREP_REQ = null;
+let BOOKS = [], BOOK = null, TARGET = null;            // books list, the open book {book, pages}, book we're adding pages to
+let EDIT = {mode:'new'};                               // editor context: {mode:'new'} or {mode:'page', bookId, pageId}
 
 /* ---------- views ---------- */
 function view(v){
-  for (const s of ['signin', 'send', 'history', 'settings']) $('v-' + s).classList.toggle('hidden', s !== v);
-  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === v));
+  if (v !== 'book' && typeof closePageEditor === 'function') closePageEditor();
+  for (const s of ['signin', 'send', 'book', 'history', 'settings']) $('v-' + s).classList.toggle('hidden', s !== v);
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === (v === 'book' ? 'send' : v)));
   if (v === 'history') loadHistory();
   window.scrollTo(0, 0);
 }
@@ -298,6 +403,7 @@ Au.onAuthStateChanged(auth, async u => {
   $('who').textContent = u ? u.email : '';
   if (!u) return view('signin');
   view('send');
+  loadBooks();
   try { SETTINGS = await call('getSettings'); fillSettings(); }
   catch(e){ show('send-msg', 'err', esc(errText(e))); }
   handleIncoming();
@@ -310,8 +416,9 @@ function handleIncoming(){
   const fromText = (q.get('text') || '').match(/https?:\/\/\S+/);
   const url = q.get('url') || (fromText && fromText[0]);
   history.replaceState(null, '', location.pathname);
-  if (q.get('capture')){ setSrc('url'); $('url').value = ''; return doPreview({captureId:q.get('capture')}, q.get('send') === '1'); }
-  if (url){ setSrc('url'); $('url').value = url; q.get('send') === '1' ? quickSend() : doPreview(); }
+  const then = q.get('send') === '1' ? 'send' : q.get('send') === 'book' ? 'book' : null;
+  if (q.get('capture')){ setSrc('url'); $('url').value = ''; return doPreview({captureId:q.get('capture')}, then); }
+  if (url){ setSrc('url'); $('url').value = url; then === 'send' ? quickSend() : doPreview(null, then); }
   else if (q.get('text')){ setSrc('text'); $('text').value = q.get('text'); $('text-title').value = q.get('title') || ''; }
 }
 
@@ -331,6 +438,40 @@ $('file').onchange = () => {
   r.readAsDataURL(f);
 };
 
+/* ---------- formatting buttons for pasted text (they write Markdown, which the converter understands) ---------- */
+function fmt(kind){
+  const ta = $('text'), v = ta.value;
+  let a = ta.selectionStart, b = ta.selectionEnd;
+  const sel = v.slice(a, b);
+  let out, caretA, caretB;
+  if (kind === 'b' || kind === 'i'){
+    const m = kind === 'b' ? '**' : '*';
+    const word = sel || (kind === 'b' ? 'bold text' : 'italic text');
+    out = m + word + m; caretA = a + m.length; caretB = caretA + word.length;
+  } else if (kind === 'hr'){
+    out = (a && v[a - 1] !== '\n' ? '\n' : '') + '\n---\n\n'; caretA = caretB = a + out.length;
+  } else {
+    // line-based: work on whole lines touched by the selection
+    a = v.lastIndexOf('\n', a - 1) + 1;
+    const e = v.indexOf('\n', b); b = e < 0 ? v.length : e;
+    const lines = v.slice(a, b).split('\n');
+    const strip = l => l.replace(/^(#{1,6}\s|[-*]\s|\d+\.\s|>\s?)/, '');
+    const pre = {h:() => '## ', ul:() => '- ', q:() => '> ', ol:i => `${i + 1}. `}[kind];
+    const already = lines.every(l => !l.trim() || l.startsWith(pre(0)) || (kind === 'ol' && /^\d+\.\s/.test(l)));
+    let n = 0;
+    out = lines.map(l => !l.trim() ? l : already ? strip(l) : pre(n++) + strip(l)).join('\n');
+    caretA = a; caretB = a + out.length;
+  }
+  ta.focus();
+  ta.setRangeText(out, a, b, 'select');
+  ta.setSelectionRange(caretA, caretB);
+  clearPreview();
+}
+document.querySelectorAll('#fmt button').forEach(btn => {
+  btn.addEventListener('mousedown', e => e.preventDefault());   // keep the selection in the text box
+  btn.onclick = () => fmt(btn.dataset.f);
+});
+
 function request(){
   if (SRC === 'url'){ const u = $('url').value.trim(); if (!u) throw new Error('Paste a link first.'); return {url:u}; }
   if (SRC === 'text'){ const t = $('text').value; if (!t.trim()) throw new Error('Paste some text first.'); return {text:t, title:$('text-title').value.trim()}; }
@@ -345,14 +486,17 @@ function needsSetup(){
 }
 
 /* ---------- preview ---------- */
-function clearPreview(){ PREP = null; PREP_REQ = null; $('pv').classList.add('hidden'); show('send-msg'); }
+function clearPreview(){ if (EDIT.mode !== 'new') return; PREP = null; PREP_REQ = null; $('pv').classList.add('hidden'); show('send-msg'); }
 
 const PV_CSS = `body{font-family:"Literata",Georgia,serif;font-size:17px;line-height:1.55;color:#1b1b1b;margin:18px 18px 40px;text-align:justify;hyphens:auto;-webkit-hyphens:auto}
 h1,h2,h3,h4{text-align:left;line-height:1.25}h1{font-size:1.45em;margin:0 0 .4em}
 .m{font-size:.8em;color:#666;margin:0;text-align:left}hr{border:0;border-top:1px solid #aaa;margin:1em 0 1.3em}
 img{max-width:100%;height:auto;display:block;margin:0 auto}figure{margin:1em 0}figcaption{font-size:.8em;color:#555;margin-top:.3em;text-align:left}
 blockquote{margin:1em 1.4em;font-style:italic}a{color:inherit}pre{white-space:pre-wrap;font-size:.8em}table{border-collapse:collapse;font-size:.85em}td,th{border:1px solid #999;padding:2px 5px}
-body.noimg img,body.noimg figure:has(img){display:none}`;
+body.noimg img,body.noimg figure:has(img){display:none}
+#ss-body[contenteditable=true]{outline:2px dashed #d2691e;outline-offset:6px;border-radius:2px}
+body.cut #ss-body *{cursor:pointer}
+.ss-hl{outline:2px solid #c0392b!important;background:rgba(192,57,43,.08)!important}`;
 
 function renderPreview(){
   const p = PREP, isFile = p.kind === 'file';
@@ -371,7 +515,15 @@ function renderPreview(){
     chips.push(`${p.words.toLocaleString('en-GB')} words`, `about ${Math.max(1, Math.round(p.words / 230))} min`);
     const n = (p.html.match(/<img/g) || []).length; if (n) chips.push(`${n} picture${n > 1 ? 's' : ''}`);
   }
+  if (p.tidied) chips.push(`tidied ${p.tidied} bit${p.tidied > 1 ? 's' : ''} of clutter`);
   $('pv-meta').innerHTML = chips.map(c => `<span class="chip">${c}</span>`).join('');
+  $('pv-tools').classList.toggle('hidden', isFile);
+  $('pv-new-actions').classList.toggle('hidden', EDIT.mode !== 'new');
+  $('pv-page-actions').classList.toggle('hidden', EDIT.mode === 'new');
+  $('pv-book').classList.toggle('hidden', isFile);
+  if (TARGET && EDIT.mode === 'new') $('pv-book').textContent = 'Add to ' + shortTitle(TARGET.title);
+  else $('pv-book').textContent = 'Add to book';
+  setMode(null, false); UNDO = []; $('ed-undo').disabled = true;
   if (!isFile) drawFrame();
   $('pv').scrollIntoView({behavior:'smooth', block:'start'});
 }
@@ -381,9 +533,77 @@ function drawFrame(){
   const date = p.published ? new Date(p.published).toLocaleDateString('en-GB', {day:'numeric', month:'long', year:'numeric'}) : '';
   $('pv-frame').srcdoc = `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="referrer" content="no-referrer">
 <link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600&display=swap" rel="stylesheet"><style>${PV_CSS}</style></head>
-<body class="${$('pv-img').checked ? '' : 'noimg'}"><h1>${esc($('pv-title').value || p.title)}</h1>${by ? `<p class="m">${esc(by)}</p>` : ''}${date ? `<p class="m">${esc(date)}</p>` : ''}<hr>${p.html}</body></html>`;
+<body class="${$('pv-img').checked ? '' : 'noimg'}"><h1 id="ss-title">${esc($('pv-title').value || p.title)}</h1><p class="m" id="ss-by">${esc(by)}</p>${date ? `<p class="m">${esc(date)}</p>` : ''}<hr><div id="ss-body">${p.html}</div></body></html>`;
+  $('pv-frame').onload = wireFrame;
 }
-let redraw; ['pv-title', 'pv-author'].forEach(id => $(id).addEventListener('input', () => { clearTimeout(redraw); if (PREP && PREP.kind !== 'file') redraw = setTimeout(drawFrame, 400); }));
+// title/author edits update the preview in place, so edits made inside it aren't lost
+['pv-title', 'pv-author'].forEach(id => $(id).addEventListener('input', () => {
+  const d = fdoc(); if (!d || !PREP) return;
+  const t = d.getElementById('ss-title'); if (t) t.textContent = $('pv-title').value || PREP.title;
+  const by = d.getElementById('ss-by'); if (by) by.textContent = [$('pv-author').value.trim(), PREP.siteName].filter((x, i, a) => x && a.indexOf(x) === i).join(' · ');
+}));
+
+/* ---------- editing inside the preview ---------- */
+const fdoc = () => { try { return $('pv-frame').contentDocument; } catch { return null; } };
+const fbody = () => { const d = fdoc(); return d && d.getElementById('ss-body'); };
+let MODE = null, UNDO = [], typingSnap = null;
+const BLOCKS = 'p,li,ul,ol,figure,blockquote,h1,h2,h3,h4,h5,h6,table,pre,dl,div,section,aside,img,hr';
+const HINTS = {
+  text:'Tap into the text to change it. Tap ✎ again when you’re done.',
+  cut:'Tap anything in the preview to remove it, like link boxes, captions or sign-up prompts. Tap ✂ again when you’re done.'
+};
+function snapshot(){ const b = fbody(); if (!b) return; UNDO.push(b.innerHTML); if (UNDO.length > 50) UNDO.shift(); $('ed-undo').disabled = false; }
+function syncEdits(){
+  const b = fbody(); if (!b || !PREP || PREP.kind === 'file') return;
+  b.querySelectorAll('.ss-hl').forEach(e => e.classList.remove('ss-hl'));
+  PREP.html = b.innerHTML;
+}
+function setMode(m, sync = true){
+  MODE = m;
+  $('ed-text').classList.toggle('on', m === 'text');
+  $('ed-cut').classList.toggle('on', m === 'cut');
+  $('ed-hint').textContent = m ? HINTS[m] : (PREP && PREP.kind !== 'file' ? 'Use ✎ to fix the text or ✂ to tap away clutter before sending.' : '');
+  const d = fdoc(), b = fbody();
+  if (!d || !b) return;
+  b.contentEditable = m === 'text' ? 'true' : 'false';
+  d.body.classList.toggle('cut', m === 'cut');
+  if (m === 'text'){ snapshot(); b.focus(); }
+  if (m !== 'cut') d.querySelectorAll('.ss-hl').forEach(e => e.classList.remove('ss-hl'));
+  if (!m && sync) syncEdits();
+}
+function wireFrame(){
+  const d = fdoc(); if (!d) return;
+  // links in the preview shouldn't navigate anywhere
+  d.addEventListener('click', e => {
+    const a = e.target.closest('a'); if (a) e.preventDefault();
+    if (MODE !== 'cut') return;
+    e.preventDefault();
+    const b = fbody(); if (!b || !b.contains(e.target) || e.target === b) return;
+    let el = e.target.closest(BLOCKS);
+    if (!el || el === b) return;
+    snapshot();
+    const parent = el.parentElement;
+    el.remove();
+    // tidy up empty lists/figures left behind
+    let p = parent;
+    while (p && p !== b && !p.textContent.trim() && !p.querySelector('img')){ const up = p.parentElement; p.remove(); p = up; }
+    syncEdits();
+  }, true);
+  d.addEventListener('mouseover', e => {
+    if (MODE !== 'cut') return;
+    d.querySelectorAll('.ss-hl').forEach(x => x.classList.remove('ss-hl'));
+    const b = fbody(); const el = e.target.closest && e.target.closest(BLOCKS);
+    if (el && b && b.contains(el) && el !== b) el.classList.add('ss-hl');
+  });
+  d.addEventListener('input', () => { clearTimeout(typingSnap); typingSnap = setTimeout(syncEdits, 300); });
+  setMode(null, false);
+}
+$('ed-text').onclick = () => setMode(MODE === 'text' ? null : 'text');
+$('ed-cut').onclick = () => setMode(MODE === 'cut' ? null : 'cut');
+$('ed-undo').onclick = () => {
+  const b = fbody(); if (!b || !UNDO.length) return;
+  b.innerHTML = UNDO.pop(); $('ed-undo').disabled = !UNDO.length; syncEdits();
+};
 $('pv-img').onchange = () => { const d = $('pv-frame').contentDocument; if (d && d.body) d.body.classList.toggle('noimg', !$('pv-img').checked); };
 
 async function doPreview(given, thenSend){
@@ -398,7 +618,8 @@ async function doPreview(given, thenSend){
     renderPreview();
   } catch(e){ show('send-msg', 'err', esc(errText(e))); }
   busy(b, false);
-  if (thenSend && PREP) $('pv-send').click();
+  if (thenSend === 'send' && PREP) $('pv-send').click();
+  if (thenSend === 'book' && PREP) $('pv-book').click();
 }
 $('preview').onclick = () => doPreview();
 
@@ -417,12 +638,235 @@ async function doSend(payload, btn){
   } catch(e){ show('send-msg', 'err', esc(errText(e))); }
   busy(btn, false);
 }
+function preparedFromEditor(){
+  syncEdits();
+  return {title:$('pv-title').value.trim() || PREP.title, author:$('pv-author').value.trim() || null, siteName:PREP.siteName, published:PREP.published,
+    lang:PREP.lang, sourceUrl:PREP.sourceUrl, html:PREP.html, words:PREP.words};
+}
 $('pv-send').onclick = () => {
   if (!PREP) return;
   const title = $('pv-title').value.trim();
   if (PREP.kind === 'file') return doSend(Object.assign({}, PREP_REQ, {title}), $('pv-send'));
-  const prepared = {title:title || PREP.title, author:$('pv-author').value.trim() || null, siteName:PREP.siteName, published:PREP.published, lang:PREP.lang, sourceUrl:PREP.sourceUrl, html:PREP.html, words:PREP.words};
-  doSend({prepared, includeImages:$('pv-img').checked}, $('pv-send'));
+  setMode(null);
+  doSend({prepared:preparedFromEditor(), includeImages:$('pv-img').checked}, $('pv-send'));
+};
+$('pv-book').onclick = () => { if (PREP && PREP.kind !== 'file'){ setMode(null); addToBook({prepared:preparedFromEditor()}, $('pv-book')); } };
+$('quick-book').onclick = () => { let req; try { req = request(); } catch(e){ return show('send-msg', 'err', esc(e.message)); } addToBook(req, $('quick-book')); };
+
+/* ---------- books ---------- */
+const shortTitle = t => { t = String(t || ''); return t.length > 22 ? '“' + t.slice(0, 20) + '…”' : '“' + t + '”'; };
+const mins = w => `${Math.max(1, Math.round((w || 0) / 230))} min`;
+
+// a small bottom sheet: ask({title, html, input, value, ok, danger}) → value/true, or null if cancelled
+function ask({title, html = '', input = false, value = '', ok = 'OK', danger = false, cancel = 'Cancel'}){
+  return new Promise(resolve => {
+    $('sheet').innerHTML = `<h3>${esc(title)}</h3>${html}${input ? `<input type="text" id="ask-in" value="${esc(value)}">` : ''}
+      <div class="actions"><button class="btn ghost" id="ask-no">${esc(cancel)}</button>${ok ? `<button class="btn ${danger ? 'accent' : 'primary'}" id="ask-ok">${esc(ok)}</button>` : ''}</div>`;
+    $('modal').classList.remove('hidden');
+    const done = v => { $('modal').classList.add('hidden'); resolve(v); };
+    $('ask-no').onclick = () => done(null);
+    $('modal').onclick = e => { if (e.target === $('modal')) done(null); };
+    if (ok) $('ask-ok').onclick = () => done(input ? $('ask-in').value.trim() : true);
+    $('sheet').querySelectorAll('[data-pick]').forEach(b => b.onclick = () => done(b.dataset.pick));
+    if (input){ const i = $('ask-in'); i.focus(); i.select(); i.onkeydown = e => { if (e.key === 'Enter') $('ask-ok').click(); }; }
+  });
+}
+
+async function loadBooks(){
+  try { BOOKS = await call('books', {action:'list'}); } catch(e){ BOOKS = []; }
+  renderBooks();
+}
+function renderBooks(){
+  $('books').innerHTML = BOOKS.length ? BOOKS.map(b => `<li data-book="${b.id}">
+    <span class="spine"></span>
+    <div style="min-width:0"><div class="bt" data-open="${b.id}">${esc(b.title)}</div>
+      <div class="bs">${b.pageCount} page${b.pageCount === 1 ? '' : 's'}${b.words ? ' · ' + mins(b.words) : ''}${b.lastSentAt ? ' · sent ' + new Date(b.lastSentAt).toLocaleDateString('en-GB', {day:'numeric', month:'short'}) : ''}</div></div>
+    <div class="bbtn"><button class="btn small ghost" data-open="${b.id}">Edit</button></div>
+  </li>`).join('') : '<li class="hint">No books yet. Use “Add to book” on anything to start one.</li>';
+}
+$('books').addEventListener('click', e => { const o = e.target.closest('[data-open]'); if (o) openBook(o.dataset.open); });
+$('book-new').onclick = async () => {
+  const title = await ask({title:'New book', input:true, value:'', ok:'Create', html:'<p class="hint" style="margin-top:0">Leave it blank for today’s date.</p>'});
+  if (title === null) return;
+  try { const b = await call('books', {action:'create', title:title || ''}); await loadBooks(); openBook(b.id); }
+  catch(e){ show('send-msg', 'err', esc(errText(e))); }
+};
+
+// choose which book, or make a new one; returns {bookId} or {newTitle}, or null
+async function pickBook(){
+  if (TARGET) return {bookId:TARGET.id};
+  const list = BOOKS.map(b => `<button class="pick" data-pick="${b.id}"><b>${esc(b.title)}</b><span>${b.pageCount} page${b.pageCount === 1 ? '' : 's'}</span></button>`).join('');
+  const pick = await ask({title:'Add to which book?', html:list + `<button class="pick" data-pick="__new"><b>+ New book</b><span>Starts a new one with this page</span></button>`, ok:null});
+  if (!pick) return null;
+  if (pick !== '__new') return {bookId:pick};
+  const name = await ask({title:'Name the new book', input:true, value:'', ok:'Create', html:'<p class="hint" style="margin-top:0">Leave it blank for today’s date.</p>'});
+  return name === null ? null : {newTitle:name};
+}
+
+async function addToBook(payload, btn){
+  show('send-msg');
+  const where = await pickBook(); if (!where) return;
+  busy(btn, true, 'Adding…');
+  try {
+    let r = await call('books', Object.assign({action:'addPage'}, payload, where), 150000);
+    if (r.duplicate){
+      busy(btn, false);
+      const again = await ask({title:'Already in this book', html:`<p class="hint" style="margin-top:0">“${esc(r.title)}” is already in it. Add it again?</p>`, ok:'Add again'});
+      if (!again) return;
+      busy(btn, true, 'Adding…');
+      r = await call('books', Object.assign({action:'addPage', force:true}, payload, where), 150000);
+    }
+    await loadBooks();
+    const b = r.book;
+    show('send-msg', 'ok', `<b>Added to “${esc(b.title)}”</b><br>${b.pageCount} page${b.pageCount === 1 ? '' : 's'} so far. <a href="#" data-openbook="${b.id}">Open the book</a>`);
+    if (TARGET && TARGET.id === b.id) TARGET.title = b.title;
+  } catch(e){ show('send-msg', 'err', esc(errText(e))); }
+  busy(btn, false);
+}
+document.addEventListener('click', e => { const o = e.target.closest('[data-openbook]'); if (o){ e.preventDefault(); openBook(o.dataset.openbook); } });
+
+// adding pages to a particular book from the main screen
+function setTarget(t){
+  TARGET = t;
+  $('target').classList.toggle('hidden', !t);
+  if (t) $('target-name').textContent = t.title;
+  $('quick-book').textContent = t ? 'Add to book' : 'Add to book';
+  if (PREP && EDIT.mode === 'new') $('pv-book').textContent = t ? 'Add to ' + shortTitle(t.title) : 'Add to book';
+}
+$('target-done').onclick = () => { const id = TARGET && TARGET.id; setTarget(null); if (id) openBook(id); };
+
+async function openBook(id){
+  closePageEditor();
+  view('book');
+  $('bk-title').textContent = (BOOKS.find(b => b.id === id) || {}).title || 'Loading…';
+  $('bk-pages').innerHTML = '<li class="hint"><span class="spin"></span>Loading…</li>';
+  show('bk-msg');
+  $('bk-img').checked = !SETTINGS || SETTINGS.defaultImages !== false;
+  try { BOOK = await call('books', {action:'pages', bookId:id}); renderBook(); }
+  catch(e){ $('bk-pages').innerHTML = `<li class="e">${esc(errText(e))}</li>`; }
+}
+function renderBook(){
+  const {book, pages} = BOOK;
+  const words = pages.reduce((a, p) => a + (p.words || 0), 0);
+  $('bk-title').textContent = book.title;
+  $('bk-meta').innerHTML = [`${pages.length} page${pages.length === 1 ? '' : 's'}`, words ? `${words.toLocaleString('en-GB')} words` : null, words ? `about ${mins(words)}` : null,
+    book.lastSentAt ? 'last sent ' + new Date(book.lastSentAt).toLocaleDateString('en-GB', {day:'numeric', month:'short'}) : null].filter(Boolean).map(c => `<span class="chip">${c}</span>`).join('');
+  $('bk-pages').innerHTML = pages.length ? pages.map((p, i) => `<li>
+    <span class="num">${i + 1}</span>
+    <div style="min-width:0;flex:1"><div class="pt">${esc(p.title)}</div>
+      <div class="ps">${esc([p.siteName || p.author, p.words ? mins(p.words) : null].filter(Boolean).join(' · '))}</div>
+      <div class="pctl">
+        <button class="btn ghost" data-pg="up" data-i="${i}" ${i === 0 ? 'disabled' : ''} title="Move up">↑</button>
+        <button class="btn ghost" data-pg="down" data-i="${i}" ${i === pages.length - 1 ? 'disabled' : ''} title="Move down">↓</button>
+        <button class="btn ghost" data-pg="rename" data-i="${i}">Rename</button>
+        <button class="btn ghost" data-pg="edit" data-i="${i}">Edit</button>
+        <button class="btn ghost" data-pg="del" data-i="${i}">Delete</button>
+      </div></div></li>`).join('') : '<li class="hint">No pages yet. Tap “+ Add pages”.</li>';
+  $('bk-send').disabled = !pages.length;
+  const inList = BOOKS.find(b => b.id === book.id);
+  if (inList){ inList.title = book.title; inList.pageCount = pages.length; inList.words = words; renderBooks(); }
+}
+let reorderTimer;
+$('bk-pages').addEventListener('click', async e => {
+  const btn = e.target.closest('[data-pg]'); if (!btn) return;
+  const i = +btn.dataset.i, pages = BOOK.pages, p = pages[i], bookId = BOOK.book.id;
+  const act = btn.dataset.pg;
+  try {
+    if (act === 'up' || act === 'down'){
+      const j = act === 'up' ? i - 1 : i + 1;
+      [pages[i], pages[j]] = [pages[j], pages[i]];
+      renderBook();
+      clearTimeout(reorderTimer);
+      reorderTimer = setTimeout(() => call('books', {action:'reorder', bookId, ids:BOOK.pages.map(x => x.id)}).catch(err => show('bk-msg', 'err', esc(errText(err)))), 700);
+    } else if (act === 'rename'){
+      const t = await ask({title:'Rename page', input:true, value:p.title, ok:'Save'});
+      if (!t) return;
+      p.title = t; renderBook();
+      await call('books', {action:'updatePage', bookId, pageId:p.id, title:t});
+    } else if (act === 'del'){
+      const ok = await ask({title:'Delete this page?', html:`<p class="hint" style="margin-top:0">“${esc(p.title)}” will be taken out of the book.</p>`, ok:'Delete', danger:true});
+      if (!ok) return;
+      pages.splice(i, 1); renderBook();
+      await call('books', {action:'deletePage', bookId, pageId:p.id});
+      loadBooks();
+    } else if (act === 'edit'){
+      busy(btn, true, '');
+      const page = await call('books', {action:'getPage', bookId, pageId:p.id});
+      busy(btn, false);
+      openPageEditor(bookId, page);
+    }
+  } catch(err){ show('bk-msg', 'err', esc(errText(err))); }
+});
+
+// edit a saved page with the same editor as the preview
+function openPageEditor(bookId, page){
+  EDIT = {mode:'page', bookId, pageId:page.id};
+  PREP = page; PREP_REQ = null;
+  $('book-main').classList.add('hidden');
+  $('book-editor').appendChild($('pv'));
+  $('pv-img').checked = true;
+  renderPreview();
+  $('pv').querySelector('h2').textContent = 'Edit page';
+}
+function closePageEditor(){
+  if (EDIT.mode !== 'page') return;
+  setMode(null);
+  EDIT = {mode:'new'}; PREP = null;
+  $('pv').classList.add('hidden');
+  $('pv').querySelector('h2').textContent = 'Preview';
+  $('send-msg').after($('pv'));
+  $('book-main').classList.remove('hidden');
+}
+$('pv-cancel').onclick = () => { closePageEditor(); window.scrollTo(0, 0); };
+$('pv-save').onclick = async () => {
+  if (EDIT.mode !== 'page') return;
+  setMode(null); syncEdits();
+  const btn = $('pv-save'); busy(btn, true, 'Saving…');
+  try {
+    const r = await call('books', {action:'updatePage', bookId:EDIT.bookId, pageId:EDIT.pageId, title:$('pv-title').value.trim() || PREP.title, author:$('pv-author').value.trim(), html:PREP.html});
+    const i = BOOK.pages.findIndex(x => x.id === r.id); if (i >= 0) BOOK.pages[i] = r;
+    busy(btn, false);
+    closePageEditor(); renderBook(); window.scrollTo(0, 0);
+    show('bk-msg', 'ok', 'Page saved.');
+  } catch(e){ busy(btn, false); show('bk-msg', 'err', esc(errText(e))); $('bk-msg').scrollIntoView({block:'center'}); }
+};
+
+$('book-back').onclick = () => { closePageEditor(); view('send'); };
+$('bk-add').onclick = () => { setTarget({id:BOOK.book.id, title:BOOK.book.title}); view('send'); };
+$('bk-rename').onclick = async () => {
+  const t = await ask({title:'Rename book', input:true, value:BOOK.book.title, ok:'Save'});
+  if (!t) return;
+  try { BOOK.book = await call('books', {action:'rename', bookId:BOOK.book.id, title:t}); renderBook(); if (TARGET && TARGET.id === BOOK.book.id) setTarget({id:BOOK.book.id, title:t}); }
+  catch(e){ show('bk-msg', 'err', esc(errText(e))); }
+};
+async function deleteBook(id, title){
+  const ok = await ask({title:'Delete this book?', html:`<p class="hint" style="margin-top:0">“${esc(title)}” and all its pages will be deleted. Anything already sent stays on your Kindle.</p>`, ok:'Delete', danger:true});
+  if (!ok) return false;
+  await call('books', {action:'delete', bookId:id});
+  if (TARGET && TARGET.id === id) setTarget(null);
+  await loadBooks();
+  return true;
+}
+$('bk-delete').onclick = async () => {
+  try { if (await deleteBook(BOOK.book.id, BOOK.book.title)) view('send'); }
+  catch(e){ show('bk-msg', 'err', esc(errText(e))); }
+};
+$('bk-send').onclick = async () => {
+  show('bk-msg');
+  if (needsSetup()) return show('bk-msg', 'err', 'Add your Kindle and email details in Settings first.');
+  const btn = $('bk-send'); busy(btn, true, 'Making the book…');
+  try {
+    const r = await call('books', {action:'send', bookId:BOOK.book.id, includeImages:$('bk-img').checked}, 320000);
+    const bits = [`${r.pages} page${r.pages > 1 ? 's' : ''}`, mb(r.bytes)];
+    if (r.images) bits.push(`${r.images} picture${r.images > 1 ? 's' : ''}`);
+    if (r.imagesFailed) bits.push(`${r.imagesFailed} couldn't be fetched`);
+    show('bk-msg', 'ok', `<b>Sent “${esc(r.title)}”</b><br>${bits.join(' · ')}. It should appear on your Kindle in a few minutes.
+      <div class="actions"><button class="btn small ghost" id="bk-keep">Keep the book</button><button class="btn small ghost" id="bk-clear">Delete it now</button></div>`);
+    $('bk-keep').onclick = () => show('bk-msg', 'ok', `<b>Sent “${esc(r.title)}”</b><br>${bits.join(' · ')}.`);
+    $('bk-clear').onclick = async () => { try { await call('books', {action:'delete', bookId:BOOK.book.id}); if (TARGET && TARGET.id === BOOK.book.id) setTarget(null); await loadBooks(); view('send'); } catch(e){ show('bk-msg', 'err', esc(errText(e))); } };
+    BOOK.book.lastSentAt = Date.now(); renderBook(); loadBooks();
+  } catch(e){ show('bk-msg', 'err', esc(errText(e))); }
+  busy(btn, false);
 };
 async function quickSend(){
   let req; try { req = request(); } catch(e){ return show('send-msg', 'err', esc(e.message)); }
@@ -492,13 +936,15 @@ for (const [id, toKindle] of [['s-test', false], ['s-test-k', true]]){
 }
 const ORIGIN = location.origin;
 // The bookmarklets post the page as your browser has it (pictures already loaded, logins included) to /capture.
-const bookmarklet = send => `javascript:(function(){var d=document.documentElement.cloneNode(true);d.querySelectorAll('script,style,noscript,svg,iframe,link,template,video,audio,canvas,form,button').forEach(function(e){e.remove()});var f=document.createElement('form');f.method='POST';f.action='${ORIGIN}/capture';f.target='_blank';f.acceptCharset='UTF-8';[['url',location.href],['html','<!DOCTYPE html>'+d.outerHTML],['send','${send ? 1 : 0}']].forEach(function(p){var i=document.createElement('input');i.type='hidden';i.name=p[0];i.value=p[1];f.appendChild(i)});document.body.appendChild(f);f.submit();f.remove()})()`;
+const bookmarklet = mode => `javascript:(function(){var d=document.documentElement.cloneNode(true);d.querySelectorAll('script,style,noscript,svg,iframe,link,template,video,audio,canvas,form,button').forEach(function(e){e.remove()});var f=document.createElement('form');f.method='POST';f.action='${ORIGIN}/capture';f.target='_blank';f.acceptCharset='UTF-8';[['url',location.href],['html','<!DOCTYPE html>'+d.outerHTML],['send','${mode === true ? 1 : mode === 'book' ? 'book' : 0}']].forEach(function(p){var i=document.createElement('input');i.type='hidden';i.name=p[0];i.value=p[1];f.appendChild(i)});document.body.appendChild(f);f.submit();f.remove()})()`;
 $('bm1').textContent = bookmarklet(false);
 $('bm2').textContent = bookmarklet(true);
+$('bm3').textContent = bookmarklet('book');
+$('bml-book').href = bookmarklet('book');
 $('bml-send').href = bookmarklet(true);
 $('bml-prev').href = bookmarklet(false);
 // Clicking them here would just capture StuSend itself; they're for dragging.
-for (const id of ['bml-send', 'bml-prev']) $(id).addEventListener('click', e => {
+for (const id of ['bml-send', 'bml-prev', 'bml-book']) $(id).addEventListener('click', e => {
   e.preventDefault();
   const a = e.currentTarget, t = a.textContent;
   a.textContent = 'Drag me to your bookmarks bar'; setTimeout(() => a.textContent = t, 1800);

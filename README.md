@@ -8,6 +8,9 @@ Send web articles, pasted text and documents to a Kindle, tidied up for reading.
 - Everything except PDF/EPUB becomes a clean EPUB 3 (pictures shrunk to Kindle size, chapters at headings for long documents), emailed from your Gmail or GMX account (or any SMTP server) to your Send to Kindle address.
 - Preview in a Kindle-style frame, edit the title and author, choose whether to include pictures.
 - History of what was sent, with "Again" for links.
+- Edit before sending: fix text or tap away clutter in the preview; obvious clutter (related links, share bars, sign-up prompts) is removed automatically.
+- Formatting buttons for pasted text.
+- Books: collect pages, reorder/rename/edit/delete them, then send as one EPUB with a clickable contents page.
 - Bookmarklets (preview or send straight away) and an Android share target when installed to the home screen.
 
 Live at **https://stusend-4a248.web.app**

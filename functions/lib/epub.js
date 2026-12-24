@@ -6,7 +6,7 @@ const sharp = require('sharp');
 const crypto = require('crypto');
 const {fetchUrl} = require('./extract');
 
-const MAX_IMAGES = 60, MAX_IMG_BYTES = 8 * 1024 * 1024, MAX_TOTAL = 30 * 1024 * 1024;
+const MAX_IMAGES = 150, MAX_IMG_BYTES = 8 * 1024 * 1024, MAX_TOTAL = 14 * 1024 * 1024;   // stay under the ~18 MB email limit
 const IMG_W = 1264, IMG_H = 1680;
 
 const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -31,6 +31,11 @@ table{border-collapse:collapse;margin:1em 0;font-size:.9em}
 td,th{border:1px solid #999;padding:.2em .4em;text-align:left}
 a{color:inherit}
 .ss-foot{font-size:.8em;color:#555;margin-top:2em;text-align:left}
+.ss-toc h1{font-size:1.6em;margin:0 0 .3em}
+.ss-toc ol{padding-left:1.4em;margin:1em 0}
+.ss-toc li{margin:0 0 .9em;text-align:left}
+.ss-toc li a{text-decoration:none;font-weight:bold}
+.ss-toc .ss-meta{margin-top:.15em}
 `.trim();
 
 const quiet = () => { const vc = new VirtualConsole(); vc.on('error', () => {}); return vc; };
@@ -81,26 +86,38 @@ function splitChapters(body){
 }
 
 const fmtDate = iso => { try { return new Date(iso).toLocaleDateString('en-GB', {day:'numeric', month:'long', year:'numeric'}); } catch { return ''; } };
+const xhtml = (lang, title, inner, cssHref = '../style.css') => `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" xml:lang="${lang}" lang="${lang}">
+<head><meta charset="UTF-8"/><title>${esc(title)}</title><link rel="stylesheet" type="text/css" href="${cssHref}"/></head>
+<body>
+${inner}
+</body>
+</html>`;
 
 /**
- * @param {object} a {title, author, siteName, published, lang, sourceUrl, html, includeImages}
+ * Build an EPUB from one or more pages.
+ * @param {object} book {title, author, lang, includeImages, contents (add a clickable contents page first), split (split a single page at its headings),
+ *                       pages:[{title, author, siteName, published, sourceUrl, html, words}]}
  * @returns {Promise<{buffer:Buffer, images:number, imagesFailed:number, chapters:number}>}
  */
-async function buildEpub(a){
-  const title = (a.title || 'Untitled').trim();
-  const author = (a.author || a.siteName || 'StuSend').trim();
-  const lang = (a.lang || 'en').slice(0, 2);
+async function buildBook(book){
+  const pages = (book.pages || []).filter(p => p && (p.html || '').trim());
+  if (!pages.length) throw new Error('Nothing to put in the book.');
+  const title = (book.title || pages[0].title || 'Untitled').trim();
+  const author = (book.author || 'StuSend').trim();
+  const lang = (book.lang || pages[0].lang || 'en').slice(0, 2);
   const uid = 'urn:uuid:' + crypto.randomUUID();
-  const dom = new JSDOM(`<!DOCTYPE html><html xmlns="http://www.w3.org/1999/xhtml"><body>${a.html || ''}</body></html>`, {virtualConsole:quiet()});
+  const dom = new JSDOM(`<!DOCTYPE html><html xmlns="http://www.w3.org/1999/xhtml"><body>${pages.map((p, i) => `<div data-ss-page="${i}">${p.html}</div>`).join('')}</body></html>`, {virtualConsole:quiet()});
   const doc = dom.window.document, body = doc.body;
   const ser = new dom.window.XMLSerializer();
 
-  // images
+  // pictures, shared across all pages
   const zip = new JSZip();
   zip.file('mimetype', 'application/epub+zip', {compression:'STORE'});
   const imgs = [...body.querySelectorAll('img')];
   const manifestImgs = []; let failed = 0, total = 0;
-  if (a.includeImages === false) imgs.forEach(im => im.remove());
+  if (book.includeImages === false) imgs.forEach(im => { const fig = im.closest('figure'); if (fig && fig.querySelectorAll('img').length === 1 && !fig.textContent.trim().length) fig.remove(); else im.remove(); });
   else {
     const cache = new Map();
     const todo = imgs.slice(0, MAX_IMAGES); imgs.slice(MAX_IMAGES).forEach(im => im.remove());
@@ -121,45 +138,61 @@ async function buildEpub(a){
     });
   }
 
-  // title block at the top of the first chapter
-  const metaBits = [a.author && a.siteName && a.author !== a.siteName ? `${a.author} · ${a.siteName}` : (a.author || a.siteName), a.published ? fmtDate(a.published) : null].filter(Boolean);
-  const head = doc.createElement('div'); head.setAttribute('class', 'ss-head');
-  head.innerHTML = `<h1>${esc(title)}</h1>` + metaBits.map(m => `<p class="ss-meta">${esc(m)}</p>`).join('') + '<hr class="ss-rule"/>';
-
-  const chapters = splitChapters(body);
-  const files = chapters.map((c, i) => ({id:`c${i + 1}`, href:`text/ch${String(i + 1).padStart(2, '0')}.xhtml`, title:c.title || title, nodes:c.nodes}));
-  files[0].nodes.unshift(head);
-  if (a.sourceUrl){
-    const foot = doc.createElement('p'); foot.setAttribute('class', 'ss-foot');
-    foot.innerHTML = `Source: <a href="${esc(a.sourceUrl)}">${esc(a.sourceUrl.replace(/^https?:\/\//, '').slice(0, 90))}</a>`;
-    files[files.length - 1].nodes.push(foot);
-  }
+  // one or more chapters per page, each starting with the page's own title block
+  const files = [];
+  pages.forEach((p, i) => {
+    const wrap = body.querySelector(`[data-ss-page="${i}"]`);
+    const ptitle = (p.title || `Page ${i + 1}`).trim();
+    const metaBits = [p.author && p.siteName && p.author !== p.siteName ? `${p.author} · ${p.siteName}` : (p.author || p.siteName), p.published ? fmtDate(p.published) : null].filter(Boolean);
+    const head = doc.createElement('div'); head.setAttribute('class', 'ss-head');
+    head.innerHTML = `<h1>${esc(ptitle)}</h1>` + metaBits.map(m => `<p class="ss-meta">${esc(m)}</p>`).join('') + '<hr class="ss-rule"/>';
+    const parts = book.split && pages.length === 1 ? splitChapters(wrap) : [{title:null, nodes:[...wrap.childNodes]}];
+    parts.forEach((c, k) => {
+      const n = files.length + 1;
+      files.push({id:`c${n}`, href:`text/ch${String(n).padStart(3, '0')}.xhtml`, title:k === 0 ? ptitle : c.title, page:i, first:k === 0, nodes:k === 0 ? [head, ...c.nodes] : c.nodes});
+    });
+    if (p.sourceUrl){
+      const foot = doc.createElement('p'); foot.setAttribute('class', 'ss-foot');
+      foot.innerHTML = `Source: <a href="${esc(p.sourceUrl)}">${esc(p.sourceUrl.replace(/^https?:\/\//, '').slice(0, 90))}</a>`;
+      files[files.length - 1].nodes.push(foot);
+    }
+  });
 
   for (const f of files){
     const inner = f.nodes.map(n => n.nodeType === 1 ? ser.serializeToString(n).replace(/ xmlns="http:\/\/www\.w3\.org\/1999\/xhtml"/g, '') :
-      n.nodeType === 3 ? esc(n.textContent) : '').join('\n')
-      .replace(/src="images\//g, 'src="../images/');
-    zip.file('OEBPS/' + f.href, `<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE html>
-<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" xml:lang="${lang}" lang="${lang}">
-<head><meta charset="UTF-8"/><title>${esc(f.title)}</title><link rel="stylesheet" type="text/css" href="../style.css"/></head>
-<body>
-${inner}
-</body>
-</html>`);
+      n.nodeType === 3 ? esc(n.textContent) : '').join('\n').replace(/src="images\//g, 'src="../images/');
+    zip.file('OEBPS/' + f.href, xhtml(lang, f.title, inner));
   }
 
+  // clickable contents page as the first page of a book
+  let tocFile = null;
+  if (book.contents){
+    tocFile = {id:'contents', href:'text/contents.xhtml', title:'Contents'};
+    const items = files.filter(f => f.first).map(f => {
+      const p = pages[f.page];
+      const meta = [p.siteName || p.author, p.words ? `${Math.max(1, Math.round(p.words / 230))} min` : null].filter(Boolean).join(' · ');
+      return `<li><a href="${f.href.replace('text/', '')}">${esc(f.title)}</a>${meta ? `<p class="ss-meta">${esc(meta)}</p>` : ''}</li>`;
+    }).join('\n');
+    const totalWords = pages.reduce((a, p) => a + (p.words || 0), 0);
+    zip.file('OEBPS/' + tocFile.href, xhtml(lang, 'Contents', `<div class="ss-toc"><h1>${esc(title)}</h1>
+<p class="ss-meta">${pages.length} piece${pages.length > 1 ? 's' : ''}${totalWords ? ` · about ${Math.max(1, Math.round(totalWords / 230))} min reading` : ''} · ${esc(fmtDate(new Date().toISOString()))}</p>
+<hr class="ss-rule"/>
+<ol>
+${items}
+</ol></div>`));
+  }
+
+  const spine = tocFile ? [tocFile, ...files] : files;
   zip.file('OEBPS/style.css', CSS);
-  const navItems = files.map(f => `<li><a href="${f.href}">${esc(f.title)}</a></li>`).join('\n');
   zip.file('OEBPS/nav.xhtml', `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE html>
 <html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" xml:lang="${lang}" lang="${lang}">
 <head><meta charset="UTF-8"/><title>Contents</title></head>
 <body>
 <nav epub:type="toc" id="toc"><h1>Contents</h1><ol>
-${navItems}
+${spine.map(f => `<li><a href="${f.href}">${esc(f.title)}</a></li>`).join('\n')}
 </ol></nav>
-<nav epub:type="landmarks" hidden=""><ol><li><a epub:type="bodymatter" href="${files[0].href}">Start</a></li></ol></nav>
+<nav epub:type="landmarks" hidden=""><ol>${tocFile ? `<li><a epub:type="toc" href="${tocFile.href}">Contents</a></li>` : ''}<li><a epub:type="bodymatter" href="${files[0].href}">Start</a></li></ol></nav>
 </body>
 </html>`);
   zip.file('OEBPS/toc.ncx', `<?xml version="1.0" encoding="UTF-8"?>
@@ -167,10 +200,11 @@ ${navItems}
 <head><meta name="dtb:uid" content="${uid}"/><meta name="dtb:depth" content="1"/><meta name="dtb:totalPageCount" content="0"/><meta name="dtb:maxPageNumber" content="0"/></head>
 <docTitle><text>${esc(title)}</text></docTitle>
 <navMap>
-${files.map((f, i) => `<navPoint id="np${i + 1}" playOrder="${i + 1}"><navLabel><text>${esc(f.title)}</text></navLabel><content src="${f.href}"/></navPoint>`).join('\n')}
+${spine.map((f, i) => `<navPoint id="np${i + 1}" playOrder="${i + 1}"><navLabel><text>${esc(f.title)}</text></navLabel><content src="${f.href}"/></navPoint>`).join('\n')}
 </navMap>
 </ncx>`);
   const now = new Date().toISOString().replace(/\.\d+Z$/, 'Z');
+  const one = pages.length === 1 ? pages[0] : {};
   zip.file('OEBPS/content.opf', `<?xml version="1.0" encoding="UTF-8"?>
 <package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="bookid" xml:lang="${lang}">
 <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
@@ -178,21 +212,22 @@ ${files.map((f, i) => `<navPoint id="np${i + 1}" playOrder="${i + 1}"><navLabel>
 <dc:title>${esc(title)}</dc:title>
 <dc:creator>${esc(author)}</dc:creator>
 <dc:language>${lang}</dc:language>
-${a.siteName ? `<dc:publisher>${esc(a.siteName)}</dc:publisher>` : ''}
-${a.published ? `<dc:date>${esc(a.published.slice(0, 10))}</dc:date>` : ''}
-${a.sourceUrl ? `<dc:source>${esc(a.sourceUrl)}</dc:source>` : ''}
+${one.siteName ? `<dc:publisher>${esc(one.siteName)}</dc:publisher>` : ''}
+${one.published ? `<dc:date>${esc(one.published.slice(0, 10))}</dc:date>` : ''}
+${one.sourceUrl ? `<dc:source>${esc(one.sourceUrl)}</dc:source>` : ''}
 <meta property="dcterms:modified">${now}</meta>
 </metadata>
 <manifest>
 <item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>
 <item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/>
 <item id="css" href="style.css" media-type="text/css"/>
-${files.map(f => `<item id="${f.id}" href="${f.href}" media-type="application/xhtml+xml"/>`).join('\n')}
+${spine.map(f => `<item id="${f.id}" href="${f.href}" media-type="application/xhtml+xml"/>`).join('\n')}
 ${manifestImgs.map((n, i) => `<item id="im${i + 1}" href="${n}" media-type="image/jpeg"/>`).join('\n')}
 </manifest>
 <spine toc="ncx">
-${files.map(f => `<itemref idref="${f.id}"/>`).join('\n')}
+${spine.map(f => `<itemref idref="${f.id}"/>`).join('\n')}
 </spine>
+<guide>${tocFile ? `<reference type="toc" title="Contents" href="${tocFile.href}"/>` : ''}<reference type="text" title="Start" href="${files[0].href}"/></guide>
 </package>`);
   zip.file('META-INF/container.xml', `<?xml version="1.0" encoding="UTF-8"?>
 <container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>`);
@@ -201,7 +236,10 @@ ${files.map(f => `<itemref idref="${f.id}"/>`).join('\n')}
   return {buffer, images:manifestImgs.length, imagesFailed:failed, chapters:files.length};
 }
 
-// A filename Kindle and mail servers are both happy with
-const safeName = (t, ext) => (String(t || 'Document').normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^\w .-]+/g, '').replace(/\s+/g, ' ').trim().slice(0, 80) || 'Document') + '.' + ext;
+// A single article/document: one page, split at its main headings if it's long.
+const buildEpub = a => buildBook({title:a.title, author:a.author || a.siteName, lang:a.lang, includeImages:a.includeImages, split:true, pages:[a]});
 
-module.exports = {buildEpub, safeName};
+// A filename Kindle and mail servers are both happy with
+const safeName = (t, ext) => (String(t || 'Document').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w .-]+/g, '').replace(/\s+/g, ' ').trim().slice(0, 80) || 'Document') + '.' + ext;
+
+module.exports = {buildEpub, buildBook, safeName};

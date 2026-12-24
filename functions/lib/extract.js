@@ -152,9 +152,10 @@ function fromHtml(html, url){
   if (/^https?:/.test(author)) author = '';
   const clean = sanitise(art.content, url);
   // Readability often repeats the headline as the first heading; we add our own title block.
-  const out = dropLeadingByline(dropLeadingTitle(clean, title), author);
+  const tidy = declutter(dropLeadingByline(dropLeadingTitle(clean, title), author));
+  const out = tidy.html;
   return {kind:'html', title:title || new URL(url).hostname, author:author || null, siteName:siteName || art.siteName || new URL(url).hostname.replace(/^www\./, ''),
-    published:normaliseDate(art.publishedTime || published), lang:art.lang || lang || 'en', sourceUrl:url, html:out, words:countWords(out)};
+    published:normaliseDate(art.publishedTime || published), lang:art.lang || lang || 'en', sourceUrl:url, html:out, words:countWords(out), tidied:tidy.removed};
 }
 
 function dropLeadingTitle(html, title){
@@ -169,6 +170,42 @@ function dropLeadingTitle(html, title){
     if (range >= 0 && b.textContent.slice(0, range).trim().length < 5) first.remove();
   }
   return b.innerHTML;
+}
+
+/* Web pages leave behind boxes that make no sense on a Kindle: "Related topics", lists of links, sign-up prompts,
+   share buttons, "Advertisement". Remove blocks that are mostly links, or whose text is a known bit of furniture. */
+const JUNK = /^(advertisement|advert|sponsored|related( (stories|articles|topics|content|links|reading|internet links))?|more (on this story|from|stories|like this)|read more|see also|you may also like|recommended|most read|top stories|also in|sign up|subscribe|newsletter|follow us|share (this|on)|listen( to)?|watch( now)?|get in touch|comments?|image (source|caption)|skip (advert|to content)|copyright|©)\b/i;
+function declutter(html){
+  const dom = new JSDOM(`<body>${html}</body>`, {virtualConsole:quiet()});
+  const b = dom.window.document.body;
+  const text = e => e.textContent.replace(/\s+/g, ' ').trim();
+  const linkText = e => [...e.querySelectorAll('a')].reduce((n, a) => n + text(a).length, 0);
+  let removed = 0;
+  // headings that introduce furniture: drop the heading and the block after it
+  for (const h of [...b.querySelectorAll('h2,h3,h4,h5,h6')]){
+    const t = text(h);
+    if (t.length < 60 && JUNK.test(t)){
+      const next = h.nextElementSibling;
+      if (next && /^(UL|OL|DIV|SECTION|ASIDE|P)$/.test(next.tagName) && text(next).length < 600 && linkText(next) / Math.max(1, text(next).length) > 0.5) next.remove();
+      h.remove(); removed++;
+    }
+  }
+  for (const e of [...b.querySelectorAll('ul,ol,div,section,aside,p,figure,header,footer')].reverse()){
+    if (!e.isConnected) continue;
+    const t = text(e);
+    if (!t){ if (!e.querySelector('img,table,br,hr')) { e.remove(); removed++; } continue; }
+    const links = e.querySelectorAll('a').length;
+    const density = linkText(e) / t.length;
+    const isList = /^(UL|OL)$/.test(e.tagName);
+    // lists and boxes that are nearly all links (related stories, tag clouds, share bars)
+    if (links >= 2 && density > 0.7 && t.length < 800 && (isList || e.tagName !== 'P' || links >= 3)) { e.remove(); removed++; continue; }
+    // short lines that are known furniture
+    // (a real sentence ends with a full stop, so "Watch the video below." style lines stay)
+    if (t.length < 90 && JUNK.test(t) && !/[.!?]["”’)]?$/.test(t) && !e.querySelector('img')) { e.remove(); removed++; continue; }
+    // footers and asides inside the article
+    if (/^(ASIDE|FOOTER)$/.test(e.tagName) && t.length < 1500) { e.remove(); removed++; }
+  }
+  return {html:b.innerHTML, removed};
 }
 
 // "By Jane Smith" as the first line duplicates the title block's byline
@@ -270,4 +307,4 @@ async function fromUrl(url){
   return fromHtml(html, finalUrl);
 }
 
-module.exports = {fromUrl, fromText, fromUpload, fromHtml, fetchUrl, sanitise, countWords, UserError, UA};
+module.exports = {fromUrl, fromText, fromUpload, fromHtml, fetchUrl, sanitise, declutter, countWords, UserError, UA};
