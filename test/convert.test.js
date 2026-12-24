@@ -41,7 +41,7 @@ test('EPUB is well-formed and split at headings', async () => {
   assert.equal(await z.file('mimetype').async('string'), 'application/epub+zip');
   const opf = await z.file('OEBPS/content.opf').async('string');
   assert.ok(opf.includes('<dc:title>Notes</dc:title>'));
-  const ch = await z.file('OEBPS/text/ch04.xhtml').async('string');
+  const ch = await z.file('OEBPS/text/ch004.xhtml').async('string');
   assert.ok(ch.includes('C &amp; D'));
 });
 
@@ -53,7 +53,7 @@ test('images are converted to JPEG and failures dropped', async () => {
   assert.equal(r.images, 1); assert.equal(r.imagesFailed, 1);
   const z = await JSZip.loadAsync(r.buffer);
   assert.ok(z.file('OEBPS/images/img001.jpg'));
-  const ch = await z.file('OEBPS/text/ch01.xhtml').async('string');
+  const ch = await z.file('OEBPS/text/ch001.xhtml').async('string');
   assert.ok(!ch.includes('bad'));
   const off = await buildEpub({title:'Pics', html, includeImages:false});
   assert.equal(off.images, 0);
@@ -61,4 +61,26 @@ test('images are converted to JPEG and failures dropped', async () => {
 
 test('safe filenames', () => {
   assert.equal(safeName('Café: “quotes” / slashes?', 'epub'), 'Cafe quotes slashes.epub');
+});
+
+test('clutter is removed but real text stays', () => {
+  const h = '<p>Real paragraph about late trains in the Midlands with plenty of words.</p><h2>Related topics</h2><ul><li><a href="https://x/a">Trains</a></li><li><a href="https://x/b">Rugby</a></li></ul>' +
+    '<p>Another paragraph with <a href="https://x">one link</a> which should stay.</p><div><a href="https://x/1">Facebook</a> <a href="https://x/2">X</a> <a href="https://x/3">Email</a></div>' +
+    '<p>Advertisement</p><p>Watch the video below.</p><p>Final words.</p>';
+  const r = X.declutter(h);
+  assert.ok(!/Related|Trains|Facebook|Advertisement/.test(r.html));
+  assert.ok(/one link/.test(r.html) && /Watch the video below/.test(r.html) && /Final words/.test(r.html));
+  assert.ok(r.removed >= 3);
+});
+
+test('book has a clickable contents page first', async () => {
+  const {buildBook} = require('../functions/lib/epub');
+  const a = X.fromText('# Alpha\n\nOne.'), b = X.fromText('Beta.'); b.title = 'Beta'; b.siteName = 'BBC News';
+  const r = await buildBook({title:'My book', contents:true, pages:[a, b]});
+  assert.equal(r.chapters, 2);
+  const z = await JSZip.loadAsync(r.buffer);
+  const opf = await z.file('OEBPS/content.opf').async('string');
+  assert.ok(opf.indexOf('idref="contents"') < opf.indexOf('idref="c1"'));
+  const toc = await z.file('OEBPS/text/contents.xhtml').async('string');
+  assert.ok(toc.includes('<a href="ch001.xhtml">Alpha</a>') && toc.includes('<a href="ch002.xhtml">Beta</a>'));
 });
