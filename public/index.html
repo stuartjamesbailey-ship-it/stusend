@@ -78,7 +78,7 @@ textarea{min-height:180px;resize:vertical;line-height:1.4}
 .hist .t{font-family:var(--serif);font-weight:600;font-size:15px;line-height:1.3;word-break:break-word}
 .hist .s{font-size:12.5px;color:var(--muted);word-break:break-all}
 .hist .e{font-size:12.5px;color:var(--err)}
-.hist .again{margin-left:auto;flex:none}
+.hist .again{margin-left:auto;flex:none;display:flex;flex-direction:column;gap:5px;align-items:flex-end}
 code.bm{display:block;font-size:11.5px;background:#f1ece0;border-radius:8px;padding:8px;word-break:break-all;margin:6px 0;max-height:70px;overflow:auto}
 .spin{display:inline-block;width:14px;height:14px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:sp .7s linear infinite;vertical-align:-2px;margin-right:7px}
 @keyframes sp{to{transform:rotate(360deg)}}
@@ -130,6 +130,12 @@ code.bm{display:block;font-size:11.5px;background:#f1ece0;border-radius:8px;padd
 .sheet .radio input{margin-top:3px}
 .sheet .examples{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 6px}
 .feats{list-style:none;margin:8px 0 0;padding:0}
+.airow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px;padding:9px 11px;border-radius:11px;background:#f6f1e6}
+.airow.on{background:var(--accent-soft)}
+.airow label{display:flex;align-items:center;gap:7px;font-weight:600;cursor:pointer;white-space:nowrap}
+.airow input[type=checkbox]{width:18px;height:18px;accent-color:var(--accent)}
+.airow select{flex:1;min-width:150px;font:inherit;border:1px solid var(--line);border-radius:9px;padding:7px 8px;background:#fff}
+.airow select:disabled{opacity:.5}
 .feats li{display:flex;gap:10px;align-items:center;border-top:1px solid var(--line);padding:9px 0}
 .feats li:first-child{border-top:0}
 .feats b{display:block}.feats span{font-size:12.5px;color:var(--muted)}
@@ -224,6 +230,10 @@ a{color:var(--accent)}
         <div class="drop" id="drop"><b id="drop-name">Choose a file</b><span id="drop-sub">PDF, Word (.docx), EPUB, text, Markdown or HTML · up to 15 MB</span></div>
         <input type="file" id="file" class="hidden" accept=".pdf,.docx,.epub,.txt,.md,.markdown,.html,.htm">
       </div>
+      <div class="airow hidden" id="ai-row">
+        <label><input type="checkbox" id="ai-on"> ✨ Use AI</label>
+        <select id="ai-cmd" disabled></select>
+      </div>
       <div class="actions three">
         <button class="btn" id="preview">Preview</button>
         <button class="btn" id="quick-book">Add to book</button>
@@ -275,6 +285,10 @@ a{color:var(--accent)}
       <div class="ch-title" id="ch-title"><span class="spin"></span>Reading the page…</div>
       <div class="ch-sub" id="ch-sub"></div>
       <div id="ch-buttons">
+        <div class="airow hidden" id="ch-ai-row" style="margin:0 0 6px">
+          <label><input type="checkbox" id="ch-ai-on"> ✨ Use AI</label>
+          <select id="ch-ai-cmd" disabled></select>
+        </div>
         <button class="btn accent wide" data-ch="kindle">Send to Kindle</button>
         <button class="btn wide" data-ch="inbox">Save to Inbox <span id="ch-inbox-n"></span></button>
         <div class="ch-label" id="ch-books-label">Add to a book</div>
@@ -318,7 +332,8 @@ a{color:var(--accent)}
   <!-- history -->
   <section id="v-history" class="hidden">
     <div class="card">
-      <div class="row" style="justify-content:space-between"><h2 style="margin:0">Sent</h2><button class="btn small ghost" id="hist-refresh">Refresh</button></div>
+      <div class="row" style="justify-content:space-between"><h2 style="margin:0">Sent</h2><div class="row"><button class="btn small ghost" id="hist-refresh">Refresh</button><button class="btn small ghost" id="hist-clear">Clear all</button></div></div>
+      <p class="hint" style="margin:6px 0 0">Articles and books you send are kept so you can open them again. Deleting one here removes the kept copy for good.</p>
       <ul class="hist" id="hist"></ul>
     </div>
   </section>
@@ -370,8 +385,8 @@ a{color:var(--accent)}
       <div id="s-msg"></div>
     </div>
     <div class="card">
-      <h2>Tidy with Gemini (optional)</h2>
-      <p class="hint" style="margin-top:0">Adds a <b>✨ Tidy with Gemini</b> button to the preview. It only runs when you tap it: it sends that page's text to Google's Gemini, which strips leftover clutter and mends broken paragraphs without rewriting anything. Ordinary sending never uses it.</p>
+      <h2>AI with Gemini (optional)</h2>
+      <p class="hint" style="margin-top:0">Lets you tick <b>✨ Use AI</b> on the Send page (or use ✨ Gemini in the preview) to run a command on a page before it goes anywhere. It only happens when you choose it; ordinary sending never uses Gemini. The built-in <b>Tidy</b> command strips leftover clutter and mends broken paragraphs without rewriting anything.</p>
       <label class="f" for="s-gemini">Gemini API key</label>
       <input type="password" id="s-gemini" placeholder="AIza…" autocomplete="off" autocapitalize="off">
       <p class="hint" id="s-gemini-state"></p>
@@ -386,10 +401,10 @@ a{color:var(--accent)}
       </div>
       <div id="s-gemini-msg"></div>
       <div id="s-feats-wrap">
-        <label class="f" style="margin-top:16px">Your AI features</label>
-        <p class="hint" style="margin-top:0">Your own Gemini instructions, offered under ✨ Gemini in the preview. For example, a vocabulary list for French and Italian articles.</p>
+        <label class="f" style="margin-top:16px">Your AI commands</label>
+        <p class="hint" style="margin-top:0">Your own instructions for Gemini. Pick one with “✨ Use AI” on the Send page, or from ✨ Gemini in the preview. For example, a vocabulary list for French and Italian articles.</p>
         <ul class="feats" id="s-feats"></ul>
-        <button class="btn small ghost" id="s-feat-add">+ Add AI feature</button>
+        <button class="btn small ghost" id="s-feat-add">+ Add AI command</button>
       </div>
     </div>
     <div class="card">
@@ -548,10 +563,11 @@ document.querySelectorAll('#fmt button').forEach(btn => {
 });
 
 function request(){
-  if (SRC === 'url'){ const u = $('url').value.trim(); if (!u) throw new Error('Paste a link first.'); return {url:u}; }
-  if (SRC === 'text'){ const t = $('text').value; if (!t.trim()) throw new Error('Paste some text first.'); return {text:t, title:$('text-title').value.trim()}; }
+  const ai = aiChoice() || undefined;
+  if (SRC === 'url'){ const u = $('url').value.trim(); if (!u) throw new Error('Paste a link first.'); return {url:u, ai}; }
+  if (SRC === 'text'){ const t = $('text').value; if (!t.trim()) throw new Error('Paste some text first.'); return {text:t, title:$('text-title').value.trim(), ai}; }
   if (!FILE) throw new Error('Choose a file first.');
-  return {fileName:FILE.name, fileData:FILE.data};
+  return {fileName:FILE.name, fileData:FILE.data, ai};
 }
 
 function needsSetup(){
@@ -590,6 +606,7 @@ function renderPreview(){
     chips.push(`${p.words.toLocaleString('en-GB')} words`, `about ${Math.max(1, Math.round(p.words / 230))} min`);
     const n = (p.html.match(/<img/g) || []).length; if (n) chips.push(`${n} picture${n > 1 ? 's' : ''}`);
   }
+  if (p.ai) chips.push(`✨ ${esc(p.ai.name)} applied`);
   if (p.tidied) chips.push(`tidied ${p.tidied} bit${p.tidied > 1 ? 's' : ''} of clutter`);
   $('pv-meta').innerHTML = chips.map(c => `<span class="chip">${c}</span>`).join('');
   $('pv-tools').classList.toggle('hidden', isFile);
@@ -689,7 +706,26 @@ async function loadFeatures(){
   try { FEATURES = await call('features', {action:'list'}); } catch { FEATURES = []; }
   renderFeatures();
 }
+function renderAIChoices(){
+  const opts = `<option value="tidy">Tidy (built in)</option>` + FEATURES.map(f => `<option value="${f.id}">${esc(f.name)}</option>`).join('');
+  for (const id of ['ai-cmd', 'ch-ai-cmd']){ const sel = $(id), was = sel.value; sel.innerHTML = opts; if ([...sel.options].some(o => o.value === was)) sel.value = was; }
+  const has = !!(SETTINGS && SETTINGS.hasGeminiKey);
+  $('ai-row').classList.toggle('hidden', !has); $('ch-ai-row').classList.toggle('hidden', !has);
+  if (!has){ $('ai-on').checked = false; $('ch-ai-on').checked = false; }
+  syncAIRow();
+}
+function syncAIRow(){
+  for (const [on, cmd, row] of [['ai-on', 'ai-cmd', 'ai-row'], ['ch-ai-on', 'ch-ai-cmd', 'ch-ai-row']]){
+    $(cmd).disabled = !$(on).checked; $(row).classList.toggle('on', $(on).checked);
+  }
+}
+['ai-on', 'ch-ai-on'].forEach(id => $(id).addEventListener('change', () => { syncAIRow(); if (id === 'ai-on') clearPreview(); }));
+$('ai-cmd').addEventListener('change', clearPreview);
+const aiChoice = (on = 'ai-on', cmd = 'ai-cmd') => $(on).checked ? $(cmd).value : null;
+const aiName = v => v === 'tidy' ? 'Tidy' : ((FEATURES.find(f => f.id === v) || {}).name || 'AI');
+
 function renderFeatures(){
+  renderAIChoices();
   $('s-feats').innerHTML = FEATURES.length ? FEATURES.map(f => `<li><div style="flex:1;min-width:0"><b>${esc(f.name)}</b><span>${esc(f.description || PLACES[f.placement])}</span></div><button class="btn small ghost" data-feat="${f.id}">Edit</button></li>`).join('')
     : '<li class="hint">None yet.</li>';
 }
@@ -708,8 +744,8 @@ async function editFeature(f){
     <textarea id="f-prompt" placeholder="Write it as you'd ask a person. Gemini gets the page along with this.">${esc(f.prompt)}</textarea>
     <p class="hint" style="margin:4px 0 0">You don’t need to say how to format the reply: StuSend tells Gemini that part.</p>
     <label class="f">What happens to Gemini’s answer?</label>${radios}
-    ${isNew ? '' : '<button class="pick" type="button" data-pick="__delete" style="margin-top:10px;color:var(--err)"><b>Delete this feature</b></button>'}`;
-  const p = ask({title:isNew ? 'Add AI feature' : 'Edit AI feature', html, ok:'Save'});
+    ${isNew ? '' : '<button class="pick" type="button" data-pick="__delete" style="margin-top:10px;color:var(--err)"><b>Delete this command</b></button>'}`;
+  const p = ask({title:isNew ? 'Add AI command' : 'Edit AI command', html, ok:'Save'});
   $('sheet').querySelectorAll('[data-ex]').forEach(b => b.onclick = () => {
     const x = EXAMPLES[b.dataset.ex];
     $('f-name').value = x.name; $('f-desc').value = x.description; $('f-prompt').value = x.prompt;
@@ -719,7 +755,7 @@ async function editFeature(f){
   if (!r) return null;
   try {
     if (r === '__delete'){
-      const sure = await ask({title:'Delete this feature?', html:`<p class="hint" style="margin-top:0">“${esc(f.name)}” will be removed.</p>`, ok:'Delete', danger:true});
+      const sure = await ask({title:'Delete this command?', html:`<p class="hint" style="margin-top:0">“${esc(f.name)}” will be removed.</p>`, ok:'Delete', danger:true});
       if (!sure) return null;
       await call('features', {action:'delete', id:f.id}); await loadFeatures(); return null;
     }
@@ -735,7 +771,7 @@ $('ed-gemini').onclick = async () => {
   if (!PREP || PREP.kind === 'file') return;
   const list = `<button class="pick" data-pick="__tidy"><b>✨ Tidy</b><span>Strips leftover clutter and mends broken paragraphs; keeps the wording</span></button>` +
     FEATURES.map(f => `<button class="pick" data-pick="${f.id}"><b>${esc(f.name)}</b><span>${esc(f.description || PLACES[f.placement])}</span></button>`).join('') +
-    `<button class="pick add" data-pick="__add"><b>+ Add AI feature</b><span>Your own instructions for Gemini</span></button>`;
+    `<button class="pick add" data-pick="__add"><b>+ Add AI command</b><span>Your own instructions for Gemini</span></button>`;
   const pick = await ask({title:'Gemini', html:'<p class="hint" style="margin-top:0">This sends the page to Google’s Gemini.</p>' + list, ok:null});
   if (!pick) return;
   if (pick === '__add'){ const f = await editFeature(null); if (f) runGemini(f); return; }
@@ -779,9 +815,10 @@ async function doPreview(given, thenSend){
   show('send-msg');
   let req = given;
   if (!req){ try { req = request(); } catch(e){ return show('send-msg', 'err', esc(e.message)); } }
-  const b = $('preview'); busy(b, true, req.captureId ? 'Reading the page…' : SRC === 'url' ? 'Fetching…' : 'Reading…');
+  const b = $('preview'); busy(b, true, req.ai ? `${aiName(req.ai)}…` : req.captureId ? 'Reading the page…' : SRC === 'url' ? 'Fetching…' : 'Reading…');
   try {
-    PREP = await call('prepare', req, 120000); PREP_REQ = req;
+    PREP = await call('prepare', req, 200000);
+    PREP_REQ = Object.assign({}, req); delete PREP_REQ.ai;   // AI has been applied already
     if (PREP.sourceUrl && SRC === 'url') $('url').value = PREP.sourceUrl;
     $('pv-img').checked = !SETTINGS || SETTINGS.defaultImages !== false;
     renderPreview();
@@ -796,9 +833,9 @@ $('preview').onclick = () => doPreview();
 async function doSend(payload, btn){
   show('send-msg');
   if (needsSetup()) { view('send'); return; }
-  busy(btn, true, 'Sending…');
+  busy(btn, true, payload.ai ? `${aiName(payload.ai)}, then sending…` : 'Sending…');
   try {
-    const r = await call('send', payload);
+    const r = await call('send', payload, 320000);
     const bits = [mb(r.bytes)];
     if (r.images) bits.push(`${r.images} picture${r.images > 1 ? 's' : ''}`);
     if (r.imagesFailed) bits.push(`${r.imagesFailed} couldn't be fetched`);
@@ -860,8 +897,16 @@ $('v-choose').addEventListener('click', async e => {
   const kind = btn.dataset.ch;
   show('ch-msg');
   if (kind === 'preview'){
-    const a = await CH.art.catch(() => null); if (!a) return;
-    PREP = a; PREP_REQ = {captureId:CH.captureId};
+    let a = await CH.art.catch(() => null); if (!a) return;
+    const ai = aiChoice('ch-ai-on', 'ch-ai-cmd');
+    if (ai){
+      busy(btn, true, `${aiName(ai)}…`);
+      try {
+        const r = await call('tidy', {html:a.html, title:a.title, featureId:ai === 'tidy' ? undefined : ai}, 130000);
+        a = Object.assign({}, a, {html:r.placement === 'end' ? a.html + '<hr>' + r.html : r.placement === 'start' ? r.html + '<hr>' + a.html : r.html, ai:{name:aiName(ai)}});
+      } catch(err){ busy(btn, false); return show('ch-msg', 'err', esc(errText(err))); }
+      busy(btn, false);
+    }
     view('send'); setSrc('url'); PREP = a; PREP_REQ = {captureId:CH.captureId};
     $('pv-img').checked = !SETTINGS || SETTINGS.defaultImages !== false;
     renderPreview();
@@ -880,6 +925,13 @@ $('v-choose').addEventListener('click', async e => {
   try {
     const a = await CH.art;
     const prepared = {title:a.title, author:a.author, siteName:a.siteName, published:a.published, lang:a.lang, sourceUrl:a.sourceUrl, html:a.html, words:a.words};
+    const ai = aiChoice('ch-ai-on', 'ch-ai-cmd');
+    if (ai){
+      btn.innerHTML = `<span class="spin"></span>${esc(aiName(ai))}…`;
+      const r = await call('tidy', {html:prepared.html, title:prepared.title, featureId:ai === 'tidy' ? undefined : ai}, 130000);
+      prepared.html = r.placement === 'end' ? prepared.html + '<hr>' + r.html : r.placement === 'start' ? r.html + '<hr>' + prepared.html : r.html;
+      btn.innerHTML = `<span class="spin"></span>${kind === 'kindle' ? 'Sending…' : 'Adding…'}`;
+    }
     if (kind === 'kindle'){
       const r = await call('send', {prepared});
       busy(btn, false);
@@ -954,15 +1006,15 @@ async function pickBook(){
 async function addToBook(payload, btn){
   show('send-msg');
   const where = await pickBook(); if (!where) return;
-  busy(btn, true, 'Adding…');
+  busy(btn, true, payload.ai ? `${aiName(payload.ai)}, then adding…` : 'Adding…');
   try {
-    let r = await call('books', Object.assign({action:'addPage'}, payload, where), 150000);
+    let r = await call('books', Object.assign({action:'addPage'}, payload, where), 250000);
     if (r.duplicate){
       busy(btn, false);
       const again = await ask({title:'Already in this book', html:`<p class="hint" style="margin-top:0">“${esc(r.title)}” is already in it. Add it again?</p>`, ok:'Add again'});
       if (!again) return;
       busy(btn, true, 'Adding…');
-      r = await call('books', Object.assign({action:'addPage', force:true}, payload, where), 150000);
+      r = await call('books', Object.assign({action:'addPage', force:true}, payload, where), 250000);
     }
     await loadBooks();
     const b = r.book;
@@ -1148,22 +1200,59 @@ async function quickSend(){
 $('quick').onclick = quickSend;
 
 /* ---------- history ---------- */
+let HIST = [];
 async function loadHistory(){
   $('hist').innerHTML = '<li class="hint"><span class="spin"></span>Loading…</li>';
-  try {
-    const items = await call('history');
-    if (!items.length){ $('hist').innerHTML = '<li class="hint">Nothing sent yet.</li>'; return; }
-    $('hist').innerHTML = items.map(h => {
-      const when = h.at ? new Date(h.at).toLocaleString('en-GB', {day:'numeric', month:'short', hour:'2-digit', minute:'2-digit'}) : '';
-      const src = /^https?:/.test(h.source || '') ? `<a href="${esc(h.source)}" target="_blank" rel="noopener">${esc(h.source.replace(/^https?:\/\/(www\.)?/, '').slice(0, 60))}</a>` : esc(h.source || '');
-      const extra = h.status === 'sent' ? [h.format && h.format.toUpperCase(), h.bytes && mb(h.bytes), h.images ? `${h.images} pics` : null].filter(Boolean).join(' · ') : '';
-      const again = /^https?:/.test(h.source || '') ? `<button class="btn small ghost again" data-again="${esc(h.source)}">Again</button>` : '';
-      return `<li><span class="ic ${h.status}">${h.status === 'sent' ? '✓' : '!'}</span><div style="min-width:0"><div class="t">${esc(h.title)}</div><div class="s">${when}${extra ? ' · ' + extra : ''}</div><div class="s">${src}</div>${h.error ? `<div class="e">${esc(h.error)}</div>` : ''}</div>${again}</li>`;
-    }).join('');
-  } catch(e){ $('hist').innerHTML = `<li class="e">${esc(errText(e))}</li>`; }
+  try { HIST = await call('history', {action:'list'}); renderHistory(); }
+  catch(e){ $('hist').innerHTML = `<li class="e">${esc(errText(e))}</li>`; }
+}
+function renderHistory(){
+  if (!HIST.length){ $('hist').innerHTML = '<li class="hint">Nothing sent yet.</li>'; return; }
+  $('hist').innerHTML = HIST.map(h => {
+    const when = h.at ? new Date(h.at).toLocaleString('en-GB', {day:'numeric', month:'short', hour:'2-digit', minute:'2-digit'}) : '';
+    const src = /^https?:/.test(h.source || '') ? `<a href="${esc(h.source)}" target="_blank" rel="noopener">${esc(h.source.replace(/^https?:\/\/(www\.)?/, '').slice(0, 60))}</a>` : esc(h.source || '');
+    const extra = h.status === 'sent' ? [h.format && h.format.toUpperCase(), h.bytes && mb(h.bytes), h.images ? `${h.images} pics` : null].filter(Boolean).join(' · ') : '';
+    const btns = [];
+    if (h.kept === 'article') btns.push(`<button class="btn small ghost" data-h="open" data-id="${h.id}">Open</button>`);
+    else if (h.kept === 'book') btns.push(`<button class="btn small ghost" data-h="rebook" data-id="${h.id}">Make book again</button>`);
+    else if (/^https?:/.test(h.source || '')) btns.push(`<button class="btn small ghost" data-h="again" data-id="${h.id}">Again</button>`);
+    btns.push(`<button class="btn small ghost" data-h="del" data-id="${h.id}" title="Delete">Delete</button>`);
+    return `<li><span class="ic ${h.status}">${h.status === 'sent' ? '✓' : '!'}</span><div style="min-width:0;flex:1"><div class="t">${esc(h.title)}</div><div class="s">${when}${extra ? ' · ' + extra : ''}</div><div class="s">${src}</div>${h.error ? `<div class="e">${esc(h.error)}</div>` : ''}</div><div class="again">${btns.join('')}</div></li>`;
+  }).join('');
 }
 $('hist-refresh').onclick = loadHistory;
-$('hist').addEventListener('click', e => { const b = e.target.closest('[data-again]'); if (b){ view('send'); setSrc('url'); $('url').value = b.dataset.again; doPreview(); } });
+$('hist-clear').onclick = async () => {
+  const ok = await ask({title:'Clear all history?', html:'<p class="hint" style="margin-top:0">Every entry and every kept copy will be deleted for good. Your books and anything on your Kindle aren’t affected.</p>', ok:'Clear it', danger:true});
+  if (!ok) return;
+  try { await call('history', {action:'clear'}); HIST = []; renderHistory(); } catch(e){ $('hist').insertAdjacentHTML('afterbegin', `<li class="e">${esc(errText(e))}</li>`); }
+};
+$('hist').addEventListener('click', async e => {
+  const b = e.target.closest('[data-h]'); if (!b) return;
+  if (e.target.closest('a')) return;
+  const h = HIST.find(x => x.id === b.dataset.id); if (!h) return;
+  try {
+    if (b.dataset.h === 'again'){ view('send'); setSrc('url'); $('url').value = h.source; doPreview(); }
+    else if (b.dataset.h === 'open'){
+      busy(b, true, '');
+      const art = await call('history', {action:'get', id:h.id});
+      busy(b, false);
+      view('send'); setSrc(art.sourceUrl ? 'url' : 'text'); if (art.sourceUrl) $('url').value = art.sourceUrl;
+      PREP = art; PREP_REQ = null;
+      $('pv-img').checked = !SETTINGS || SETTINGS.defaultImages !== false;
+      renderPreview();
+    } else if (b.dataset.h === 'rebook'){
+      busy(b, true, '');
+      const book = await call('history', {action:'rebook', id:h.id});
+      busy(b, false);
+      await loadBooks(); openBook(book.id);
+    } else if (b.dataset.h === 'del'){
+      const ok = await ask({title:'Delete this entry?', html:`<p class="hint" style="margin-top:0">“${esc(h.title)}”${h.kept ? ' and its kept copy' : ''} will be deleted for good.</p>`, ok:'Delete', danger:true});
+      if (!ok) return;
+      await call('history', {action:'delete', id:h.id});
+      HIST = HIST.filter(x => x.id !== h.id); renderHistory();
+    }
+  } catch(err){ busy(b, false); $('hist').insertAdjacentHTML('afterbegin', `<li class="e">${esc(errText(err))}</li>`); }
+});
 
 /* ---------- settings ---------- */
 function fillSettings(){
@@ -1181,7 +1270,7 @@ function fillSettings(){
   $('s-gemini-clear').classList.toggle('hidden', !s.hasGeminiKey);
   $('ed-gemini').classList.toggle('hidden', !s.hasGeminiKey || !PREP || PREP.kind === 'file');
   $('s-feats-wrap').classList.toggle('hidden', !s.hasGeminiKey);
-  if (s.hasGeminiKey && !FEATURES.length) loadFeatures();
+  if (s.hasGeminiKey && !FEATURES.length) loadFeatures(); else renderAIChoices();
   providerHelp();
   needsSetup();
 }
@@ -1213,7 +1302,7 @@ $('s-gemini-save').onclick = async () => {
   const key = $('s-gemini').value.trim();
   if (!key) return show('s-gemini-msg', 'err', 'Paste the key first.');
   const b = $('s-gemini-save'); busy(b, true, 'Saving…'); show('s-gemini-msg');
-  try { await call('saveSettings', Object.assign(settingsNow(), {geminiKey:key})); SETTINGS = await call('getSettings'); fillSettings(); show('s-gemini-msg', 'ok', 'Saved. The ✨ button now appears in the preview.'); }
+  try { await call('saveSettings', Object.assign(settingsNow(), {geminiKey:key})); SETTINGS = await call('getSettings'); fillSettings(); show('s-gemini-msg', 'ok', 'Saved. “✨ Use AI” now appears on the Send page.'); }
   catch(e){ show('s-gemini-msg', 'err', esc(errText(e))); }
   busy(b, false);
 };

@@ -77,10 +77,22 @@ async function prepareFrom(d){
   throw new X.UserError('Give a link, some text or a file.');
 }
 
+// Run an AI command (d.ai = 'tidy' or a command id) on an article, only when the user ticked "Use AI".
+async function withAI(uid, art, ai){
+  if (!ai) return art;
+  if (art.kind === 'file') throw new X.UserError(`AI can't work on ${art.format.toUpperCase()} files. Untick “Use AI” to send it as it is.`);
+  const [k, f] = await Promise.all([secretRef(uid).get(), ai === 'tidy' ? null : db.doc(`stusend/data/users/${uid}/features/${String(ai)}`).get()]);
+  if (f && !f.exists) throw new X.UserError('That AI command no longer exists.');
+  const feature = f ? f.data() : null;
+  const r = await gemini.tidy(k.exists ? k.data().geminiKey : null, {html:art.html, title:art.title, feature});
+  const html = r.placement === 'end' ? art.html + '<hr>' + r.html : r.placement === 'start' ? r.html + '<hr>' + art.html : r.html;
+  return Object.assign({}, art, {html, words:X.countWords(html), ai:{name:feature ? feature.name : 'Tidy', placement:r.placement}});
+}
+
 const strip = r => { const o = Object.assign({}, r); delete o._buf; return o; };
 
 /* ---------- prepare: fetch + clean, for the preview ---------- */
-const prepare = call({memory:'1GiB', timeoutSeconds:90}, async d => strip(await prepareFrom(d)));
+const prepare = call({memory:'1GiB', timeoutSeconds:180}, async (d, user) => strip(await withAI(user.uid, await prepareFrom(d), d.ai)));
 
 /* ---------- send ---------- */
 async function loadCreds(uid){
@@ -109,7 +121,13 @@ async function sendArticle(uid, art, {includeImages, fileData, source} = {}){
     }
     await mail.sendToKindle(creds, {to:settings.kindleEmail, subject:art.title, filename, buffer, contentType});
     Object.assign(item, extra, {bytes:buffer.length, status:'sent'});
-    await historyCol(uid).add(Object.assign({at:FieldValue.serverTimestamp(), words:art.words || null}, item));
+    // keep what was sent, so it can be reopened from History (files like PDFs are too big to keep)
+    const keep = {};
+    if (art.kind === 'html'){
+      try { const rec = pageRecord(art); Object.assign(keep, {kept:'article', author:rec.author, siteName:rec.siteName, published:rec.published, sourceUrl:rec.sourceUrl, lang:rec.lang, htmlGz:rec.htmlGz}); }
+      catch {}
+    }
+    await historyCol(uid).add(Object.assign({at:FieldValue.serverTimestamp(), words:art.words || null}, item, keep));
     return Object.assign({ok:true, to:settings.kindleEmail}, item);
   } catch(e){
     const msg = e instanceof X.UserError ? e.message : `Something went wrong: ${e.message}`;
@@ -119,10 +137,10 @@ async function sendArticle(uid, art, {includeImages, fileData, source} = {}){
   }
 }
 
-const send = call({memory:'1GiB', timeoutSeconds:180}, async (d, user) => {
+const send = call({memory:'1GiB', timeoutSeconds:300}, async (d, user) => {
   let art;
   try {
-    art = d.prepared ? Object.assign({kind:'html'}, d.prepared, {html:X.sanitise(String(d.prepared.html || ''))}) : await prepareFrom(d);
+    art = d.prepared ? Object.assign({kind:'html'}, d.prepared, {html:X.sanitise(String(d.prepared.html || ''))}) : await withAI(user.uid, await prepareFrom(d), d.ai);
   } catch(e){
     const msg = e instanceof X.UserError ? e.message : `Something went wrong: ${e.message}`;
     await historyCol(user.uid).add({at:FieldValue.serverTimestamp(), title:d.url || d.fileName || 'Pasted text', source:d.url || d.fileName || 'Pasted text', status:'failed', error:msg}).catch(() => {});
@@ -312,7 +330,7 @@ const books = call({memory:'1GiB', timeoutSeconds:300}, async (d, user) => {
       return Object.assign(pageMeta(p), {kind:'html', published:x.published || null, lang:x.lang || 'en', html:ungz(x.htmlGz)});
     }
     case 'addPage': {
-      const art = d.prepared ? Object.assign({kind:'html'}, d.prepared) : await prepareFrom(d);
+      const art = d.prepared ? Object.assign({kind:'html'}, d.prepared) : await withAI(uid, await prepareFrom(d), d.ai);
       if (d.title) art.title = String(d.title).trim() || art.title;
       if (d.author != null) art.author = String(d.author).trim() || null;
       return addPageTo(uid, d.bookId ? {bookId:d.bookId} : {newTitle:d.newTitle}, art, {force:!!d.force});
@@ -376,7 +394,15 @@ const books = call({memory:'1GiB', timeoutSeconds:300}, async (d, user) => {
         await mail.sendToKindle(creds, {to:settings.kindleEmail, subject:b.title, filename:safeName(b.title, 'epub'), buffer:r.buffer, contentType:'application/epub+zip'});
         await ref.update({lastSentAt:FieldValue.serverTimestamp()});
         const item = {title:b.title, source:`Book · ${pages.length} page${pages.length > 1 ? 's' : ''}`, format:'epub', bytes:r.buffer.length, images:r.images, imagesFailed:r.imagesFailed, status:'sent'};
-        await historyCol(uid).add(Object.assign({at:FieldValue.serverTimestamp(), words:b.words || null}, item));
+        const href = await historyCol(uid).add(Object.assign({at:FieldValue.serverTimestamp(), words:b.words || null, kept:'book', pageCount:pages.length}, item));
+        // keep a copy of the pages as sent, so the book can be rebuilt from History
+        let batch = db.batch(), n = 0;
+        for (const [i, doc] of q.docs.entries()){
+          const x = doc.data();
+          batch.set(href.collection('pages').doc(), {order:i, title:x.title, author:x.author || null, siteName:x.siteName || null, published:x.published || null, sourceUrl:x.sourceUrl || null, lang:x.lang || 'en', words:x.words || 0, htmlGz:x.htmlGz});
+          if (++n % 400 === 0){ await batch.commit(); batch = db.batch(); }
+        }
+        await batch.commit();
         return Object.assign({ok:true, to:settings.kindleEmail, pages:pages.length}, item);
       } catch(e){
         const msg = e instanceof X.UserError ? e.message : `Something went wrong: ${e.message}`;
@@ -395,7 +421,7 @@ const tidy = call({memory:'512MiB', timeoutSeconds:120}, async (d, user) => {
   let feature = null;
   if (d.featureId){
     const f = await featuresCol(user.uid).doc(String(d.featureId)).get();
-    if (!f.exists) throw new X.UserError('That AI feature no longer exists.');
+    if (!f.exists) throw new X.UserError('That AI command no longer exists.');
     feature = f.data();
   }
   return gemini.tidy(k.exists ? k.data().geminiKey : null, {html:d.html, title:d.title, feature});
@@ -408,7 +434,7 @@ const features = call({}, async (d, user) => {
   if (d.action === 'list'){ const q = await col.orderBy('createdAt').get(); return q.docs.map(out); }
   if (d.action === 'save'){
     const name = String(d.name || '').trim().slice(0, 60), prompt = String(d.prompt || '').trim().slice(0, 4000);
-    if (!name) throw new X.UserError('Give the feature a name.');
+    if (!name) throw new X.UserError('Give the command a name.');
     if (prompt.length < 10) throw new X.UserError('Tell Gemini what to do.');
     const placement = ['replace', 'end', 'start'].includes(d.placement) ? d.placement : 'end';
     const rec = {name, description:String(d.description || '').trim().slice(0, 140), prompt, placement, updatedAt:FieldValue.serverTimestamp()};
@@ -482,9 +508,41 @@ const test = call({memory:'512MiB'}, async (d, user) => {
 });
 
 /* ---------- history ---------- */
-const history = call({}, async (d, user) => {
-  const q = await historyCol(user.uid).orderBy('at', 'desc').limit(40).get();
-  return q.docs.map(doc => { const x = doc.data(); return Object.assign({id:doc.id}, x, {at:x.at ? x.at.toMillis() : null}); });
+const history = call({timeoutSeconds:120}, async (d, user) => {
+  const col = historyCol(user.uid);
+  const action = d.action || 'list';
+  if (action === 'list'){
+    const q = await col.orderBy('at', 'desc').limit(60).get();
+    return q.docs.map(doc => { const x = doc.data(); delete x.htmlGz; return Object.assign({id:doc.id}, x, {at:x.at ? x.at.toMillis() : null}); });
+  }
+  const ref = col.doc(String(d.id || ''));
+  if (action === 'delete'){ await db.recursiveDelete(ref); return {ok:true}; }                 // the entry and anything kept with it
+  if (action === 'clear'){ await db.recursiveDelete(col); return {ok:true}; }
+  const snap = await ref.get();
+  if (!snap.exists) throw new X.UserError('That history entry no longer exists.');
+  const h = snap.data();
+  if (action === 'get'){
+    if (h.kept !== 'article' || !h.htmlGz) throw new X.UserError('StuSend didn’t keep a copy of that one.');
+    const html = ungz(h.htmlGz);
+    return {kind:'html', title:h.title, author:h.author || null, siteName:h.siteName || null, published:h.published || null, lang:h.lang || 'en', sourceUrl:h.sourceUrl || null, html, words:X.countWords(html)};
+  }
+  if (action === 'rebook'){
+    if (h.kept !== 'book') throw new X.UserError('StuSend didn’t keep a copy of that book.');
+    const pages = await ref.collection('pages').orderBy('order').get();
+    if (pages.empty) throw new X.UserError('That book’s pages weren’t kept.');
+    const bref = booksCol(user.uid).doc();
+    let batch = db.batch(), n = 0, words = 0;
+    batch.set(bref, {title:h.title, pageCount:pages.size, words:0, createdAt:FieldValue.serverTimestamp(), updatedAt:FieldValue.serverTimestamp()});
+    for (const [i, p] of pages.docs.entries()){
+      const x = p.data(); words += x.words || 0;
+      batch.set(pagesCol(user.uid, bref.id).doc(), Object.assign({}, x, {order:(i + 1) * 1000, addedAt:FieldValue.serverTimestamp()}));
+      if (++n % 400 === 0){ await batch.commit(); batch = db.batch(); }
+    }
+    batch.update(bref, {words});
+    await batch.commit();
+    return bookOut(await bref.get());
+  }
+  throw new X.UserError('Unknown history action.');
 });
 
 exports.stusend = {prepare, send, capture, books, bookmarkletKey, tidy, features, getSettings, saveSettings, test, history};
