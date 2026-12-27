@@ -131,6 +131,16 @@ code.bm{display:block;font-size:11.5px;background:#f1ece0;border-radius:8px;padd
 .bmlink.alt{background:none;color:var(--ink);border:1px solid var(--line)}
 .bmlink:active{cursor:grabbing}
 .bmlink.off{opacity:.45;pointer-events:none}
+/* the small "where shall I send it?" window */
+body.choosing header .bmbar, body.choosing nav.tabs, body.choosing .who{display:none!important}
+.ch-title{font-family:var(--serif);font-weight:600;font-size:18px;line-height:1.3;margin:2px 0 4px;word-break:break-word}
+.ch-sub{font-size:12.5px;color:var(--muted);margin-bottom:14px;word-break:break-all}
+#v-choose .btn.wide{margin-top:8px;text-align:left;display:flex;justify-content:space-between;align-items:center}
+#v-choose .btn.wide span{font-weight:400;font-size:12.5px;opacity:.75}
+.ch-label{font-size:12px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);margin:16px 0 0;font-weight:600}
+details.more summary{cursor:pointer;font-weight:600;padding:10px 0;list-style:none}
+details.more summary::before{content:"▸ ";color:var(--muted)}
+details.more[open] summary::before{content:"▾ "}
 @media (min-width:760px) and (hover:hover) and (pointer:fine){.bmbar{display:flex}.who{max-width:22%}}
 .bmrow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:11px 0;border-top:1px solid var(--line)}
 .bmrow:first-of-type{border-top:0}
@@ -151,9 +161,7 @@ a{color:var(--accent)}
     <div class="brand"><img src="/icon.svg" alt=""><span>StuSend</span></div>
     <div class="bmbar" id="bmbar" title="Drag these to your bookmarks bar">
       <span class="bmhint">Drag to bookmarks:</span>
-      <a class="bmlink off" data-bm="kindle" href="#">→ Kindle</a>
-      <a class="bmlink alt off" data-bm="inbox" href="#">→ Inbox</a>
-      <a class="bmlink alt" data-bm="preview" href="#">Preview first</a>
+      <a class="bmlink" data-bm="choose" href="#">Send with StuSend</a>
     </div>
     <div class="who" id="who"></div>
   </div>
@@ -250,6 +258,24 @@ a{color:var(--accent)}
     </div>
   </section>
 
+  <!-- chooser window opened by the bookmarklet -->
+  <section id="v-choose" class="hidden">
+    <div class="card">
+      <h2>Send this page</h2>
+      <div class="ch-title" id="ch-title"><span class="spin"></span>Reading the page…</div>
+      <div class="ch-sub" id="ch-sub"></div>
+      <div id="ch-buttons">
+        <button class="btn accent wide" data-ch="kindle">Send to Kindle</button>
+        <button class="btn wide" data-ch="inbox">Save to Inbox <span id="ch-inbox-n"></span></button>
+        <div class="ch-label" id="ch-books-label">Add to a book</div>
+        <div id="ch-books"></div>
+        <button class="btn ghost wide" data-ch="new">+ New book</button>
+        <button class="btn ghost wide" data-ch="preview">Preview and tidy it first</button>
+      </div>
+      <div id="ch-msg"></div>
+    </div>
+  </section>
+
   <!-- one book -->
   <section id="v-book" class="hidden">
     <button class="back" id="book-back">‹ Back</button>
@@ -337,6 +363,9 @@ a{color:var(--accent)}
       <h2>Bookmarklets</h2>
       <p class="hint" style="margin-top:0">Tap one while you're reading a page and it goes where you choose. They send the page exactly as your browser shows it, so sites that block StuSend can't get in the way, and articles you're logged in to work too.</p>
       <p class="hint"><b>On a computer:</b> drag a button to your bookmarks bar (Ctrl+Shift+B or ⌘+Shift+B shows the bar). <b>On a phone:</b> tap Copy, make any bookmark, then edit it and paste over its address.</p>
+      <div class="bmrow"><div class="bmtxt"><b>Send with StuSend</b><span>The one to use. Opens a small window asking where it should go: Kindle, Inbox, one of your books, or preview first.</span></div>
+        <a class="bmlink" data-bm="choose" href="#">Send with StuSend</a><button class="btn small ghost" data-copybm="choose">Copy</button></div>
+      <details class="more"><summary>One-click bookmarklets (skip the question)</summary>
       <div class="bmrow"><div class="bmtxt"><b>Straight to Kindle</b><span>Sends it; a small tab confirms and closes itself.</span></div>
         <a class="bmlink off" data-bm="kindle" href="#">→ Kindle</a><button class="btn small ghost" data-copybm="kindle">Copy</button></div>
       <div class="bmrow"><div class="bmtxt"><b>Save to Inbox</b><span>Waits in your Inbox (top of the Books list) until you send it or move it to a book.</span></div>
@@ -345,8 +374,9 @@ a{color:var(--accent)}
         <a class="bmlink alt off" data-bm="book" href="#">→ Book</a><button class="btn small ghost" data-copybm="book">Copy</button></div>
       <div class="bmrow"><div class="bmtxt"><b>Preview first</b><span>Opens StuSend with the page so you can tidy it, then choose.</span></div>
         <a class="bmlink alt" data-bm="preview" href="#">Preview first</a><button class="btn small ghost" data-copybm="preview">Copy</button></div>
+      </details>
       <p class="hint"><b>Android Chrome:</b> name the bookmark something short like <i>kindle</i>; on an article, type that in the address bar and tap the bookmark when it's suggested. <b>iPhone:</b> works from Safari's bookmarks.</p>
-      <p class="hint">The first three carry a personal key so they work without signing in. If one ever ends up somewhere it shouldn't, <a href="#" id="bm-regen">replace them</a> and the old ones stop working.</p>
+      <p class="hint">The one-click Kindle, Inbox and book bookmarklets carry a personal key so they work without signing in. If one ever ends up somewhere it shouldn't, <a href="#" id="bm-regen">replace them</a> and the old ones stop working.</p>
       <p class="hint">Android: add StuSend to your home screen (browser menu → Install app) and it also shows up in the Share menu.</p>
     </div>
     <div class="card">
@@ -381,7 +411,8 @@ let EDIT = {mode:'new'};                               // editor context: {mode:
 /* ---------- views ---------- */
 function view(v){
   if (v !== 'book' && typeof closePageEditor === 'function') closePageEditor();
-  for (const s of ['signin', 'send', 'book', 'history', 'settings']) $('v-' + s).classList.toggle('hidden', s !== v);
+  for (const s of ['signin', 'send', 'choose', 'book', 'history', 'settings']) $('v-' + s).classList.toggle('hidden', s !== v);
+  if (v !== 'choose') document.body.classList.remove('choosing');
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === (v === 'book' ? 'send' : v)));
   if (v === 'history') loadHistory();
   window.scrollTo(0, 0);
@@ -427,6 +458,7 @@ function handleIncoming(){
   const url = q.get('url') || (fromText && fromText[0]);
   history.replaceState(null, '', location.pathname);
   const then = q.get('send') === '1' ? 'send' : q.get('send') === 'book' ? 'book' : null;
+  if (q.get('capture') && q.get('choose')) return openChooser(q.get('capture'));
   if (q.get('capture')){ setSrc('url'); $('url').value = ''; return doPreview({captureId:q.get('capture')}, then); }
   if (url){ setSrc('url'); $('url').value = url; then === 'send' ? quickSend() : doPreview(null, then); }
   else if (q.get('text')){ setSrc('text'); $('text').value = q.get('text'); $('text-title').value = q.get('title') || ''; }
@@ -663,6 +695,83 @@ $('pv-send').onclick = () => {
 $('pv-book').onclick = () => { if (PREP && PREP.kind !== 'file'){ setMode(null); addToBook({prepared:preparedFromEditor()}, $('pv-book')); } };
 $('quick-book').onclick = () => { let req; try { req = request(); } catch(e){ return show('send-msg', 'err', esc(e.message)); } addToBook(req, $('quick-book')); };
 
+/* ---------- the chooser window ---------- */
+let CH = null;   // {captureId, art (promise → prepared article)}
+function openChooser(captureId){
+  document.body.classList.add('choosing');
+  view('choose');
+  show('ch-msg');
+  $('ch-buttons').classList.remove('hidden');
+  $('ch-title').innerHTML = '<span class="spin"></span>Reading the page…';
+  $('ch-sub').textContent = '';
+  CH = {captureId, art:call('prepare', {captureId}, 120000)};
+  CH.art.then(a => {
+    $('ch-title').textContent = a.title;
+    $('ch-sub').textContent = [a.siteName, a.words ? `${a.words.toLocaleString('en-GB')} words · about ${mins(a.words)}` : null].filter(Boolean).join(' · ');
+  }).catch(e => {
+    $('ch-title').textContent = 'Couldn’t read that page';
+    show('ch-msg', 'err', esc(errText(e)));
+    $('ch-buttons').classList.add('hidden');
+  });
+  renderChooserBooks();
+}
+function renderChooserBooks(){
+  if (!$('ch-books')) return;
+  const inbox = BOOKS.find(b => b.inbox);
+  $('ch-inbox-n').textContent = inbox && inbox.pageCount ? `${inbox.pageCount} waiting` : '';
+  const real = BOOKS.filter(b => !b.inbox);
+  $('ch-books-label').classList.toggle('hidden', !real.length);
+  $('ch-books').innerHTML = real.map(b => `<button class="btn wide" data-ch="book" data-id="${b.id}">${esc(b.title)} <span>${b.pageCount} page${b.pageCount === 1 ? '' : 's'}</span></button>`).join('');
+}
+function chooserDone(title, line){
+  $('ch-buttons').classList.add('hidden');
+  show('ch-msg', 'ok', `<b>${title}</b><br>${line}<br><span class="hint">This window will close itself.</span>`);
+  setTimeout(() => { window.close(); }, 1800);
+}
+$('v-choose').addEventListener('click', async e => {
+  const btn = e.target.closest('[data-ch]'); if (!btn || !CH) return;
+  const kind = btn.dataset.ch;
+  show('ch-msg');
+  if (kind === 'preview'){
+    const a = await CH.art.catch(() => null); if (!a) return;
+    PREP = a; PREP_REQ = {captureId:CH.captureId};
+    view('send'); setSrc('url'); PREP = a; PREP_REQ = {captureId:CH.captureId};
+    $('pv-img').checked = !SETTINGS || SETTINGS.defaultImages !== false;
+    renderPreview();
+    return;
+  }
+  if (kind === 'kindle' && needsSetup()) return show('ch-msg', 'err', 'Add your Kindle and email details in Settings first.');
+  let where = null;
+  if (kind === 'inbox') where = {bookId:'inbox'};
+  if (kind === 'book') where = {bookId:btn.dataset.id};
+  if (kind === 'new'){
+    const name = await ask({title:'Name the new book', input:true, value:'', ok:'Create', html:'<p class="hint" style="margin-top:0">Leave it blank for today’s date.</p>'});
+    if (name === null) return;
+    where = {newTitle:name};
+  }
+  busy(btn, true, kind === 'kindle' ? 'Sending…' : 'Adding…');
+  try {
+    const a = await CH.art;
+    const prepared = {title:a.title, author:a.author, siteName:a.siteName, published:a.published, lang:a.lang, sourceUrl:a.sourceUrl, html:a.html, words:a.words};
+    if (kind === 'kindle'){
+      const r = await call('send', {prepared});
+      busy(btn, false);
+      return chooserDone('Sent to your Kindle', `“${esc(r.title)}” should arrive in a few minutes.`);
+    }
+    let r = await call('books', Object.assign({action:'addPage', prepared}, where), 150000);
+    if (r.duplicate){
+      busy(btn, false);
+      const again = await ask({title:'Already there', html:`<p class="hint" style="margin-top:0">“${esc(r.title)}” is already in it. Add it again?</p>`, ok:'Add again'});
+      if (!again) return;
+      busy(btn, true, 'Adding…');
+      r = await call('books', Object.assign({action:'addPage', prepared, force:true}, where), 150000);
+    }
+    busy(btn, false);
+    loadBooks();
+    chooserDone(r.book.inbox ? 'Saved to your Inbox' : `Added to “${esc(r.book.title)}”`, r.book.inbox ? `${r.book.pageCount} waiting there now.` : `${r.book.pageCount} page${r.book.pageCount === 1 ? '' : 's'} so far.`);
+  } catch(err){ busy(btn, false); show('ch-msg', 'err', esc(errText(err))); }
+});
+
 /* ---------- books ---------- */
 const shortTitle = t => { t = String(t || ''); return t.length > 22 ? '“' + t.slice(0, 20) + '…”' : '“' + t + '”'; };
 const mins = w => `${Math.max(1, Math.round((w || 0) / 230))} min`;
@@ -684,7 +793,7 @@ function ask({title, html = '', input = false, value = '', ok = 'OK', danger = f
 
 async function loadBooks(){
   try { BOOKS = await call('books', {action:'list'}); } catch(e){ BOOKS = []; }
-  renderBooks(); renderBookmarklets();
+  renderBooks(); renderBookmarklets(); renderChooserBooks();
 }
 function renderBooks(){
   $('books').innerHTML = BOOKS.length ? BOOKS.map(b => `<li data-book="${b.id}">
@@ -974,13 +1083,16 @@ for (const [id, toKindle] of [['s-test', false], ['s-test-k', true]]){
 const ORIGIN = location.origin;
 // The bookmarklets post the page as your browser has it (pictures already loaded, logins included) to /capture.
 // fields: {send:'0'} opens the app with a preview; {key, dest:'kindle'|'inbox'|'book:<id>'} goes straight there.
-const bookmarklet = fields => {
+const bookmarklet = (fields, popup) => {
   const pairs = Object.entries(fields).map(([k, v]) => `['${k}','${String(v).replace(/[^\w:-]/g, '')}']`).join(',');
-  return `javascript:(function(){var d=document.documentElement.cloneNode(true);d.querySelectorAll('script,style,noscript,svg,iframe,link,template,video,audio,canvas,form,button').forEach(function(e){e.remove()});var f=document.createElement('form');f.method='POST';f.action='${ORIGIN}/capture';f.target='_blank';f.acceptCharset='UTF-8';[['url',location.href],['html','<!DOCTYPE html>'+d.outerHTML],${pairs}].forEach(function(p){var i=document.createElement('input');i.type='hidden';i.name=p[0];i.value=p[1];f.appendChild(i)});document.body.appendChild(f);f.submit();f.remove()})()`;
+  // the "asks where" one opens a small window (a new tab on phones) and posts the page into it
+  const target = popup ? `var w=window.open('about:blank','stusend','width=440,height=660,left='+Math.max(0,screen.availWidth-480)+',top=60');f.target=w?'stusend':'_blank';` : `f.target='_blank';`;
+  return `javascript:(function(){var d=document.documentElement.cloneNode(true);d.querySelectorAll('script,style,noscript,svg,iframe,link,template,video,audio,canvas,form,button').forEach(function(e){e.remove()});var f=document.createElement('form');f.method='POST';f.action='${ORIGIN}/capture';${target}f.acceptCharset='UTF-8';[['url',location.href],['html','<!DOCTYPE html>'+d.outerHTML],${pairs}].forEach(function(p){var i=document.createElement('input');i.type='hidden';i.name=p[0];i.value=p[1];f.appendChild(i)});document.body.appendChild(f);f.submit();f.remove()})()`;
 };
 let KEY = null;
 function bmFor(kind){
   if (kind === 'preview') return bookmarklet({send:'0'});
+  if (kind === 'choose') return bookmarklet({send:'choose'}, true);
   if (!KEY) return null;
   if (kind === 'kindle') return bookmarklet({key:KEY, dest:'kindle'});
   if (kind === 'inbox') return bookmarklet({key:KEY, dest:'inbox'});

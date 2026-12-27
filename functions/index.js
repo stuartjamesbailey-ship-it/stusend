@@ -202,6 +202,7 @@ const capture = onRequest({memory:'1GiB', timeoutSeconds:180}, async (req, res) 
   // otherwise park it and open the app
   try {
     const id = await park(html, url);
+    if (b.send === 'choose') return res.redirect(303, `/?capture=${id}&choose=1`);   // the "asks where" bookmarklet
     const then = ['1', 'book'].includes(b.send) ? `&send=${b.send}` : '';
     res.redirect(303, `/?capture=${id}${then}`);
   } catch(e){ res.status(413).send(e.message); }
