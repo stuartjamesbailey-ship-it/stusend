@@ -16,6 +16,7 @@ const {getFirestore, FieldValue} = require('firebase-admin/firestore');
 const X = require('./lib/extract');
 const {buildEpub, buildBook, safeName} = require('./lib/epub');
 const mail = require('./lib/mail');
+const gemini = require('./lib/gemini');
 
 setGlobalOptions({region:'europe-west2', maxInstances:2});
 initializeApp();
@@ -387,6 +388,12 @@ const books = call({memory:'1GiB', timeoutSeconds:300}, async (d, user) => {
   }
 });
 
+/* ---------- tidy with Gemini: only when the user asks, from the preview ---------- */
+const tidy = call({memory:'512MiB', timeoutSeconds:120}, async (d, user) => {
+  const k = await secretRef(user.uid).get();
+  return gemini.tidy(k.exists ? k.data().geminiKey : null, {html:d.html, title:d.title});
+});
+
 /* ---------- personal key for bookmarklets that work without opening the app ---------- */
 const bookmarkletKey = call({}, async (d, user) => {
   const sref = secretRef(user.uid);
@@ -405,7 +412,7 @@ const getSettings = call({}, async (d, user) => {
   const [s, k] = await Promise.all([settingsRef(user.uid).get(), secretRef(user.uid).get()]);
   const st = s.exists ? s.data() : {};
   return {kindleEmail:st.kindleEmail || '', gmailAddress:st.gmailAddress || '', defaultImages:st.defaultImages !== false, smtpHost:st.smtpHost || '', smtpPort:st.smtpPort || '',
-    hasPassword:k.exists && !!k.data().gmailAppPassword, you:user.email};
+    hasPassword:k.exists && !!k.data().gmailAppPassword, hasGeminiKey:k.exists && !!k.data().geminiKey, you:user.email};
 });
 
 const isEmail = s => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s);
@@ -425,6 +432,12 @@ const saveSettings = call({}, async (d, user) => {
     if (isGmail && pw.length < 12) throw new X.UserError("That app password looks too short. It's 16 letters, shown in four groups.");
     await secretRef(user.uid).set({gmailAppPassword:pw, updatedAt:FieldValue.serverTimestamp()}, {merge:true});
   }
+  if (d.geminiKey){
+    const gk = String(d.geminiKey).trim();
+    if (!/^[\w-]{20,}$/.test(gk)) throw new X.UserError("That doesn't look like a Gemini API key. It's a long string starting with AIza.");
+    await secretRef(user.uid).set({geminiKey:gk}, {merge:true});
+  }
+  if (d.clearGeminiKey) await secretRef(user.uid).set({geminiKey:FieldValue.delete()}, {merge:true});
   if (d.clearPassword) await secretRef(user.uid).set({gmailAppPassword:FieldValue.delete()}, {merge:true});
   return {ok:true};
 });
@@ -447,4 +460,4 @@ const history = call({}, async (d, user) => {
   return q.docs.map(doc => { const x = doc.data(); return Object.assign({id:doc.id}, x, {at:x.at ? x.at.toMillis() : null}); });
 });
 
-exports.stusend = {prepare, send, capture, books, bookmarkletKey, getSettings, saveSettings, test, history};
+exports.stusend = {prepare, send, capture, books, bookmarkletKey, tidy, getSettings, saveSettings, test, history};

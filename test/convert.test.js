@@ -84,3 +84,26 @@ test('book has a clickable contents page first', async () => {
   const toc = await z.file('OEBPS/text/contents.xhtml').async('string');
   assert.ok(toc.includes('<a href="ch001.xhtml">Alpha</a>') && toc.includes('<a href="ch002.xhtml">Beta</a>'));
 });
+
+test('Gemini tidy: falls through unknown models, restores pictures, handles limits', async () => {
+  const {tidy} = require('../functions/lib/gemini');
+  const real = global.fetch;
+  const seen = [];
+  const words = Array.from({length:40}, (_, i) => 'word' + i).join(' ');
+  global.fetch = async (url, opts) => {
+    const model = url.split('/models/')[1].split(':')[0]; seen.push(model);
+    const sent = JSON.parse(opts.body).contents[0].parts[0].text;
+    if (model === 'gemini-flash-lite-latest') return {status:404, json:async () => ({error:{message:'not found'}})};
+    assert.ok(sent.includes('src="stusend-img-0"') && !sent.includes('data:image'));
+    return {status:200, json:async () => ({candidates:[{content:{parts:[{text:'```html\n<p>' + words + '</p><figure><img src="stusend-img-0"></figure>\n```'}]}}]})};
+  };
+  try {
+    const r = await tidy('AIzaTESTKEY1234567890123', {html:`<p>${words}</p><p>Share this</p><figure><img src="data:image/png;base64,AAAA"></figure>`, title:'T'});
+    assert.deepEqual(seen, ['gemini-flash-lite-latest', 'gemini-2.5-flash-lite']);
+    assert.ok(r.html.includes('src="data:image/png;base64,AAAA"'));
+    assert.ok(!r.html.includes('```') && !r.html.includes('Share this'));
+    global.fetch = async () => ({status:429, json:async () => ({})});
+    await assert.rejects(tidy('AIzaTESTKEY1234567890123', {html:'<p>x</p>'}), /free Gemini allowance/);
+    await assert.rejects(tidy(null, {html:'<p>x</p>'}), /Gemini API key/);
+  } finally { global.fetch = real; }
+});
