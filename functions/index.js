@@ -88,64 +88,123 @@ async function loadCreds(uid){
   return {settings:st, creds:{gmailAddress:st.gmailAddress, gmailAppPassword:k.exists ? k.data().gmailAppPassword : null, smtpHost:st.smtpHost || null, smtpPort:st.smtpPort || null}};
 }
 
-const send = call({memory:'1GiB', timeoutSeconds:180}, async (d, user) => {
-  const {settings, creds} = await loadCreds(user.uid);
-  const includeImages = d.includeImages != null ? !!d.includeImages : settings.defaultImages !== false;
-  let item;   // what we'll put in the history
+// Make the file for an article (or pass a PDF/EPUB through), email it, and log it. Used by the app and the bookmarklets.
+async function sendArticle(uid, art, {includeImages, fileData, source} = {}){
+  const {settings, creds} = await loadCreds(uid);
+  const pics = includeImages != null ? !!includeImages : settings.defaultImages !== false;
+  const item = {title:art.title || 'Untitled', source:art.sourceUrl || source || 'Pasted text', format:art.kind === 'file' ? art.format : 'epub'};
   try {
-    // 1. work out what to send: an already-prepared article from the preview, or a fresh link/text/file
-    let art = d.prepared ? Object.assign({kind:'html'}, d.prepared, {html:X.sanitise(String(d.prepared.html || ''))}) : await prepareFrom(d);
-    if (d.title) art.title = String(d.title).trim() || art.title;
-    if (d.author != null && art.kind === 'html') art.author = String(d.author).trim() || null;
-    item = {title:art.title || 'Untitled', source:art.sourceUrl || d.url || d.fileName || 'Pasted text', format:art.kind === 'file' ? art.format : 'epub'};
-
-    // 2. make the file
     let buffer, filename, contentType, extra = {};
     if (art.kind === 'file'){
-      buffer = art._buf;
-      if (!buffer && d.fileName) buffer = decodeUpload(d).buf;
+      buffer = art._buf || fileData;
       if (!buffer) throw new X.UserError('The file went missing; try again.');
       filename = safeName(art.title, art.format);
       contentType = art.format === 'pdf' ? 'application/pdf' : 'application/epub+zip';
     } else {
       if (!art.html || !art.html.trim()) throw new X.UserError('There was nothing to send.');
-      const r = await buildEpub(Object.assign({}, art, {includeImages}));
+      const r = await buildEpub(Object.assign({}, art, {includeImages:pics}));
       buffer = r.buffer; filename = safeName(art.title, 'epub'); contentType = 'application/epub+zip';
       extra = {images:r.images, imagesFailed:r.imagesFailed, chapters:r.chapters};
     }
-
-    // 3. email it
     await mail.sendToKindle(creds, {to:settings.kindleEmail, subject:art.title, filename, buffer, contentType});
     Object.assign(item, extra, {bytes:buffer.length, status:'sent'});
-    await historyCol(user.uid).add(Object.assign({at:FieldValue.serverTimestamp(), words:art.words || null}, item));
+    await historyCol(uid).add(Object.assign({at:FieldValue.serverTimestamp(), words:art.words || null}, item));
     return Object.assign({ok:true, to:settings.kindleEmail}, item);
   } catch(e){
     const msg = e instanceof X.UserError ? e.message : `Something went wrong: ${e.message}`;
     if (!(e instanceof X.UserError)) console.error(e);
-    await historyCol(user.uid).add({at:FieldValue.serverTimestamp(), title:(item && item.title) || d.url || d.fileName || 'Pasted text',
-      source:(item && item.source) || d.url || d.fileName || 'Pasted text', status:'failed', error:msg}).catch(() => {});
+    await historyCol(uid).add({at:FieldValue.serverTimestamp(), title:item.title, source:item.source, status:'failed', error:msg}).catch(() => {});
     throw e;
   }
+}
+
+const send = call({memory:'1GiB', timeoutSeconds:180}, async (d, user) => {
+  let art;
+  try {
+    art = d.prepared ? Object.assign({kind:'html'}, d.prepared, {html:X.sanitise(String(d.prepared.html || ''))}) : await prepareFrom(d);
+  } catch(e){
+    const msg = e instanceof X.UserError ? e.message : `Something went wrong: ${e.message}`;
+    await historyCol(user.uid).add({at:FieldValue.serverTimestamp(), title:d.url || d.fileName || 'Pasted text', source:d.url || d.fileName || 'Pasted text', status:'failed', error:msg}).catch(() => {});
+    throw e;
+  }
+  if (d.title) art.title = String(d.title).trim() || art.title;
+  if (d.author != null && art.kind === 'html') art.author = String(d.author).trim() || null;
+  return sendArticle(user.uid, art, {includeImages:d.includeImages, fileData:d.fileName && art.kind === 'file' && !art._buf ? decodeUpload(d).buf : null, source:d.url || d.fileName});
 });
 
 /* ---------- capture: the bookmarklet posts the page you're reading, straight from your browser ----------
    Sites that refuse cloud servers never see StuSend this way. The page is parked (gzipped) under a random id
    for up to an hour, and the app (signed in) picks it up with prepare({captureId}).                       */
-const capture = onRequest({memory:'256MiB', timeoutSeconds:30}, async (req, res) => {
+// Bookmarklets that go straight to the Kindle, the Inbox or a book carry a personal key, so no sign-in is needed.
+// Only a hash of the key is used for lookup: stusend/keys/items/{sha256(key)} → {uid, email}
+const keyHash = k => crypto.createHash('sha256').update(String(k)).digest('hex');
+const keysCol = () => db.collection('stusend/keys/items');
+
+async function park(html, url){
+  const packed = zlib.gzipSync(Buffer.from(html, 'utf8'), {level:9});
+  if (packed.length > 1000000) throw new X.UserError('That page is too big.');
+  const id = crypto.randomUUID();
+  await captureCol().doc(id).set({html:packed, url, at:Date.now()});
+  const old = await captureCol().where('at', '<', Date.now() - 3600e3).limit(20).get();   // tidy away old captures
+  await Promise.all(old.docs.map(d => d.ref.delete()));
+  return id;
+}
+
+// the little page shown in the bookmarklet's tab
+const resultPage = ({ok, title, line, link}) => `<!DOCTYPE html><html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${ok ? '✓ ' : ''}StuSend</title><link rel="icon" href="/icon.svg">
+<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#f4efe4;color:#1f2a2e;font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.c{background:#fffdf8;border:1px solid #e3dccb;border-radius:16px;padding:26px 28px;max-width:420px;margin:20px;text-align:center}
+.i{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;margin:0 auto 12px;font-size:24px;font-weight:700;background:${ok ? '#e1efe0;color:#2f6b3a' : '#f8e1dc;color:#9b2a1f'}}
+h1{font:600 20px/1.3 Georgia,serif;margin:0 0 6px}p{margin:0 0 14px;color:#6b6a63}a{display:inline-block;color:#fff;background:#1f2a2e;border-radius:10px;padding:9px 15px;text-decoration:none;font-weight:600}
+small{display:block;margin-top:12px;color:#9a978d}</style></head>
+<body><div class="c"><div class="i">${ok ? '✓' : '!'}</div><h1>${esc(title)}</h1><p>${line}</p>${link ? `<a href="${link.href}">${esc(link.text)}</a>` : ''}
+${ok ? '<small>This tab will close itself.</small><script>setTimeout(function(){window.close()},2500)</script>' : ''}</div></body></html>`;
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;'}[c]));
+
+const capture = onRequest({memory:'1GiB', timeoutSeconds:180}, async (req, res) => {
   if (req.method !== 'POST') return res.status(405).send('Use the StuSend bookmarklet.');
-  const html = String((req.body && req.body.html) || '');
-  const url = String((req.body && req.body.url) || '');
+  const b = req.body || {};
+  const html = String(b.html || ''), url = String(b.url || '');
   if (!html || !/^https?:\/\//.test(url)) return res.status(400).send('Nothing to capture.');
   if (html.length > 15 * 1024 * 1024) return res.status(413).send('That page is too big.');
-  const gz = zlib.gzipSync(Buffer.from(html, 'utf8'), {level:9});
-  if (gz.length > 1000000) return res.status(413).send('That page is too big.');
-  const id = crypto.randomUUID();
-  await captureCol().doc(id).set({html:gz, url, at:Date.now()});
-  // tidy away old captures
-  const old = await captureCol().where('at', '<', Date.now() - 3600e3).limit(20).get();
-  await Promise.all(old.docs.map(d => d.ref.delete()));
-  const then = ['1', 'book'].includes(req.body.send) ? `&send=${req.body.send}` : '';
-  res.redirect(303, `/?capture=${id}${then}`);
+
+  // straight to Kindle / Inbox / a book
+  if (b.key && b.dest){
+    res.set('Cache-Control', 'no-store');
+    let id = null;
+    try {
+      const k = await keysCol().doc(keyHash(b.key)).get();
+      if (!k.exists) throw new X.UserError('This bookmarklet has been replaced. Make a new one in StuSend’s Settings.');
+      const {uid, email} = k.data();
+      const allowed = [OWNER_EMAIL.value(), ...EXTRA_EMAILS.value().split(',')].map(x => x.trim().toLowerCase()).filter(Boolean);
+      if (!allowed.includes(String(email).toLowerCase())) throw new X.UserError('That account isn’t allowed to use StuSend.');
+      const art = X.fromHtml(html, url);
+      const dest = String(b.dest);
+      if (dest === 'kindle'){
+        const r = await sendArticle(uid, art, {});
+        return res.send(resultPage({ok:true, title:'Sent to your Kindle', line:`“${esc(r.title)}” should arrive in a few minutes.`}));
+      }
+      const bookId = dest === 'inbox' ? 'inbox' : dest.startsWith('book:') ? dest.slice(5) : null;
+      if (!bookId) throw new X.UserError('This bookmarklet doesn’t say where to send the page.');
+      const r = await addPageTo(uid, {bookId}, art, {skipDuplicates:true});
+      if (r.duplicate) return res.send(resultPage({ok:true, title:'Already there', line:`“${esc(art.title)}” is already in ${bookId === 'inbox' ? 'your Inbox' : `“${esc(r.bookTitle)}”`}.`}));
+      return res.send(resultPage({ok:true, title:bookId === 'inbox' ? 'Saved to your Inbox' : `Added to “${r.book.title}”`,
+        line:`“${esc(art.title)}”${bookId === 'inbox' ? '' : ` · ${r.book.pageCount} page${r.book.pageCount === 1 ? '' : 's'} so far`}`}));
+    } catch(e){
+      if (!(e instanceof X.UserError)) console.error(e);
+      try { id = await park(html, url); } catch {}
+      return res.status(200).send(resultPage({ok:false, title:'That didn’t work', line:esc(e instanceof X.UserError ? e.message : `Something went wrong: ${e.message}`),
+        link:id ? {href:`/?capture=${id}`, text:'Open it in StuSend instead'} : null}));
+    }
+  }
+
+  // otherwise park it and open the app
+  try {
+    const id = await park(html, url);
+    const then = ['1', 'book'].includes(b.send) ? `&send=${b.send}` : '';
+    res.redirect(303, `/?capture=${id}${then}`);
+  } catch(e){ res.status(413).send(e.message); }
 });
 
 /* ---------- books: collect pages, then send them as one EPUB with a clickable contents page ----------
@@ -154,14 +213,19 @@ const capture = onRequest({memory:'256MiB', timeoutSeconds:30}, async (req, res)
 const gz = html => zlib.gzipSync(Buffer.from(html, 'utf8'), {level:9});
 const ungz = b => zlib.gunzipSync(b && b.toUint8Array ? Buffer.from(b.toUint8Array()) : b).toString('utf8');
 const millis = t => t && t.toMillis ? t.toMillis() : t || null;
-const bookOut = doc => { const b = doc.data(); return {id:doc.id, title:b.title, pageCount:b.pageCount || 0, words:b.words || 0, updatedAt:millis(b.updatedAt), lastSentAt:millis(b.lastSentAt)}; };
+const bookOut = doc => { const b = doc.data(); return {id:doc.id, title:b.title, inbox:doc.id === 'inbox', pageCount:b.pageCount || 0, words:b.words || 0, updatedAt:millis(b.updatedAt), lastSentAt:millis(b.lastSentAt)}; };
 const pageMeta = doc => { const p = doc.data(); return {id:doc.id, title:p.title, author:p.author || null, siteName:p.siteName || null, sourceUrl:p.sourceUrl || null, words:p.words || 0, order:p.order}; };
 const defaultBookTitle = () => 'Reading · ' + new Date().toLocaleDateString('en-GB', {day:'numeric', month:'short', timeZone:'Europe/London'});
 
 async function getBook(uid, bookId){
   if (!bookId) throw new X.UserError('Which book?');
   const ref = booksCol(uid).doc(String(bookId));
-  const snap = await ref.get();
+  let snap = await ref.get();
+  // the Inbox is a special book that's made the first time something goes into it
+  if (!snap.exists && bookId === 'inbox'){
+    await ref.set({title:'Inbox', pageCount:0, words:0, createdAt:FieldValue.serverTimestamp(), updatedAt:FieldValue.serverTimestamp()});
+    snap = await ref.get();
+  }
   if (!snap.exists) throw new X.UserError('That book no longer exists.');
   return {ref, snap};
 }
@@ -180,18 +244,48 @@ function pageRecord(art){
     published:art.published || null, sourceUrl:art.sourceUrl || null, lang:art.lang || 'en', words:X.countWords(html), htmlGz:packed};
 }
 
+// Add an article as a page: to a book (or the Inbox), or to a new book. Used by the app and the bookmarklets.
+async function addPageTo(uid, where, art, {force = false, skipDuplicates = false} = {}){
+  let ref, bookTitle;
+  if (where.bookId){ const g = await getBook(uid, where.bookId); ref = g.ref; bookTitle = g.snap.data().title; }
+  else ref = booksCol(uid).doc();
+  if (art.kind === 'file') throw new X.UserError(`${art.format.toUpperCase()} files can't go into a book; send them on their own.`);
+  if (where.bookId && art.sourceUrl && !force){
+    const dup = await pagesCol(uid, ref.id).where('sourceUrl', '==', art.sourceUrl).limit(1).get();
+    if (!dup.empty) return {duplicate:true, title:dup.docs[0].data().title, bookTitle};
+  }
+  const rec = pageRecord(art);
+  const pref = pagesCol(uid, ref.id).doc();
+  const batch = db.batch();
+  if (!where.bookId) batch.set(ref, {title:String(where.newTitle || '').trim() || defaultBookTitle(), pageCount:0, words:0, createdAt:FieldValue.serverTimestamp(), updatedAt:FieldValue.serverTimestamp()});
+  batch.set(pref, Object.assign(rec, {order:Date.now(), addedAt:FieldValue.serverTimestamp()}));
+  batch.set(ref, {pageCount:FieldValue.increment(1), words:FieldValue.increment(rec.words), updatedAt:FieldValue.serverTimestamp()}, {merge:true});
+  await batch.commit();
+  return {ok:true, pageId:pref.id, book:bookOut(await ref.get())};
+}
+
+async function loadPage(uid, bookId, pageId){
+  const pref = pagesCol(uid, bookId).doc(String(pageId));
+  const p = await pref.get();
+  if (!p.exists) throw new X.UserError('That page no longer exists.');
+  const x = p.data();
+  return {pref, data:x, art:{kind:'html', title:x.title, author:x.author, siteName:x.siteName, published:x.published, sourceUrl:x.sourceUrl, lang:x.lang, words:x.words, html:ungz(x.htmlGz)}};
+}
+
 const books = call({memory:'1GiB', timeoutSeconds:300}, async (d, user) => {
   const uid = user.uid;
   switch (d.action){
     case 'list': {
       const q = await booksCol(uid).orderBy('updatedAt', 'desc').get();
-      return q.docs.map(bookOut);
+      const all = q.docs.map(bookOut);
+      return [...all.filter(b => b.inbox), ...all.filter(b => !b.inbox)];   // Inbox first
     }
     case 'create': {
       const ref = await booksCol(uid).add({title:String(d.title || '').trim() || defaultBookTitle(), pageCount:0, words:0, createdAt:FieldValue.serverTimestamp(), updatedAt:FieldValue.serverTimestamp()});
       return bookOut(await ref.get());
     }
     case 'rename': {
+      if (d.bookId === 'inbox') throw new X.UserError('The Inbox keeps its name.');
       const {ref} = await getBook(uid, d.bookId);
       const title = String(d.title || '').trim();
       if (!title) throw new X.UserError('Give the book a name.');
@@ -216,26 +310,25 @@ const books = call({memory:'1GiB', timeoutSeconds:300}, async (d, user) => {
       return Object.assign(pageMeta(p), {kind:'html', published:x.published || null, lang:x.lang || 'en', html:ungz(x.htmlGz)});
     }
     case 'addPage': {
-      // to an existing book, or a new one
-      let ref;
-      if (d.bookId) ref = (await getBook(uid, d.bookId)).ref;
-      else ref = booksCol(uid).doc();
       const art = d.prepared ? Object.assign({kind:'html'}, d.prepared) : await prepareFrom(d);
-      if (art.kind === 'file') throw new X.UserError(`${art.format.toUpperCase()} files can't go into a book; send them on their own.`);
       if (d.title) art.title = String(d.title).trim() || art.title;
       if (d.author != null) art.author = String(d.author).trim() || null;
-      if (d.bookId && art.sourceUrl && !d.force){
-        const dup = await pagesCol(uid, ref.id).where('sourceUrl', '==', art.sourceUrl).limit(1).get();
-        if (!dup.empty) return {duplicate:true, title:dup.docs[0].data().title};
-      }
-      const rec = pageRecord(art);
-      const pref = pagesCol(uid, ref.id).doc();
-      const batch = db.batch();
-      if (!d.bookId) batch.set(ref, {title:String(d.newTitle || '').trim() || defaultBookTitle(), pageCount:0, words:0, createdAt:FieldValue.serverTimestamp(), updatedAt:FieldValue.serverTimestamp()});
-      batch.set(pref, Object.assign(rec, {order:Date.now(), addedAt:FieldValue.serverTimestamp()}));
-      batch.set(ref, {pageCount:FieldValue.increment(1), words:FieldValue.increment(rec.words), updatedAt:FieldValue.serverTimestamp()}, {merge:true});
-      await batch.commit();
-      return {ok:true, pageId:pref.id, book:bookOut(await ref.get())};
+      return addPageTo(uid, d.bookId ? {bookId:d.bookId} : {newTitle:d.newTitle}, art, {force:!!d.force});
+    }
+    case 'sendPage': {
+      // send one page on its own (handy from the Inbox)
+      const {snap} = await getBook(uid, d.bookId);
+      const {art} = await loadPage(uid, snap.id, d.pageId);
+      return sendArticle(uid, art, {includeImages:d.includeImages});
+    }
+    case 'movePage': {
+      // move a page to another book (or a new one), e.g. out of the Inbox
+      const {ref} = await getBook(uid, d.bookId);
+      const {pref, data, art} = await loadPage(uid, ref.id, d.pageId);
+      const r = await addPageTo(uid, d.toBookId ? {bookId:d.toBookId} : {newTitle:d.newTitle}, art, {force:true});
+      await pref.delete();
+      await ref.update({pageCount:FieldValue.increment(-1), words:FieldValue.increment(-(data.words || 0)), updatedAt:FieldValue.serverTimestamp()});
+      return r;
     }
     case 'updatePage': {
       const {ref} = await getBook(uid, d.bookId);
@@ -293,6 +386,19 @@ const books = call({memory:'1GiB', timeoutSeconds:300}, async (d, user) => {
   }
 });
 
+/* ---------- personal key for bookmarklets that work without opening the app ---------- */
+const bookmarkletKey = call({}, async (d, user) => {
+  const sref = secretRef(user.uid);
+  const s = await sref.get();
+  let key = s.exists ? s.data().bmKey : null;
+  if (key && !d.regenerate) return {key};
+  if (key) await keysCol().doc(keyHash(key)).delete().catch(() => {});
+  key = crypto.randomBytes(24).toString('base64url');
+  await keysCol().doc(keyHash(key)).set({uid:user.uid, email:user.email, at:FieldValue.serverTimestamp()});
+  await sref.set({bmKey:key}, {merge:true});
+  return {key, regenerated:!!d.regenerate};
+});
+
 /* ---------- settings ---------- */
 const getSettings = call({}, async (d, user) => {
   const [s, k] = await Promise.all([settingsRef(user.uid).get(), secretRef(user.uid).get()]);
@@ -316,9 +422,9 @@ const saveSettings = call({}, async (d, user) => {
     // Google shows app passwords in groups of four with spaces; other providers' passwords may contain real spaces
     const pw = isGmail ? String(d.gmailAppPassword).replace(/\s+/g, '') : String(d.gmailAppPassword);
     if (isGmail && pw.length < 12) throw new X.UserError("That app password looks too short. It's 16 letters, shown in four groups.");
-    await secretRef(user.uid).set({gmailAppPassword:pw, updatedAt:FieldValue.serverTimestamp()});
+    await secretRef(user.uid).set({gmailAppPassword:pw, updatedAt:FieldValue.serverTimestamp()}, {merge:true});
   }
-  if (d.clearPassword) await secretRef(user.uid).delete();
+  if (d.clearPassword) await secretRef(user.uid).set({gmailAppPassword:FieldValue.delete()}, {merge:true});
   return {ok:true};
 });
 
@@ -340,4 +446,4 @@ const history = call({}, async (d, user) => {
   return q.docs.map(doc => { const x = doc.data(); return Object.assign({id:doc.id}, x, {at:x.at ? x.at.toMillis() : null}); });
 });
 
-exports.stusend = {prepare, send, capture, books, getSettings, saveSettings, test, history};
+exports.stusend = {prepare, send, capture, books, bookmarkletKey, getSettings, saveSettings, test, history};

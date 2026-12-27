@@ -11,7 +11,8 @@ Send web articles, pasted text and documents to a Kindle, tidied up for reading.
 - Edit before sending: fix text or tap away clutter in the preview; obvious clutter (related links, share bars, sign-up prompts) is removed automatically.
 - Formatting buttons for pasted text.
 - Books: collect pages, reorder/rename/edit/delete them, then send as one EPUB with a clickable contents page.
-- Bookmarklets (preview or send straight away) and an Android share target when installed to the home screen.
+- Bookmarklets: straight to Kindle, to the Inbox, to a chosen book (these carry a personal key and work without opening the app), or preview first. Android share target when installed to the home screen.
+- Inbox: pages wait there to be sent singly, moved into a book, or sent all together.
 
 Live at **https://stusend-4a248.web.app**
 
