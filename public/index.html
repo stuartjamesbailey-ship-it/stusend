@@ -238,6 +238,7 @@ a{color:var(--accent)}
           <button class="btn small ghost" id="ed-text">✎ Edit text</button>
           <button class="btn small ghost" id="ed-cut">✂ Remove bits</button>
           <button class="btn small ghost" id="ed-undo" disabled>↶ Undo</button>
+          <button class="btn small ghost hidden" id="ed-gemini" title="Sends this page's text to Google Gemini">✨ Tidy with Gemini</button>
         </div>
         <p class="edhint" id="ed-hint"></p>
       </div>
@@ -358,6 +359,23 @@ a{color:var(--accent)}
         <button class="btn ghost" id="s-test-k">Send test book</button>
       </div>
       <div id="s-msg"></div>
+    </div>
+    <div class="card">
+      <h2>Tidy with Gemini (optional)</h2>
+      <p class="hint" style="margin-top:0">Adds a <b>✨ Tidy with Gemini</b> button to the preview. It only runs when you tap it: it sends that page's text to Google's Gemini, which strips leftover clutter and mends broken paragraphs without rewriting anything. Ordinary sending never uses it.</p>
+      <label class="f" for="s-gemini">Gemini API key</label>
+      <input type="password" id="s-gemini" placeholder="AIza…" autocomplete="off" autocapitalize="off">
+      <p class="hint" id="s-gemini-state"></p>
+      <ol class="steps hint">
+        <li>Go to <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a>, sign in, and tap <b>Create API key</b>. No card is needed for the free allowance.</li>
+        <li>Paste it above and tap Save.</li>
+        <li>On the free allowance Google may use what you send to improve its products, so only use the button on things you don't mind Google seeing.</li>
+      </ol>
+      <div class="actions">
+        <button class="btn primary" id="s-gemini-save">Save key</button>
+        <button class="btn ghost hidden" id="s-gemini-clear">Remove key</button>
+      </div>
+      <div id="s-gemini-msg"></div>
     </div>
     <div class="card">
       <h2>Bookmarklets</h2>
@@ -560,6 +578,7 @@ function renderPreview(){
   if (p.tidied) chips.push(`tidied ${p.tidied} bit${p.tidied > 1 ? 's' : ''} of clutter`);
   $('pv-meta').innerHTML = chips.map(c => `<span class="chip">${c}</span>`).join('');
   $('pv-tools').classList.toggle('hidden', isFile);
+  $('ed-gemini').classList.toggle('hidden', isFile || !(SETTINGS && SETTINGS.hasGeminiKey));
   $('pv-new-actions').classList.toggle('hidden', EDIT.mode !== 'new');
   $('pv-page-actions').classList.toggle('hidden', EDIT.mode === 'new');
   $('pv-book').classList.toggle('hidden', isFile);
@@ -642,6 +661,20 @@ function wireFrame(){
 }
 $('ed-text').onclick = () => setMode(MODE === 'text' ? null : 'text');
 $('ed-cut').onclick = () => setMode(MODE === 'cut' ? null : 'cut');
+$('ed-gemini').onclick = async () => {
+  if (!PREP || PREP.kind === 'file') return;
+  setMode(null); syncEdits();
+  const btn = $('ed-gemini'); busy(btn, true, 'Gemini is tidying…');
+  $('ed-hint').textContent = 'Sending this page to Gemini…';
+  try {
+    const r = await call('tidy', {html:PREP.html, title:$('pv-title').value || PREP.title}, 130000);
+    const b = fbody();
+    if (b){ snapshot(); b.innerHTML = r.html; syncEdits(); }
+    const lost = r.wordsBefore - r.wordsAfter, pct = r.wordsBefore ? Math.round(lost / r.wordsBefore * 100) : 0;
+    $('ed-hint').innerHTML = `✨ Tidied by Gemini. ${lost > 0 ? `It took out ${lost.toLocaleString('en-GB')} words (${pct}%).` : 'No words were taken out.'} ${pct > 25 ? '<b>That’s a lot, so check nothing real went.</b> ' : ''}↶ Undo puts it back.`;
+  } catch(e){ $('ed-hint').textContent = ''; show('send-msg', 'err', esc(errText(e))); $('send-msg').scrollIntoView({block:'center'}); if (EDIT.mode === 'page') show('bk-msg', 'err', esc(errText(e))); }
+  busy(btn, false);
+};
 $('ed-undo').onclick = () => {
   const b = fbody(); if (!b || !UNDO.length) return;
   b.innerHTML = UNDO.pop(); $('ed-undo').disabled = !UNDO.length; syncEdits();
@@ -1048,6 +1081,11 @@ function fillSettings(){
   $('s-host').value = s.smtpHost || '';
   $('s-port').value = s.smtpPort || '';
   $('s-pass-state').textContent = s.hasPassword ? 'A password is saved. It is never shown again or sent back to this page.' : '';
+  $('s-gemini').value = '';
+  $('s-gemini').placeholder = s.hasGeminiKey ? '•••• saved (paste to replace)' : 'AIza…';
+  $('s-gemini-state').textContent = s.hasGeminiKey ? 'A key is saved. It is never shown again or sent back to this page.' : '';
+  $('s-gemini-clear').classList.toggle('hidden', !s.hasGeminiKey);
+  $('ed-gemini').classList.toggle('hidden', !s.hasGeminiKey || !PREP || PREP.kind === 'file');
   providerHelp();
   needsSetup();
 }
@@ -1071,6 +1109,21 @@ $('s-save').onclick = async () => {
     show('s-msg', 'ok', 'Saved.' + (SETTINGS.kindleEmail && !/@(free\.)?kindle\.com$/.test(SETTINGS.kindleEmail) ? ' (That Kindle address doesn’t end in @kindle.com; double-check it.)' : ''));
   } catch(e){ show('s-msg', 'err', esc(errText(e))); }
   busy(b, false);
+};
+// the Gemini key is saved along with the other settings as they stand, so nothing else gets blanked
+const settingsNow = () => ({kindleEmail:SETTINGS ? SETTINGS.kindleEmail : $('s-kindle').value, gmailAddress:SETTINGS ? SETTINGS.gmailAddress : $('s-gmail').value,
+  defaultImages:SETTINGS ? SETTINGS.defaultImages !== false : $('s-img').checked, smtpHost:SETTINGS ? SETTINGS.smtpHost : '', smtpPort:SETTINGS ? SETTINGS.smtpPort : ''});
+$('s-gemini-save').onclick = async () => {
+  const key = $('s-gemini').value.trim();
+  if (!key) return show('s-gemini-msg', 'err', 'Paste the key first.');
+  const b = $('s-gemini-save'); busy(b, true, 'Saving…'); show('s-gemini-msg');
+  try { await call('saveSettings', Object.assign(settingsNow(), {geminiKey:key})); SETTINGS = await call('getSettings'); fillSettings(); show('s-gemini-msg', 'ok', 'Saved. The ✨ button now appears in the preview.'); }
+  catch(e){ show('s-gemini-msg', 'err', esc(errText(e))); }
+  busy(b, false);
+};
+$('s-gemini-clear').onclick = async () => {
+  try { await call('saveSettings', Object.assign(settingsNow(), {clearGeminiKey:true})); SETTINGS = await call('getSettings'); fillSettings(); show('s-gemini-msg', 'ok', 'Key removed.'); }
+  catch(e){ show('s-gemini-msg', 'err', esc(errText(e))); }
 };
 for (const [id, toKindle] of [['s-test', false], ['s-test-k', true]]){
   $(id).onclick = async () => {
