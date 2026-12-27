@@ -130,7 +130,16 @@ code.bm{display:block;font-size:11.5px;background:#f1ece0;border-radius:8px;padd
 .bmlink{display:inline-block;padding:6px 12px;border-radius:999px;background:var(--accent);color:#fff;font-size:13px;font-weight:600;text-decoration:none;cursor:grab;white-space:nowrap}
 .bmlink.alt{background:none;color:var(--ink);border:1px solid var(--line)}
 .bmlink:active{cursor:grabbing}
+.bmlink.off{opacity:.45;pointer-events:none}
 @media (min-width:760px) and (hover:hover) and (pointer:fine){.bmbar{display:flex}.who{max-width:22%}}
+.bmrow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:11px 0;border-top:1px solid var(--line)}
+.bmrow:first-of-type{border-top:0}
+.bmrow .bmtxt{flex:1;min-width:180px}
+.bmrow .bmtxt b{display:block;font-weight:600}
+.bmrow .bmtxt span{font-size:12.5px;color:var(--muted)}
+.bmrow select{font:inherit;border:1px solid var(--line);border-radius:9px;padding:6px 8px;background:#fff;max-width:100%}
+.spine.inbox{background:linear-gradient(180deg,#d2691e 0 8px,#e8a26a 8px);border-radius:6px}
+.bookbm{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px;font-size:13px;color:var(--muted)}
 .steps{margin:6px 0 0;padding-left:20px;font-size:14px}
 .steps li{margin:4px 0}
 a{color:var(--accent)}
@@ -142,9 +151,9 @@ a{color:var(--accent)}
     <div class="brand"><img src="/icon.svg" alt=""><span>StuSend</span></div>
     <div class="bmbar" id="bmbar" title="Drag these to your bookmarks bar">
       <span class="bmhint">Drag to bookmarks:</span>
-      <a class="bmlink" id="bml-send" href="#">Send to Kindle</a>
-      <a class="bmlink alt" id="bml-prev" href="#">Kindle preview</a>
-      <a class="bmlink alt" id="bml-book" href="#">Add to book</a>
+      <a class="bmlink off" data-bm="kindle" href="#">→ Kindle</a>
+      <a class="bmlink alt off" data-bm="inbox" href="#">→ Inbox</a>
+      <a class="bmlink alt" data-bm="preview" href="#">Preview first</a>
     </div>
     <div class="who" id="who"></div>
   </div>
@@ -252,6 +261,7 @@ a{color:var(--accent)}
           <button class="btn small ghost" id="bk-rename">Rename</button>
           <button class="btn small ghost" id="bk-delete">Delete book</button>
         </div>
+        <div class="bookbm" id="bk-bm"><span>Bookmarklet for this book:</span><a class="bmlink alt off" data-bm="thisbook" href="#">+ Book</a><button class="btn small ghost" data-copybm="thisbook">Copy</button></div>
       </div>
       <div class="card">
         <div class="row" style="justify-content:space-between"><h2 style="margin:0">Pages</h2><button class="btn small ghost" id="bk-add">+ Add pages</button></div>
@@ -324,20 +334,20 @@ a{color:var(--accent)}
       <div id="s-msg"></div>
     </div>
     <div class="card">
-      <h2>Send from anywhere</h2>
-      <p class="hint" style="margin-top:0"><b>On a computer:</b> drag the buttons at the top of the page to your bookmarks bar (Ctrl+Shift+B or ⌘+Shift+B shows it if it's hidden).</p>
-      <p class="hint"><b>Android:</b> add StuSend to your home screen (browser menu → Install app). It then shows up in the Share menu.</p>
-      <p class="hint"><b>Bookmarklets</b> are the most reliable way: they send the page exactly as your browser shows it, so sites that block StuSend (the "429" error) can't get in the way, and articles you're logged in to work too. Copy one, make any bookmark, then edit it and replace its address with what you copied. If you set these up before 10 December, replace them; the old ones didn't do this.</p>
-      <label class="f">Open in StuSend with preview</label>
-      <code class="bm" id="bm1"></code>
-      <button class="btn small ghost" data-copy="bm1">Copy</button>
-      <label class="f">Send straight away</label>
-      <code class="bm" id="bm2"></code>
-      <button class="btn small ghost" data-copy="bm2">Copy</button>
-      <label class="f">Add to a book</label>
-      <code class="bm" id="bm3"></code>
-      <button class="btn small ghost" data-copy="bm3">Copy</button>
-      <p class="hint"><b>Android Chrome:</b> name the bookmark something short like <i>kindle</i>; on an article, type that in the address bar and tap the bookmark suggestion. <b>iPhone:</b> works from Safari's bookmarks.</p>
+      <h2>Bookmarklets</h2>
+      <p class="hint" style="margin-top:0">Tap one while you're reading a page and it goes where you choose. They send the page exactly as your browser shows it, so sites that block StuSend can't get in the way, and articles you're logged in to work too.</p>
+      <p class="hint"><b>On a computer:</b> drag a button to your bookmarks bar (Ctrl+Shift+B or ⌘+Shift+B shows the bar). <b>On a phone:</b> tap Copy, make any bookmark, then edit it and paste over its address.</p>
+      <div class="bmrow"><div class="bmtxt"><b>Straight to Kindle</b><span>Sends it; a small tab confirms and closes itself.</span></div>
+        <a class="bmlink off" data-bm="kindle" href="#">→ Kindle</a><button class="btn small ghost" data-copybm="kindle">Copy</button></div>
+      <div class="bmrow"><div class="bmtxt"><b>Save to Inbox</b><span>Waits in your Inbox (top of the Books list) until you send it or move it to a book.</span></div>
+        <a class="bmlink alt off" data-bm="inbox" href="#">→ Inbox</a><button class="btn small ghost" data-copybm="inbox">Copy</button></div>
+      <div class="bmrow"><div class="bmtxt"><b>Add to a book</b><span>Goes straight into the book you pick here: <select id="bm-book-sel"></select></span></div>
+        <a class="bmlink alt off" data-bm="book" href="#">→ Book</a><button class="btn small ghost" data-copybm="book">Copy</button></div>
+      <div class="bmrow"><div class="bmtxt"><b>Preview first</b><span>Opens StuSend with the page so you can tidy it, then choose.</span></div>
+        <a class="bmlink alt" data-bm="preview" href="#">Preview first</a><button class="btn small ghost" data-copybm="preview">Copy</button></div>
+      <p class="hint"><b>Android Chrome:</b> name the bookmark something short like <i>kindle</i>; on an article, type that in the address bar and tap the bookmark when it's suggested. <b>iPhone:</b> works from Safari's bookmarks.</p>
+      <p class="hint">The first three carry a personal key so they work without signing in. If one ever ends up somewhere it shouldn't, <a href="#" id="bm-regen">replace them</a> and the old ones stop working.</p>
+      <p class="hint">Android: add StuSend to your home screen (browser menu → Install app) and it also shows up in the Share menu.</p>
     </div>
     <div class="card">
       <button class="btn ghost wide" id="signout">Sign out</button>
@@ -403,7 +413,7 @@ Au.onAuthStateChanged(auth, async u => {
   $('who').textContent = u ? u.email : '';
   if (!u) return view('signin');
   view('send');
-  loadBooks();
+  loadBooks(); loadKey();
   try { SETTINGS = await call('getSettings'); fillSettings(); }
   catch(e){ show('send-msg', 'err', esc(errText(e))); }
   handleIncoming();
@@ -674,15 +684,15 @@ function ask({title, html = '', input = false, value = '', ok = 'OK', danger = f
 
 async function loadBooks(){
   try { BOOKS = await call('books', {action:'list'}); } catch(e){ BOOKS = []; }
-  renderBooks();
+  renderBooks(); renderBookmarklets();
 }
 function renderBooks(){
   $('books').innerHTML = BOOKS.length ? BOOKS.map(b => `<li data-book="${b.id}">
-    <span class="spine"></span>
+    <span class="spine${b.inbox ? ' inbox' : ''}"></span>
     <div style="min-width:0"><div class="bt" data-open="${b.id}">${esc(b.title)}</div>
       <div class="bs">${b.pageCount} page${b.pageCount === 1 ? '' : 's'}${b.words ? ' · ' + mins(b.words) : ''}${b.lastSentAt ? ' · sent ' + new Date(b.lastSentAt).toLocaleDateString('en-GB', {day:'numeric', month:'short'}) : ''}</div></div>
-    <div class="bbtn"><button class="btn small ghost" data-open="${b.id}">Edit</button></div>
-  </li>`).join('') : '<li class="hint">No books yet. Use “Add to book” on anything to start one.</li>';
+    <div class="bbtn"><button class="btn small ghost" data-open="${b.id}">${b.inbox ? 'Open' : 'Edit'}</button></div>
+  </li>`).join('') : '<li class="hint">No books yet. Use “Add to book” on anything to start one, or save pages to your Inbox with the bookmarklet.</li>';
 }
 $('books').addEventListener('click', e => { const o = e.target.closest('[data-open]'); if (o) openBook(o.dataset.open); });
 $('book-new').onclick = async () => {
@@ -695,8 +705,10 @@ $('book-new').onclick = async () => {
 // choose which book, or make a new one; returns {bookId} or {newTitle}, or null
 async function pickBook(){
   if (TARGET) return {bookId:TARGET.id};
-  const list = BOOKS.map(b => `<button class="pick" data-pick="${b.id}"><b>${esc(b.title)}</b><span>${b.pageCount} page${b.pageCount === 1 ? '' : 's'}</span></button>`).join('');
-  const pick = await ask({title:'Add to which book?', html:list + `<button class="pick" data-pick="__new"><b>+ New book</b><span>Starts a new one with this page</span></button>`, ok:null});
+  const inbox = BOOKS.find(b => b.inbox);
+  const list = `<button class="pick" data-pick="inbox"><b>Inbox</b><span>${inbox ? `${inbox.pageCount} waiting` : 'Somewhere to keep things until you decide'}</span></button>` +
+    BOOKS.filter(b => !b.inbox).map(b => `<button class="pick" data-pick="${b.id}"><b>${esc(b.title)}</b><span>${b.pageCount} page${b.pageCount === 1 ? '' : 's'}</span></button>`).join('');
+  const pick = await ask({title:'Add it where?', html:list + `<button class="pick" data-pick="__new"><b>+ New book</b><span>Starts a new one with this page</span></button>`, ok:null});
   if (!pick) return null;
   if (pick !== '__new') return {bookId:pick};
   const name = await ask({title:'Name the new book', input:true, value:'', ok:'Create', html:'<p class="hint" style="margin-top:0">Leave it blank for today’s date.</p>'});
@@ -758,11 +770,17 @@ function renderBook(){
       <div class="pctl">
         <button class="btn ghost" data-pg="up" data-i="${i}" ${i === 0 ? 'disabled' : ''} title="Move up">↑</button>
         <button class="btn ghost" data-pg="down" data-i="${i}" ${i === pages.length - 1 ? 'disabled' : ''} title="Move down">↓</button>
+        ${book.inbox ? `<button class="btn ghost" data-pg="send" data-i="${i}">Send</button><button class="btn ghost" data-pg="move" data-i="${i}">Move to book</button>` : ''}
         <button class="btn ghost" data-pg="rename" data-i="${i}">Rename</button>
         <button class="btn ghost" data-pg="edit" data-i="${i}">Edit</button>
         <button class="btn ghost" data-pg="del" data-i="${i}">Delete</button>
       </div></div></li>`).join('') : '<li class="hint">No pages yet. Tap “+ Add pages”.</li>';
   $('bk-send').disabled = !pages.length;
+  $('bk-rename').classList.toggle('hidden', !!book.inbox);
+  $('bk-delete').textContent = book.inbox ? 'Empty Inbox' : 'Delete book';
+  $('bk-send').textContent = book.inbox ? 'Send everything as one book' : 'Send book to Kindle';
+  $('bk-bm').classList.toggle('hidden', !!book.inbox);
+  renderBookmarklets();
   const inList = BOOKS.find(b => b.id === book.id);
   if (inList){ inList.title = book.title; inList.pageCount = pages.length; inList.words = words; renderBooks(); }
 }
@@ -789,6 +807,23 @@ $('bk-pages').addEventListener('click', async e => {
       pages.splice(i, 1); renderBook();
       await call('books', {action:'deletePage', bookId, pageId:p.id});
       loadBooks();
+    } else if (act === 'send'){
+      if (needsSetup()) return show('bk-msg', 'err', 'Add your Kindle and email details in Settings first.');
+      busy(btn, true, '');
+      const r = await call('books', {action:'sendPage', bookId, pageId:p.id}, 200000);
+      busy(btn, false);
+      const ok = await ask({title:'Sent to your Kindle', html:`<p class="hint" style="margin-top:0">“${esc(r.title)}” should arrive in a few minutes. Take it out of the Inbox?</p>`, ok:'Take it out', cancel:'Keep it'});
+      if (ok){ pages.splice(i, 1); renderBook(); await call('books', {action:'deletePage', bookId, pageId:p.id}); loadBooks(); }
+    } else if (act === 'move'){
+      const real = BOOKS.filter(b => !b.inbox);
+      const pick = await ask({title:'Move to which book?', html:real.map(b => `<button class="pick" data-pick="${b.id}"><b>${esc(b.title)}</b><span>${b.pageCount} page${b.pageCount === 1 ? '' : 's'}</span></button>`).join('') +
+        `<button class="pick" data-pick="__new"><b>+ New book</b><span>Starts a new one with this page</span></button>`, ok:null});
+      if (!pick) return;
+      let where = {toBookId:pick};
+      if (pick === '__new'){ const name = await ask({title:'Name the new book', input:true, value:'', ok:'Create', html:'<p class="hint" style="margin-top:0">Leave it blank for today’s date.</p>'}); if (name === null) return; where = {newTitle:name}; }
+      const r = await call('books', Object.assign({action:'movePage', bookId, pageId:p.id}, where));
+      pages.splice(i, 1); renderBook(); await loadBooks();
+      show('bk-msg', 'ok', `Moved to “${esc(r.book.title)}”. <a href="#" data-openbook="${r.book.id}">Open it</a>`);
     } else if (act === 'edit'){
       busy(btn, true, '');
       const page = await call('books', {action:'getPage', bookId, pageId:p.id});
@@ -840,7 +875,9 @@ $('bk-rename').onclick = async () => {
   catch(e){ show('bk-msg', 'err', esc(errText(e))); }
 };
 async function deleteBook(id, title){
-  const ok = await ask({title:'Delete this book?', html:`<p class="hint" style="margin-top:0">“${esc(title)}” and all its pages will be deleted. Anything already sent stays on your Kindle.</p>`, ok:'Delete', danger:true});
+  const ok = id === 'inbox'
+    ? await ask({title:'Empty the Inbox?', html:'<p class="hint" style="margin-top:0">Everything in it will be deleted. Anything already sent stays on your Kindle.</p>', ok:'Empty it', danger:true})
+    : await ask({title:'Delete this book?', html:`<p class="hint" style="margin-top:0">“${esc(title)}” and all its pages will be deleted. Anything already sent stays on your Kindle.</p>`, ok:'Delete', danger:true});
   if (!ok) return false;
   await call('books', {action:'delete', bookId:id});
   if (TARGET && TARGET.id === id) setTarget(null);
@@ -936,18 +973,58 @@ for (const [id, toKindle] of [['s-test', false], ['s-test-k', true]]){
 }
 const ORIGIN = location.origin;
 // The bookmarklets post the page as your browser has it (pictures already loaded, logins included) to /capture.
-const bookmarklet = mode => `javascript:(function(){var d=document.documentElement.cloneNode(true);d.querySelectorAll('script,style,noscript,svg,iframe,link,template,video,audio,canvas,form,button').forEach(function(e){e.remove()});var f=document.createElement('form');f.method='POST';f.action='${ORIGIN}/capture';f.target='_blank';f.acceptCharset='UTF-8';[['url',location.href],['html','<!DOCTYPE html>'+d.outerHTML],['send','${mode === true ? 1 : mode === 'book' ? 'book' : 0}']].forEach(function(p){var i=document.createElement('input');i.type='hidden';i.name=p[0];i.value=p[1];f.appendChild(i)});document.body.appendChild(f);f.submit();f.remove()})()`;
-$('bm1').textContent = bookmarklet(false);
-$('bm2').textContent = bookmarklet(true);
-$('bm3').textContent = bookmarklet('book');
-$('bml-book').href = bookmarklet('book');
-$('bml-send').href = bookmarklet(true);
-$('bml-prev').href = bookmarklet(false);
-// Clicking them here would just capture StuSend itself; they're for dragging.
-for (const id of ['bml-send', 'bml-prev', 'bml-book']) $(id).addEventListener('click', e => {
+// fields: {send:'0'} opens the app with a preview; {key, dest:'kindle'|'inbox'|'book:<id>'} goes straight there.
+const bookmarklet = fields => {
+  const pairs = Object.entries(fields).map(([k, v]) => `['${k}','${String(v).replace(/[^\w:-]/g, '')}']`).join(',');
+  return `javascript:(function(){var d=document.documentElement.cloneNode(true);d.querySelectorAll('script,style,noscript,svg,iframe,link,template,video,audio,canvas,form,button').forEach(function(e){e.remove()});var f=document.createElement('form');f.method='POST';f.action='${ORIGIN}/capture';f.target='_blank';f.acceptCharset='UTF-8';[['url',location.href],['html','<!DOCTYPE html>'+d.outerHTML],${pairs}].forEach(function(p){var i=document.createElement('input');i.type='hidden';i.name=p[0];i.value=p[1];f.appendChild(i)});document.body.appendChild(f);f.submit();f.remove()})()`;
+};
+let KEY = null;
+function bmFor(kind){
+  if (kind === 'preview') return bookmarklet({send:'0'});
+  if (!KEY) return null;
+  if (kind === 'kindle') return bookmarklet({key:KEY, dest:'kindle'});
+  if (kind === 'inbox') return bookmarklet({key:KEY, dest:'inbox'});
+  if (kind === 'book'){ const id = $('bm-book-sel').value; return id ? bookmarklet({key:KEY, dest:'book:' + id}) : null; }
+  if (kind === 'thisbook') return BOOK && !BOOK.book.inbox ? bookmarklet({key:KEY, dest:'book:' + BOOK.book.id}) : null;
+}
+function renderBookmarklets(){
+  const sel = $('bm-book-sel'), was = sel.value;
+  const real = BOOKS.filter(b => !b.inbox);
+  sel.innerHTML = real.length ? real.map(b => `<option value="${b.id}">${esc(b.title)}</option>`).join('') : '<option value="">(make a book first)</option>';
+  if (real.some(b => b.id === was)) sel.value = was;
+  const bookName = (real.find(b => b.id === sel.value) || {}).title;
+  document.querySelectorAll('[data-bm]').forEach(a => {
+    const href = bmFor(a.dataset.bm);
+    a.classList.toggle('off', !href);
+    a.href = href || '#';
+    if (a.dataset.bm === 'book') a.textContent = bookName ? '+ ' + (bookName.length > 18 ? bookName.slice(0, 17) + '…' : bookName) : '→ Book';
+    if (a.dataset.bm === 'thisbook' && BOOK) a.textContent = '+ ' + (BOOK.book.title.length > 18 ? BOOK.book.title.slice(0, 17) + '…' : BOOK.book.title);
+  });
+}
+$('bm-book-sel').onchange = renderBookmarklets;
+async function loadKey(regenerate){
+  try { KEY = (await call('bookmarkletKey', {regenerate:!!regenerate})).key; } catch { KEY = null; }
+  renderBookmarklets();
+}
+$('bm-regen').onclick = async e => {
   e.preventDefault();
-  const a = e.currentTarget, t = a.textContent;
-  a.textContent = 'Drag me to your bookmarks bar'; setTimeout(() => a.textContent = t, 1800);
+  const ok = await ask({title:'Replace your bookmarklets?', html:'<p class="hint" style="margin-top:0">Your current Kindle, Inbox and book bookmarklets will stop working, and you\'ll need to add the new ones. “Preview first” isn\'t affected.</p>', ok:'Replace'});
+  if (!ok) return;
+  await loadKey(true);
+  show('s-msg', 'ok', 'New bookmarklets are ready below. Replace the old ones in your browser.');
+};
+// Clicking them here would just capture StuSend itself; they're for dragging (or copying).
+document.addEventListener('click', e => {
+  const a = e.target.closest('a[data-bm]'); if (!a) return;
+  e.preventDefault();
+  const t = a.textContent; a.textContent = 'Drag me to your bookmarks bar'; setTimeout(() => a.textContent = t, 1800);
+});
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-copybm]'); if (!b) return;
+  const href = bmFor(b.dataset.copybm); if (!href) return;
+  try { await navigator.clipboard.writeText(href); b.textContent = 'Copied'; }
+  catch { b.textContent = 'Copy failed'; }
+  setTimeout(() => b.textContent = 'Copy', 1500);
 });
 document.querySelectorAll('[data-copy]').forEach(b => b.onclick = async () => {
   try { await navigator.clipboard.writeText($(b.dataset.copy).textContent); b.textContent = 'Copied'; setTimeout(() => b.textContent = 'Copy', 1500); }
