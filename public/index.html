@@ -124,6 +124,15 @@ code.bm{display:block;font-size:11.5px;background:#f1ece0;border-radius:8px;padd
 .sheet .pick{display:block;width:100%;text-align:left;border:1px solid var(--line);background:#fff;border-radius:11px;padding:11px 13px;margin:0 0 8px;cursor:pointer}
 .sheet .pick b{font-family:var(--serif);display:block}
 .sheet .pick span{font-size:12.5px;color:var(--muted)}
+.sheet .pick.add{border-style:dashed}
+.sheet textarea{min-height:150px;font-size:15px}
+.sheet .radio{display:flex;gap:8px;align-items:flex-start;margin:6px 0;font-size:14px;cursor:pointer}
+.sheet .radio input{margin-top:3px}
+.sheet .examples{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 6px}
+.feats{list-style:none;margin:8px 0 0;padding:0}
+.feats li{display:flex;gap:10px;align-items:center;border-top:1px solid var(--line);padding:9px 0}
+.feats li:first-child{border-top:0}
+.feats b{display:block}.feats span{font-size:12.5px;color:var(--muted)}
 /* draggable bookmarklets, only on big screens with a mouse */
 .bmbar{display:none;align-items:center;gap:8px;margin-left:auto}
 .bmhint{font-size:12px;color:var(--muted);white-space:nowrap}
@@ -238,7 +247,7 @@ a{color:var(--accent)}
           <button class="btn small ghost" id="ed-text">✎ Edit text</button>
           <button class="btn small ghost" id="ed-cut">✂ Remove bits</button>
           <button class="btn small ghost" id="ed-undo" disabled>↶ Undo</button>
-          <button class="btn small ghost hidden" id="ed-gemini" title="Sends this page's text to Google Gemini">✨ Tidy with Gemini</button>
+          <button class="btn small ghost hidden" id="ed-gemini" title="Sends this page's text to Google Gemini">✨ Gemini</button>
         </div>
         <p class="edhint" id="ed-hint"></p>
       </div>
@@ -376,6 +385,12 @@ a{color:var(--accent)}
         <button class="btn ghost hidden" id="s-gemini-clear">Remove key</button>
       </div>
       <div id="s-gemini-msg"></div>
+      <div id="s-feats-wrap">
+        <label class="f" style="margin-top:16px">Your AI features</label>
+        <p class="hint" style="margin-top:0">Your own Gemini instructions, offered under ✨ Gemini in the preview. For example, a vocabulary list for French and Italian articles.</p>
+        <ul class="feats" id="s-feats"></ul>
+        <button class="btn small ghost" id="s-feat-add">+ Add AI feature</button>
+      </div>
     </div>
     <div class="card">
       <h2>Bookmarklets</h2>
@@ -661,20 +676,99 @@ function wireFrame(){
 }
 $('ed-text').onclick = () => setMode(MODE === 'text' ? null : 'text');
 $('ed-cut').onclick = () => setMode(MODE === 'cut' ? null : 'cut');
+/* ---------- Gemini: built-in tidy plus your own AI features ---------- */
+let FEATURES = [];
+const PLACES = {replace:'Replace the page with Gemini’s version', end:'Add Gemini’s answer at the end', start:'Add Gemini’s answer at the start'};
+const EXAMPLES = {
+  vocab:{name:'Vocabulary list', description:'Tricky words and phrases with English meanings, at the end', placement:'end',
+    prompt:'The article is in French or Italian (or another language I’m learning). Pick 12 to 15 words or phrases an intermediate learner might not know: idioms, less common vocabulary and tricky verb forms. For each, give it as it appears in the text, its dictionary form if that’s different, and a short English meaning. Put them in a list under the heading “Vocabulary”, in the order they appear. If the article is in English, write one short paragraph saying there’s nothing to add.'},
+  parallel:{name:'English under each paragraph', description:'Keeps the original and adds an English translation after every paragraph', placement:'replace',
+    prompt:'The article is in French or Italian (or another language I’m learning). Keep every original paragraph exactly as it is, and after each one add its English translation as a separate paragraph in italics (inside <em>). Leave headings as they are, with their English translation in brackets after them. Don’t translate captions.'}
+};
+async function loadFeatures(){
+  try { FEATURES = await call('features', {action:'list'}); } catch { FEATURES = []; }
+  renderFeatures();
+}
+function renderFeatures(){
+  $('s-feats').innerHTML = FEATURES.length ? FEATURES.map(f => `<li><div style="flex:1;min-width:0"><b>${esc(f.name)}</b><span>${esc(f.description || PLACES[f.placement])}</span></div><button class="btn small ghost" data-feat="${f.id}">Edit</button></li>`).join('')
+    : '<li class="hint">None yet.</li>';
+}
+$('s-feats').addEventListener('click', e => { const b = e.target.closest('[data-feat]'); if (b) editFeature(FEATURES.find(f => f.id === b.dataset.feat)); });
+$('s-feat-add').onclick = () => editFeature(null);
+
+// the pop-up for adding or changing a feature; returns the saved feature or null
+async function editFeature(f){
+  const isNew = !f;
+  f = f || {name:'', description:'', prompt:'', placement:'end'};
+  const radios = Object.entries(PLACES).map(([k, v]) => `<label class="radio"><input type="radio" name="f-place" value="${k}" ${f.placement === k ? 'checked' : ''}><span>${v}</span></label>`).join('');
+  const html = `${isNew ? `<div class="examples"><span class="hint" style="margin:0;align-self:center">Start from an example:</span><button class="btn small ghost" type="button" data-ex="vocab">Vocabulary list</button><button class="btn small ghost" type="button" data-ex="parallel">English under each paragraph</button></div>` : ''}
+    <label class="f" for="f-name">Name</label><input type="text" id="f-name" maxlength="60" value="${esc(f.name)}" placeholder="e.g. Language learning">
+    <label class="f" for="f-desc">What it does, in a line</label><input type="text" id="f-desc" maxlength="140" value="${esc(f.description)}" placeholder="Shown in the ✨ menu">
+    <label class="f" for="f-prompt">What should Gemini do?</label>
+    <textarea id="f-prompt" placeholder="Write it as you'd ask a person. Gemini gets the page along with this.">${esc(f.prompt)}</textarea>
+    <p class="hint" style="margin:4px 0 0">You don’t need to say how to format the reply: StuSend tells Gemini that part.</p>
+    <label class="f">What happens to Gemini’s answer?</label>${radios}
+    ${isNew ? '' : '<button class="pick" type="button" data-pick="__delete" style="margin-top:10px;color:var(--err)"><b>Delete this feature</b></button>'}`;
+  const p = ask({title:isNew ? 'Add AI feature' : 'Edit AI feature', html, ok:'Save'});
+  $('sheet').querySelectorAll('[data-ex]').forEach(b => b.onclick = () => {
+    const x = EXAMPLES[b.dataset.ex];
+    $('f-name').value = x.name; $('f-desc').value = x.description; $('f-prompt').value = x.prompt;
+    $('sheet').querySelector(`input[name=f-place][value=${x.placement}]`).checked = true;
+  });
+  const r = await p;
+  if (!r) return null;
+  try {
+    if (r === '__delete'){
+      const sure = await ask({title:'Delete this feature?', html:`<p class="hint" style="margin-top:0">“${esc(f.name)}” will be removed.</p>`, ok:'Delete', danger:true});
+      if (!sure) return null;
+      await call('features', {action:'delete', id:f.id}); await loadFeatures(); return null;
+    }
+    const placed = $('sheet').querySelector('input[name=f-place]:checked');
+    const saved = await call('features', {action:'save', id:f.id, name:$('f-name').value, description:$('f-desc').value, prompt:$('f-prompt').value, placement:placed ? placed.value : 'end'});
+    await loadFeatures();
+    show('s-gemini-msg', 'ok', `Saved “${esc(saved.name)}”.`);
+    return saved;
+  } catch(e){ show('s-gemini-msg', 'err', esc(errText(e))); show('send-msg', 'err', esc(errText(e))); return null; }
+}
+
 $('ed-gemini').onclick = async () => {
   if (!PREP || PREP.kind === 'file') return;
+  const list = `<button class="pick" data-pick="__tidy"><b>✨ Tidy</b><span>Strips leftover clutter and mends broken paragraphs; keeps the wording</span></button>` +
+    FEATURES.map(f => `<button class="pick" data-pick="${f.id}"><b>${esc(f.name)}</b><span>${esc(f.description || PLACES[f.placement])}</span></button>`).join('') +
+    `<button class="pick add" data-pick="__add"><b>+ Add AI feature</b><span>Your own instructions for Gemini</span></button>`;
+  const pick = await ask({title:'Gemini', html:'<p class="hint" style="margin-top:0">This sends the page to Google’s Gemini.</p>' + list, ok:null});
+  if (!pick) return;
+  if (pick === '__add'){ const f = await editFeature(null); if (f) runGemini(f); return; }
+  runGemini(pick === '__tidy' ? null : FEATURES.find(f => f.id === pick));
+};
+
+async function runGemini(feature){
   setMode(null); syncEdits();
-  const btn = $('ed-gemini'); busy(btn, true, 'Gemini is tidying…');
+  const btn = $('ed-gemini'); busy(btn, true, feature ? `${feature.name}…` : 'Tidying…');
   $('ed-hint').textContent = 'Sending this page to Gemini…';
   try {
-    const r = await call('tidy', {html:PREP.html, title:$('pv-title').value || PREP.title}, 130000);
+    const r = await call('tidy', {html:PREP.html, title:$('pv-title').value || PREP.title, featureId:feature ? feature.id : undefined}, 130000);
     const b = fbody();
-    if (b){ snapshot(); b.innerHTML = r.html; syncEdits(); }
-    const lost = r.wordsBefore - r.wordsAfter, pct = r.wordsBefore ? Math.round(lost / r.wordsBefore * 100) : 0;
-    $('ed-hint').innerHTML = `✨ Tidied by Gemini. ${lost > 0 ? `It took out ${lost.toLocaleString('en-GB')} words (${pct}%).` : 'No words were taken out.'} ${pct > 25 ? '<b>That’s a lot, so check nothing real went.</b> ' : ''}↶ Undo puts it back.`;
+    if (b){
+      snapshot();
+      if (r.placement === 'end') b.insertAdjacentHTML('beforeend', '<hr>' + r.html);
+      else if (r.placement === 'start') b.insertAdjacentHTML('afterbegin', r.html + '<hr>');
+      else b.innerHTML = r.html;
+      syncEdits();
+    }
+    const name = feature ? `“${esc(feature.name)}”` : '✨ Tidy';
+    if (r.placement === 'replace'){
+      const lost = r.wordsBefore - r.wordsAfter, pct = r.wordsBefore ? Math.round(lost / r.wordsBefore * 100) : 0;
+      $('ed-hint').innerHTML = !feature
+        ? `✨ Tidied by Gemini. ${lost > 0 ? `It took out ${lost.toLocaleString('en-GB')} words (${pct}%).` : 'No words were taken out.'} ${pct > 25 ? '<b>That’s a lot, so check nothing real went.</b> ' : ''}↶ Undo puts it back.`
+        : `${name} done: the page went from ${r.wordsBefore.toLocaleString('en-GB')} to ${r.wordsAfter.toLocaleString('en-GB')} words. ↶ Undo puts it back.`;
+    } else {
+      $('ed-hint').innerHTML = `${name} added ${r.wordsAdded.toLocaleString('en-GB')} words at the ${r.placement}. ↶ Undo takes it out.`;
+      const d = fdoc(); if (d && r.placement === 'end') d.scrollingElement.scrollTop = d.scrollingElement.scrollHeight;
+    }
   } catch(e){ $('ed-hint').textContent = ''; show('send-msg', 'err', esc(errText(e))); $('send-msg').scrollIntoView({block:'center'}); if (EDIT.mode === 'page') show('bk-msg', 'err', esc(errText(e))); }
   busy(btn, false);
-};
+}
 $('ed-undo').onclick = () => {
   const b = fbody(); if (!b || !UNDO.length) return;
   b.innerHTML = UNDO.pop(); $('ed-undo').disabled = !UNDO.length; syncEdits();
@@ -1086,6 +1180,8 @@ function fillSettings(){
   $('s-gemini-state').textContent = s.hasGeminiKey ? 'A key is saved. It is never shown again or sent back to this page.' : '';
   $('s-gemini-clear').classList.toggle('hidden', !s.hasGeminiKey);
   $('ed-gemini').classList.toggle('hidden', !s.hasGeminiKey || !PREP || PREP.kind === 'file');
+  $('s-feats-wrap').classList.toggle('hidden', !s.hasGeminiKey);
+  if (s.hasGeminiKey && !FEATURES.length) loadFeatures();
   providerHelp();
   needsSetup();
 }

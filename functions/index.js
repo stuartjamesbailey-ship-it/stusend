@@ -389,9 +389,36 @@ const books = call({memory:'1GiB', timeoutSeconds:300}, async (d, user) => {
 });
 
 /* ---------- tidy with Gemini: only when the user asks, from the preview ---------- */
+const featuresCol = uid => db.collection(`stusend/data/users/${uid}/features`);
 const tidy = call({memory:'512MiB', timeoutSeconds:120}, async (d, user) => {
   const k = await secretRef(user.uid).get();
-  return gemini.tidy(k.exists ? k.data().geminiKey : null, {html:d.html, title:d.title});
+  let feature = null;
+  if (d.featureId){
+    const f = await featuresCol(user.uid).doc(String(d.featureId)).get();
+    if (!f.exists) throw new X.UserError('That AI feature no longer exists.');
+    feature = f.data();
+  }
+  return gemini.tidy(k.exists ? k.data().geminiKey : null, {html:d.html, title:d.title, feature});
+});
+
+/* ---------- your own AI features: a name, a line saying what it does, instructions for Gemini, and where the answer goes ---------- */
+const features = call({}, async (d, user) => {
+  const col = featuresCol(user.uid);
+  const out = doc => { const f = doc.data(); return {id:doc.id, name:f.name, description:f.description || '', prompt:f.prompt, placement:f.placement || 'end'}; };
+  if (d.action === 'list'){ const q = await col.orderBy('createdAt').get(); return q.docs.map(out); }
+  if (d.action === 'save'){
+    const name = String(d.name || '').trim().slice(0, 60), prompt = String(d.prompt || '').trim().slice(0, 4000);
+    if (!name) throw new X.UserError('Give the feature a name.');
+    if (prompt.length < 10) throw new X.UserError('Tell Gemini what to do.');
+    const placement = ['replace', 'end', 'start'].includes(d.placement) ? d.placement : 'end';
+    const rec = {name, description:String(d.description || '').trim().slice(0, 140), prompt, placement, updatedAt:FieldValue.serverTimestamp()};
+    const ref = d.id ? col.doc(String(d.id)) : col.doc();
+    if (!d.id) rec.createdAt = FieldValue.serverTimestamp();
+    await ref.set(rec, {merge:true});
+    return out(await ref.get());
+  }
+  if (d.action === 'delete'){ await col.doc(String(d.id)).delete(); return {ok:true}; }
+  throw new X.UserError('Unknown action.');
 });
 
 /* ---------- personal key for bookmarklets that work without opening the app ---------- */
@@ -460,4 +487,4 @@ const history = call({}, async (d, user) => {
   return q.docs.map(doc => { const x = doc.data(); return Object.assign({id:doc.id}, x, {at:x.at ? x.at.toMillis() : null}); });
 });
 
-exports.stusend = {prepare, send, capture, books, bookmarkletKey, tidy, getSettings, saveSettings, test, history};
+exports.stusend = {prepare, send, capture, books, bookmarkletKey, tidy, features, getSettings, saveSettings, test, history};
