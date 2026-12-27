@@ -21,14 +21,24 @@ Don't:
 Use only these tags: p, h2, h3, h4, ul, ol, li, blockquote, figure, img, figcaption, a, em, strong, b, i, br, hr, table, thead, tbody, tr, th, td, pre, code, sub, sup.
 Reply with the HTML only, with no explanation and no code fences.`;
 
-async function callGemini(key, model, html, title){
+// What every custom feature is told about the format, on top of the user's own instructions.
+const formatRules = placement => `
+
+How to reply (these rules come from StuSend, the app that will show your answer on a Kindle):
+- Reply with HTML only, with no explanation of what you did and no code fences.
+- Use only these tags: p, h2, h3, h4, ul, ol, li, blockquote, figure, img, figcaption, a, em, strong, b, i, br, hr, table, thead, tbody, tr, th, td, pre, code, sub, sup.
+${placement === 'replace'
+  ? '- Return the whole page as it should now read. Keep every <img> tag exactly as given (same src).'
+  : `- Return only the new material, which will be added at the ${placement === 'start' ? 'start' : 'end'} of the page. Don't repeat the original article.`}`;
+
+async function callGemini(key, model, html, title, system = INSTRUCTIONS){
   const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 100000);
   try {
     const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
       method:'POST', signal:ctl.signal,
       headers:{'Content-Type':'application/json', 'x-goog-api-key':key},
       body:JSON.stringify({
-        systemInstruction:{parts:[{text:INSTRUCTIONS}]},
+        systemInstruction:{parts:[{text:system}]},
         contents:[{role:'user', parts:[{text:`Title (for context only, don't include it): ${title || 'Untitled'}\n\n${html}`}]}],
         generationConfig:{temperature:0.1}
       })
@@ -40,7 +50,8 @@ async function callGemini(key, model, html, title){
   } finally { clearTimeout(t); }
 }
 
-async function tidy(key, {html, title}){
+// feature: optional {prompt, placement:'replace'|'end'|'start'}; without one, this is the built-in tidy.
+async function tidy(key, {html, title, feature}){
   if (!key) throw new UserError('Add a Gemini API key in Settings first.');
   html = String(html || '');
   if (!html.trim()) throw new UserError('There is nothing to tidy.');
@@ -51,7 +62,8 @@ async function tidy(key, {html, title}){
 
   let last = null;
   for (const model of MODELS){
-    const {status, body} = await callGemini(key, model, slim, title);
+    const system = feature ? String(feature.prompt || '') + formatRules(feature.placement) : INSTRUCTIONS;
+    const {status, body} = await callGemini(key, model, slim, title, system);
     if (status === 404) { last = body; continue; }                       // model name not available; try the next
     if (status === 400 && /API key/i.test(JSON.stringify(body))) throw new UserError("Gemini didn't accept the API key. Check it in Settings.");
     if (status === 401 || status === 403) throw new UserError("Gemini didn't accept the API key. Check it in Settings.");
@@ -64,8 +76,12 @@ async function tidy(key, {html, title}){
     out = out.replace(/src="stusend-img-(\d+)"/g, (m, i) => `src="${blobs[+i] || ''}"`);
     out = sanitise(out);
     const before = countWords(html), after = countWords(out);
+    if (feature && feature.placement !== 'replace'){
+      if (!after) throw new UserError('Gemini sent back nothing to add.');
+      return {html:out, model, placement:feature.placement, wordsAdded:after};
+    }
     if (after < 20) throw new UserError('Gemini removed almost everything, so StuSend kept your original.');
-    return {html:out, model, wordsBefore:before, wordsAfter:after};
+    return {html:out, model, placement:'replace', wordsBefore:before, wordsAfter:after};
   }
   throw new UserError(`None of the Gemini models StuSend knows about are available to your key${last && last.error ? ` (${last.error.message})` : ''}.`);
 }

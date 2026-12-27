@@ -12,7 +12,7 @@ Send web articles, pasted text and documents to a Kindle, tidied up for reading.
 - Formatting buttons for pasted text.
 - Books: collect pages, reorder/rename/edit/delete them, then send as one EPUB with a clickable contents page.
 - Bookmarklets: straight to Kindle, to the Inbox, to a chosen book (these carry a personal key and work without opening the app), or preview first. Android share target when installed to the home screen.
-- Optional "Tidy with Gemini" button in the preview (only when tapped; key saved in Settings, server-side only).
+- Optional Gemini in the preview (only when tapped; key saved in Settings, server-side only): built-in Tidy plus your own AI features (name, description, instructions, and whether the answer replaces the page or is added at the start/end).
 - Inbox: pages wait there to be sent singly, moved into a book, or sent all together.
 
 Live at **https://stusend-4a248.web.app**
