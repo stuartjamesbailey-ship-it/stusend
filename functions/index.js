@@ -487,7 +487,8 @@ const saveSettings = call({}, async (d, user) => {
   }
   if (d.geminiKey){
     const gk = String(d.geminiKey).trim();
-    if (!/^[\w-]{20,}$/.test(gk)) throw new X.UserError("That doesn't look like a Gemini API key. It's a long string starting with AIza.");
+    // older keys start "AIza", newer ones "AQ." — accept any long run of letters, digits, dots, dashes and underscores
+    if (!/^[\w.-]{20,}$/.test(gk)) throw new X.UserError("That doesn't look like a Gemini API key. Copy it with the copy button next to it in AI Studio, so none of it is cut off.");
     await secretRef(user.uid).set({geminiKey:gk}, {merge:true});
   }
   if (d.clearGeminiKey) await secretRef(user.uid).set({geminiKey:FieldValue.delete()}, {merge:true});

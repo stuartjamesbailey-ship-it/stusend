@@ -388,7 +388,7 @@ a{color:var(--accent)}
       <h2>AI with Gemini (optional)</h2>
       <p class="hint" style="margin-top:0">Lets you tick <b>✨ Use AI</b> on the Send page (or use ✨ Gemini in the preview) to run a command on a page before it goes anywhere. It only happens when you choose it; ordinary sending never uses Gemini. The built-in <b>Tidy</b> command strips leftover clutter and mends broken paragraphs without rewriting anything.</p>
       <label class="f" for="s-gemini">Gemini API key</label>
-      <input type="password" id="s-gemini" placeholder="AIza…" autocomplete="off" autocapitalize="off">
+      <input type="password" id="s-gemini" placeholder="AIza… or AQ.…" autocomplete="off" autocapitalize="off">
       <p class="hint" id="s-gemini-state"></p>
       <ol class="steps hint">
         <li>Go to <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a>, sign in, and tap <b>Create API key</b>. No card is needed for the free allowance.</li>
@@ -1265,7 +1265,7 @@ function fillSettings(){
   $('s-port').value = s.smtpPort || '';
   $('s-pass-state').textContent = s.hasPassword ? 'A password is saved. It is never shown again or sent back to this page.' : '';
   $('s-gemini').value = '';
-  $('s-gemini').placeholder = s.hasGeminiKey ? '•••• saved (paste to replace)' : 'AIza…';
+  $('s-gemini').placeholder = s.hasGeminiKey ? '•••• saved (paste to replace)' : 'AIza… or AQ.…';
   $('s-gemini-state').textContent = s.hasGeminiKey ? 'A key is saved. It is never shown again or sent back to this page.' : '';
   $('s-gemini-clear').classList.toggle('hidden', !s.hasGeminiKey);
   $('ed-gemini').classList.toggle('hidden', !s.hasGeminiKey || !PREP || PREP.kind === 'file');
