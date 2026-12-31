@@ -325,6 +325,8 @@ async function addPageTo(uid, where, art, {force = false, skipDuplicates = false
   return {ok:true, pageId:pref.id, book:bookOut(await ref.get())};
 }
 
+const boxesIn = x => { try { return x.boxesGz ? JSON.parse(ungz(x.boxesGz)) : null; } catch { return null; } };
+const packBoxes = (boxes, html) => { const z = gz(JSON.stringify(boxes)); if (z.length + (html ? html.length : 0) > 1000000) throw new X.UserError('That page is too big to edit sentence by sentence. Split it into smaller pages.'); return z; };
 const asArt = x => ({kind:'html', title:x.title, author:x.author, siteName:x.siteName, published:x.published, sourceUrl:x.sourceUrl, lang:x.lang, words:x.words, html:ungz(x.htmlGz)});
 async function loadPage(uid, bookId, pageId){
   const pref = pagesCol(uid, bookId).doc(String(pageId));
@@ -389,8 +391,27 @@ async function trashPage(uid, bookId, pref, data){
 }
 
 const cleanId = s => String(s || '').replace(/[^\w-]/g, '').slice(0, 24);
-const cleanVoice = v => v && /^(phone|cloud):[\w#.\- ()]{0,120}$/.test(String(v)) ? String(v) : null;
+const cleanVoice = v => v && /^(phone|cloud):(@[mf]|[\w#.\- ()]{0,120})$/.test(String(v)) ? String(v) : null;
 const cleanChapters = list => (Array.isArray(list) ? list : []).slice(0, 200).map(c => ({id:cleanId(c.id), title:String(c.title || '').trim().slice(0, 200) || 'Chapter', voice:cleanVoice(c.voice)})).filter(c => c.id);
+
+const cleanBoxes = list => (Array.isArray(list) ? list : []).slice(0, 20000).map(b => {
+  const o = {id:String(b && b.id || '').replace(/[^\w-]/g, '').slice(0, 24) || crypto.randomUUID().slice(0, 8), t:String(b && b.t || '').slice(0, 20000)};
+  if (cleanVoice(b.voice)) o.voice = cleanVoice(b.voice);
+  if (SP.LANGS[b.lang]) o.lang = b.lang;
+  if (b.skip != null) o.skip = !!b.skip;
+  if (b.gap != null && b.gap !== '') o.gap = Math.min(60, Math.max(0, Number(b.gap) || 0));
+  return o;
+});
+// an audio book's options: only the ones given, and only values that make sense
+function cleanAudio(a, n){
+  if (!n) return a;
+  if (['phone', 'cloud', 'mixed'].includes(n.source)) a.source = n.source;
+  if (n.voice !== undefined) a.voice = cleanVoice(n.voice);
+  if (n.gap != null) a.gap = Math.min(30, Math.max(0, Number(n.gap) || 0));
+  if (n.titles != null) a.titles = !!n.titles;
+  if (n.split != null) a.split = !!n.split;
+  return a;
+}
 
 async function listBooks(uid){
   const q = await booksCol(uid).orderBy('updatedAt', 'desc').get();
@@ -400,7 +421,7 @@ async function listPages(uid, bookId){ const q = await pagesCol(uid, bookId).sel
 
 /* ---------- listening: see audio.js ---------- */
 const audio = require('./audio')({db, FieldValue, call, onRequest, settingsRef, booksCol, pagesCol, keysCol, keyHash, isAllowed,
-  helpers:{getBook, fullPages, loadPage, bookOut, bookAudio, ungz, millis, cleanVoice}});
+  helpers:{getBook, fullPages, loadPage, bookOut, bookAudio, ungz, millis, cleanVoice, cleanBoxes, boxesIn, packBoxes, pageRecord, sanitise:X.sanitise}});
 
 const books = call({memory:'1GiB', timeoutSeconds:540}, async (d, user) => {
   const uid = user.uid;
@@ -428,15 +449,7 @@ const books = call({memory:'1GiB', timeoutSeconds:540}, async (d, user) => {
       if (d.type) upd.type = bookType(d.type);
       if (d.contents != null) upd.contents = !!d.contents;
       if (d.includeImages != null) upd.includeImages = !!d.includeImages;
-      if (d.audio){
-        const a = bookAudio(snap.data().audio), n = d.audio;
-        if (['phone', 'cloud', 'mixed'].includes(n.source)) a.source = n.source;
-        if (n.voice !== undefined) a.voice = cleanVoice(n.voice);
-        if (n.gap != null) a.gap = Math.min(30, Math.max(0, Number(n.gap) || 0));
-        if (n.titles != null) a.titles = !!n.titles;
-        if (n.split != null) a.split = !!n.split;
-        upd.audio = a;
-      }
+      if (d.audio) upd.audio = cleanAudio(bookAudio(snap.data().audio), d.audio);
       await ref.update(upd);
       return bookOut(await ref.get());
     }
@@ -510,8 +523,10 @@ const books = call({memory:'1GiB', timeoutSeconds:540}, async (d, user) => {
       if (d.author !== undefined) upd.author = String(d.author || '').trim() || null;
       if (d.html != null){
         const rec = pageRecord(Object.assign({}, old, {html:d.html})); upd.htmlGz = rec.htmlGz; upd.words = rec.words;
-        const marks = old.audio && old.audio.marks;                             // voices and gaps stay with their paragraphs
-        if (marks && marks.length) upd.audio = Object.assign({}, old.audio, {marks:SP.carryMarks(SP.paragraphs(ungz(old.htmlGz)), marks, SP.paragraphs(ungz(rec.htmlGz)))});
+        // voices and gaps stay with their sentences
+        const html = ungz(rec.htmlGz), now = SP.reBox(Array.isArray(d.boxes) ? {html, boxes:cleanBoxes(d.boxes)} : {html:ungz(old.htmlGz), boxes:boxesIn(old), audio:old.audio}, html);
+        upd.boxesGz = now ? packBoxes(now, rec.htmlGz) : FieldValue.delete();
+        if (old.audio) upd.audio = {voice:old.audio.voice || null, lang:old.audio.lang || null};
       }
       await pref.update(upd);
       await ref.update({updatedAt:NOW(), ...(upd.words != null ? {words:FieldValue.increment(upd.words - (old.words || 0))} : {})});
@@ -547,6 +562,25 @@ const books = call({memory:'1GiB', timeoutSeconds:540}, async (d, user) => {
       await t.delete();
       return {ok:true, where:to ? `“${to.data().title}”` : 'Pages'};
     }
+    case 'exportPage': {
+      // everything about one page, for a file you can keep; the website puts the file together
+      const {snap} = await getBook(uid, d.bookId), {data:x, art} = await loadPage(uid, snap.id, d.pageId), a = x.audio || {}, boxes = boxesIn(x);
+      return {title:art.title, author:art.author || null, siteName:art.siteName || null, published:art.published || null, sourceUrl:art.sourceUrl || null, lang:art.lang || 'en', html:art.html, chapterId:x.chapterId || null,
+        addedAt:millis(x.addedAt), sentAt:millis(x.sentAt), ...(a.voice || a.lang ? {audio:{voice:a.voice || null, lang:a.lang || null}} : {}), ...(boxes ? {boxes} : {})};
+    }
+    case 'importBook': {
+      const b = d.book || {}, ref = await newBook(uid, {title:b.title, type:b.type, audio:cleanAudio(bookAudio(), b.audio)});
+      await ref.update({chapters:cleanChapters(b.chapters), contents:b.contents !== false, includeImages:b.includeImages != null ? !!b.includeImages : null});
+      return bookOut(await ref.get());
+    }
+    case 'importPage': {
+      const {ref} = await getBook(uid, d.bookId), p = d.page || {}, rec = pageRecord(p), when = n => Number(n) > 0 ? new Date(Number(n)) : null;
+      const boxes = Array.isArray(p.boxes) ? SP.reBox({html:ungz(rec.htmlGz), boxes:cleanBoxes(p.boxes)}, ungz(rec.htmlGz)) : null;
+      if (boxes) rec.boxesGz = packBoxes(boxes, rec.htmlGz);
+      if (p.audio) rec.audio = {voice:cleanVoice(p.audio.voice), lang:SP.LANGS[p.audio.lang] ? p.audio.lang : null};
+      const pref = await addPageDoc(uid, ref.id, Object.assign(rec, {chapterId:ref.id === 'inbox' ? null : cleanId(p.chapterId) || null, sentAt:when(p.sentAt)}, when(p.addedAt) ? {addedAt:when(p.addedAt)} : {}), {order:Number(d.order) || Date.now()});
+      return {ok:true, pageId:pref.id};
+    }
     case 'arrange': {
       // chapters and the order of everything, in one go
       const {ref} = await getBook(uid, d.bookId);
@@ -565,7 +599,7 @@ const books = call({memory:'1GiB', timeoutSeconds:540}, async (d, user) => {
       const {settings, creds} = await loadCreds(uid);
       const pics = d.includeImages != null ? !!d.includeImages : b.includeImages != null ? b.includeImages : settings.defaultImages !== false;
       const names = new Map((b.chapters || []).map(c => [c.id, c.title]));
-      let pages = docs.map(doc => { const x = doc.data(); return Object.assign(asArt(x), {chapter:names.get(x.chapterId) || null, chapterId:x.chapterId, audio:x.audio}); });
+      let pages = docs.map(doc => { const x = doc.data(); return Object.assign(asArt(x), {chapter:names.get(x.chapterId) || null, chapterId:x.chapterId, audio:x.audio, boxes:boxesIn(x)}); });
       let title = b.title, lang, contents = b.contents !== false;
       if (d.transcript){                                                         // an audio book's words, to follow while listening
         const t = SP.transcript(b, pages, SP.audioSettings(settings.audio));

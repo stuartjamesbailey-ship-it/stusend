@@ -119,26 +119,86 @@ test('deleted pages and books can be restored for a week, then go', async () => 
   assert.ok(![...F.store.keys()].some(k => k.includes(old.id)), 'its pages have gone as well');
 });
 
+const edit = async (id, change) => { const p = await audio('page', {bookId:B.id, pageId:id}); const boxes = p.boxes.map(b => ({id:b.id, t:b.t, ...b.mark})); return audio('setPage', {bookId:B.id, pageId:id, rev:p.rev, title:p.title, voice:p.voice, lang:p.lang, boxes:change(boxes) || boxes}); };
 test('voices pass down, languages are spotted, and choices survive an edit', async () => {
   await books('set', {bookId:B.id, audio:{source:'cloud', voice:'cloud:en-GB-Chirp3-HD-Kore'}});
   let p = await audio('page', {bookId:B.id, pageId:ids[1]});
-  assert.deepEqual(p.paras.map(x => [x.lang, x.voice, x.from]), [['fr', 'cloud:fr-FR-Chirp3-HD-Kore', 'default'], ['en', 'cloud:en-GB-Chirp3-HD-Kore', 'book']]);
+  assert.deepEqual(p.boxes.map(x => [x.lang, x.voice, x.from]), [['fr', 'cloud:fr-FR-Chirp3-HD-Kore', 'default'], ['en', 'cloud:en-GB-Chirp3-HD-Kore', 'book']]);
   await books('arrange', {bookId:B.id, chapters:[{id:'c1', title:'Getting there', voice:'cloud:en-GB-Chirp3-HD-Puck'}, {id:'c2', title:'After'}], pages:[{id:ids[1], chapterId:'c1'}, {id:ids[0], chapterId:'c1'}, {id:ids[2], chapterId:'c2'}]});
   p = await audio('page', {bookId:B.id, pageId:ids[1]});
-  assert.equal(p.paras[1].from, 'chapter');
-  p = await audio('setPage', {bookId:B.id, pageId:ids[1], voice:null, marks:[{i:0, h:p.paras[0].h, voice:'cloud:fr-FR-Chirp3-HD-Puck', gap:4}, {i:1, h:p.paras[1].h, skip:true}]});
-  assert.equal(p.paras[0].from, 'paragraph'); assert.equal(p.paras[0].gap, 4); assert.ok(p.paras[1].skip && p.paras[1].chars === 0);
+  assert.equal(p.boxes[1].from, 'chapter');
+  p = await edit(ids[1], b => { Object.assign(b[0], {voice:'cloud:fr-FR-Chirp3-HD-Puck', gap:4}); b[1].skip = true; });
+  assert.equal(p.boxes[0].from, 'box'); assert.equal(p.boxes[0].gap, 4); assert.ok(p.boxes[1].skip && p.boxes[1].chars === 0);
   await books('updatePage', {bookId:B.id, pageId:ids[1], html:'<p>A brand new opening line for this page.</p><p>Le train part de la gare à dix heures et demie.</p><p>The train leaves at half past nine.</p>'});
   p = await audio('page', {bookId:B.id, pageId:ids[1]});
-  assert.equal(p.paras[1].voice, 'cloud:fr-FR-Chirp3-HD-Puck'); assert.equal(p.paras[1].gap, 4); assert.ok(p.paras[2].skip); assert.ok(!p.paras[0].skip);
+  assert.equal(p.boxes[1].voice, 'cloud:fr-FR-Chirp3-HD-Puck'); assert.equal(p.boxes[1].gap, 4); assert.ok(p.boxes[2].skip); assert.ok(!p.boxes[0].skip);
   // switching the book to phone voices ignores the cloud choices without losing them
   await books('set', {bookId:B.id, audio:{source:'phone'}});
   p = await audio('page', {bookId:B.id, pageId:ids[1]});
-  assert.ok(p.paras.every(x => x.voice.startsWith('phone:')));
+  assert.ok(p.boxes.every(x => x.voice.startsWith('phone:')));
   await books('set', {bookId:B.id, audio:{source:'mixed'}});
   p = await audio('page', {bookId:B.id, pageId:ids[1]});
-  assert.equal(p.paras[1].voice, 'cloud:fr-FR-Chirp3-HD-Puck'); assert.equal(p.paras[0].from, 'chapter');
+  assert.equal(p.boxes[1].voice, 'cloud:fr-FR-Chirp3-HD-Puck'); assert.equal(p.boxes[0].from, 'chapter');
   await books('set', {bookId:B.id, audio:{source:'cloud'}});
+  // the male default follows whichever language is being read
+  p = await edit(ids[1], b => b.forEach((x, i) => { if (i !== 1) x.voice = 'cloud:@m'; }));
+  assert.deepEqual(p.boxes.map(x => x.voice), ['cloud:en-GB-Chirp3-HD-Charon', 'cloud:fr-FR-Chirp3-HD-Puck', 'cloud:en-GB-Chirp3-HD-Charon']);
+  await edit(ids[1], b => b.forEach((x, i) => { if (i !== 1) delete x.voice; }));
+  // two people changing the same page: the second is told
+  await assert.rejects(audio('setPage', {bookId:B.id, pageId:ids[1], rev:'old', boxes:[]}), /somewhere else/);
+});
+
+test('boxes can be typed in, added and deleted without harming the page', () => {
+  const SP = require('../functions/lib/speech');
+  const html = '<h2>Al ristorante</h2><p>Buonasera, avete un <b>tavolo</b> per due? Vorrei <a href="https://x.com">prenotare</a>. Grazie.</p><figure><img src="a.jpg"><figcaption>Il conto</figcaption></figure><ul><li>Uno.</li><li>Due.</li></ul><p>Fine.<br><br>Davvero.</p>';
+  const boxes = SP.pageBoxes({html}).boxes, copy = () => boxes.map(({id, t}) => ({id, t}));
+  assert.deepEqual(boxes.map(b => b.t), ['Al ristorante', 'Buonasera, avete un tavolo per due?', 'Vorrei prenotare.', 'Grazie.', 'Il conto', 'Uno.', 'Due.', 'Fine.', 'Davvero.']);
+  const run = f => { const n = copy(); f(n); const r = SP.saveBoxes({html}, n), again = SP.pageBoxes({html:r.html, boxes:r.boxes}).boxes; assert.deepEqual(again.map(b => b.t), n.filter(b => b.t.trim()).map(b => b.t)); return r.html; };
+  assert.equal(run(() => {}), html);
+  assert.equal(run(n => { n[1].t = 'Buonasera, avete un tavolo per tre?'; }), html.replace('due?', 'tre?'));
+  assert.equal(run(n => { n[2].t = 'Vorrei prenotare subito.'; }), html.replace('</a>.', ' subito</a>.'));
+  assert.equal(run(n => n.splice(2, 1)), html.replace(/Vorrei <a.*?<\/a>\. /, ''));
+  assert.equal(run(n => n.splice(4, 1)), html.replace('<figcaption>Il conto</figcaption>', ''));
+  assert.equal(run(n => n.splice(5, 2)), html.replace('<ul><li>Uno.</li><li>Due.</li></ul>', ''));
+  assert.equal(run(n => n.splice(4, 0, {id:'n1', t:'Prego'})), html.replace('Grazie.</p>', 'Grazie.</p><p>Prego</p>'));
+  assert.equal(run(n => n.splice(3, 0, {id:'n1', t:'Subito & <presto>'})), html.replace('. Grazie', '. Subito &amp; &lt;presto&gt; Grazie'));
+  assert.equal(run(n => n.splice(6, 0, {id:'n1', t:'Uno e mezzo'}, {id:'n2', t:'Quasi due'})), html.replace('<li>Uno.</li>', '<li>Uno.</li><li>Uno e mezzo</li><li>Quasi due</li>'));
+  assert.equal(run(n => n.unshift({id:'n1', t:'Prima'})), '<p>Prima</p>' + html);
+  assert.equal(run(n => n.splice(8, 0, {id:'n1', t:'Nel mezzo'}, {id:'n2', t:'Ancora'})), html.replace('Fine.<br><br>', 'Fine.<br><br>Nel mezzo<br><br>Ancora<br><br>'));
+  run(n => { n.push({id:'n1', t:'In fondo'}, {id:'n2', t:'  '}); n[0].t = 'Al bar'; n.splice(1, 3); });
+  // splitting a sentence in two keeps the words where they were
+  assert.equal(run(n => { n[1].t = 'Buonasera, avete un'; n.splice(2, 0, {id:'n1', t:'tavolo per due?'}); }).replace(/<\/?b>/g, ''), html.replace(/<\/?b>/g, ''));
+  // everything rewritten at random still comes back exactly as typed
+  let seed = 7; const rnd = n => (seed = seed * 16807 % 2147483647) % n, W = 'ciao bella strada (uno) "due" l’acqua 3.5 Mr. Rossi perché — sì'.split(' ');
+  for (let k = 0; k < 400; k++) run(n => { for (let j = 0; j < 1 + rnd(5); j++){ const i = rnd(n.length + 1), t = Array.from({length:1 + rnd(5)}, () => W[rnd(W.length)]).join(' ').replace(/^[^a-z0-9]+$/i, 'x'); const what = rnd(3); if (what === 0) n.splice(i, 0, {id:'r' + k + j, t}); else if (what === 1 && n.length > 2) n.splice(Math.min(i, n.length - 1), 1); else if (n[i]) n[i].t = t; } });
+});
+
+test('sentences are found where a reader would hear them', () => {
+  const SP = require('../functions/lib/speech'), cut = t => SP.sentences(t).map(x => t.slice(x.from, x.to));
+  assert.deepEqual(cut('Dr. Smith arrived at 3.30 p.m. on Monday. “Ciao!” disse Marco. No. 10 was shut… Really?'), ['Dr. Smith arrived at 3.30 p.m. on Monday.', '“Ciao!” disse Marco.', 'No. 10 was shut…', 'Really?']);
+  assert.deepEqual(cut('—Sì. —No. Grazie.\nM. Dupont est là. ¿Qué tal? Bien.'), ['—Sì.', '—No.', 'Grazie.', 'M. Dupont est là.', '¿Qué tal?', 'Bien.']);
+});
+
+test('a page nobody has touched is read in whole paragraphs, as it was before boxes', () => {
+  const SP = require('../functions/lib/speech'), S0 = SP.audioSettings();
+  const html = '<p>First sentence here. Second one follows it. And a third.</p><p>A line<br>and another line</p>';
+  const items = SP.buildScript({title:'T', audio:{source:'cloud', titles:false}}, [{id:'a', title:'A', html, lang:'en'}], S0).files[0].items;
+  assert.deepEqual(items.map(i => [i.text, i.gap]), [['First sentence here. Second one follows it. And a third.', .6], ['A line\nand another line', 1.5]]);
+  const boxes = SP.pageBoxes({html}).boxes.map(({id, t}, i) => ({id, t, ...(i === 1 ? {voice:'cloud:@m'} : {})}));
+  const two = SP.buildScript({title:'T', audio:{source:'cloud', titles:false}}, [{id:'a', title:'A', html, lang:'en', boxes}], S0).files[0].items;
+  assert.deepEqual(two.map(i => [i.name.slice(-6), i.text, i.gap]), [['D-Kore', 'First sentence here.', .3], ['Charon', 'Second one follows it.', .3], ['D-Kore', 'And a third.', .6], ['D-Kore', 'A line\nand another line', 1.5]]);
+});
+
+test('pages and books can be saved to a file and brought back', async () => {
+  const o = await books('open', {bookId:B.id}), pages = [];
+  for (const p of o.pages) pages.push(await books('exportPage', {bookId:B.id, pageId:p.id}));
+  const file = JSON.parse(JSON.stringify({book:o.book, pages}));
+  const n = await books('importBook', {book:file.book});
+  for (const [i, page] of file.pages.entries()) await books('importPage', {bookId:n.id, page, order:(i + 1) * 1000});
+  const back = await books('open', {bookId:n.id});
+  assert.deepEqual(back.pages.map(p => [p.title, p.chapterId]), o.pages.map(p => [p.title, p.chapterId])); assert.deepEqual(back.book.chapters, o.book.chapters); assert.deepEqual(back.book.audio, o.book.audio);
+  assert.deepEqual((await audio('script', {bookId:n.id})).files[0].items.map(({page, ...i}) => i), (await audio('script', {bookId:B.id})).files[0].items.map(({page, ...i}) => i));
+  await books('delete', {bookId:n.id});
 });
 
 test('an audio book’s transcript goes to the Kindle, with pauses and unread notes in italics', async () => {
@@ -234,4 +294,14 @@ test('the bookmarklet’s drop-off only holds so much', async () => {
   let last; for (let i = 0; i < 45; i++) last = await post();
   assert.equal(last[0], 413); assert.match(last[1], /Too many pages/);
   assert.ok([...F.store.keys()].filter(k => k.startsWith('stusend/captures/items/')).length <= 40);
+});
+
+test('voices, names and gaps chosen before boxes existed carry over', () => {
+  const SP = require('../functions/lib/speech');
+  const s = SP.audioSettings({v:2, languages:[{code:'en', locale:'en-GB', speed:1, phone:'phone:en-gb-x-rjs-local', cloud:'cloud:en-GB-Chirp3-HD-Charon'}, {code:'it', locale:'it-IT', speed:.9, phone:null, cloud:'cloud:it-IT-Chirp3-HD-Leda'}], starred:['cloud:it-IT-Chirp3-HD-Puck'], names:[{v:'cloud:it-IT-Chirp3-HD-Puck', name:'Marco'}], limit:5});
+  assert.deepEqual(s.languages.map(l => [l.code, l.main, l.phoneF, l.cloudF, l.cloudM, l.speed]), [['en', 'm', 'phone:en-gb-x-rjs-local', null, 'cloud:en-GB-Chirp3-HD-Charon', 1], ['it', 'f', null, 'cloud:it-IT-Chirp3-HD-Leda', null, .9]]);
+  assert.deepEqual(s.notes, [{v:'cloud:it-IT-Chirp3-HD-Puck', note:'Marco'}]); assert.equal(s.names, undefined); assert.equal(s.limit, 5);
+  const html = '<p>Buonasera a tutti. Come state?</p><p>A note for me.</p><p>Fine della lezione.</p>', h = SP.paragraphs(html).map(p => p.h);
+  const b = SP.pageBoxes({html, audio:{marks:[{i:0, h:h[0], voice:'cloud:it-IT-Chirp3-HD-Puck', gap:4}, {i:1, h:h[1], skip:true}]}}).boxes;
+  assert.deepEqual(b.map(x => [x.t, x.voice || null, x.gap ?? null, !!x.skip]), [['Buonasera a tutti.', 'cloud:it-IT-Chirp3-HD-Puck', null, false], ['Come state?', 'cloud:it-IT-Chirp3-HD-Puck', 4, false], ['A note for me.', null, null, true], ['Fine della lezione.', null, null, false]]);
 });

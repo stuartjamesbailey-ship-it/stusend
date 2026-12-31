@@ -17,20 +17,31 @@
 :root{
   --paper:#f4efe4; --card:#fffdf8; --ink:#1f2a2e; --muted:#5e5d56; --line:#e3dccb;
   --accent:#b9560f; --accent-soft:#fbe9da; --ok:#2f6b3a; --ok-soft:#e1efe0; --err:#9b2a1f; --err-soft:#f8e1dc;
+  --text:#0b4a50; --text-soft:#dcebe9; --audio:#8a3b04; --audio-soft:#fbe6d5; --side:16px; --kind:var(--ink);
   --r:14px; --serif:"Literata",Georgia,serif; --sans:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
 }
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.45;-webkit-text-size-adjust:100%}
 button,input,textarea,select{font:inherit;color:inherit}
-header{position:sticky;top:0;z-index:5;background:rgba(244,239,228,.94);backdrop-filter:blur(8px);padding:calc(10px + env(safe-area-inset-top)) 16px 8px}
-.top{max-width:680px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:10px}
+header{position:sticky;top:0;z-index:5;background:rgba(244,239,228,.94);backdrop-filter:blur(8px);padding:calc(10px + env(safe-area-inset-top)) var(--side) 8px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .brand{display:flex;align-items:center;gap:9px;font-family:var(--serif);font-size:22px;font-weight:600;letter-spacing:-.01em}
 .brand img{width:30px;height:30px;border-radius:8px}
-.who{font-size:12px;color:var(--muted);text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:45%}
-nav.tabs{max-width:680px;margin:8px auto 0;display:flex;gap:4px;background:#e8e1d1;border-radius:12px;padding:4px}
+.who{font-size:12px;color:var(--muted);text-align:right;overflow-wrap:anywhere}
+nav.tabs{margin:8px 0 0;display:flex;gap:4px;background:#e8e1d1;border-radius:12px;padding:4px}
 nav.tabs button{flex:1;border:0;background:none;padding:8px;border-radius:9px;font-weight:500;color:var(--muted);cursor:pointer}
 nav.tabs button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.08)}
-main{max-width:680px;margin:0 auto;padding:6px 16px calc(40px + env(safe-area-inset-bottom))}
+main{padding:6px var(--side) calc(40px + env(safe-area-inset-bottom))}
+/* on a big screen: everything in the top bar on one line, and two columns below it */
+@media (min-width:700px){:root{--side:24px}}
+@media (min-width:1000px){
+  header{display:grid;grid-template-columns:auto minmax(280px,440px) minmax(0,1fr) auto;align-items:center;gap:22px;padding-bottom:10px}
+  .top{display:contents}.brand{grid-column:1}nav.tabs{grid-column:2;grid-row:1;margin:0}.bmbar{grid-column:3;grid-row:1}.who{grid-column:4;grid-row:1}
+  .cols{display:grid;grid-template-columns:minmax(350px,400px) minmax(0,1fr);gap:0 18px;align-items:start}
+  .cols.rev{grid-template-columns:minmax(0,1fr) minmax(350px,400px)}
+  .cols.even{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .stick{position:sticky;top:72px;max-height:calc(100vh - 84px);overflow:auto}
+}
 .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px;margin:12px 0}
 .card h2{font-size:12px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);margin:0 0 10px;font-weight:600}
 .seg{display:flex;gap:6px;margin-bottom:12px}
@@ -55,7 +66,7 @@ textarea{min-height:180px;resize:vertical;line-height:1.4}
 .drop.has{border-style:solid;border-color:var(--ink);color:var(--ink)}
 .drop b{display:block;color:var(--ink);font-weight:600;margin-bottom:2px;word-break:break-word}
 .hint{font-size:12.5px;color:var(--muted);margin:8px 0 0}
-.meta{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 0}
+.meta{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 0;align-items:center}
 .chip{font-size:12px;background:#efe9db;border-radius:999px;padding:3px 9px;color:#4c4a43}
 .switch{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0 2px}
 .switch input{display:none}
@@ -63,10 +74,12 @@ textarea{min-height:180px;resize:vertical;line-height:1.4}
 .switch .tg::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:.2s;box-shadow:0 1px 2px rgba(0,0,0,.2)}
 .switch input:checked+.tg{background:var(--ok)}
 .switch input:checked+.tg::after{left:21px}
-/* the Kindle-ish preview */
-.kindle{background:#26292b;border-radius:22px;padding:16px 12px 26px;margin-top:12px;box-shadow:0 6px 20px rgba(0,0,0,.18)}
-.kindle iframe{display:block;width:100%;height:62vh;min-height:360px;border:0;border-radius:4px;background:#fbfaf6}
-.kindle .bar{height:5px;width:46px;background:#45494c;border-radius:3px;margin:12px auto 0}
+/* the text editor */
+#pv{container-type:inline-size;scroll-margin-top:84px}
+.pvg{display:grid;gap:0 22px}
+.pvbox{border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#fff;margin-top:8px}
+.pvbox iframe{display:block;width:100%;height:max(420px,calc(100vh - 230px));border:0;background:#fff}
+@container (min-width:820px){.pvg{grid-template-columns:290px minmax(0,1fr);grid-template-rows:auto 1fr}.pv-m{grid-column:2;grid-row:1/3}.pv-m .edtools{margin-top:0}}
 .msg{border-radius:11px;padding:11px 13px;margin:12px 0;font-size:14px}
 .msg.ok{background:var(--ok-soft);color:var(--ok)}
 .msg.err{background:var(--err-soft);color:var(--err)}
@@ -106,12 +119,13 @@ body.out header{display:none}
 .target b{font-family:var(--serif)}
 /* books */
 .books{list-style:none;margin:0;padding:0}
-.books li{border-top:1px solid var(--line);padding:12px 0;display:flex;gap:12px;align-items:center}
+.books{container-type:inline-size}
+.books li{border-top:1px solid var(--line);padding:12px 0;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.books .bi{flex:1 1 180px;min-width:0}
 .books li:first-child{border-top:0}
-.spine{width:34px;height:46px;border-radius:3px 6px 6px 3px;background:linear-gradient(90deg,#1f2a2e 0 6px,#33464c 6px);flex:none;box-shadow:inset -2px 0 0 rgba(255,255,255,.08)}
 .books .bt{font-family:var(--serif);font-weight:600;font-size:16px;line-height:1.25;word-break:break-word;cursor:pointer}
 .books .bs{font-size:12.5px;color:var(--muted)}
-.books .bbtn{margin-left:auto;display:flex;gap:6px;flex:none}
+.books .bbtn{margin-left:auto;display:flex;gap:5px;flex:none}
 .pages{list-style:none;margin:0;padding:0;counter-reset:pg}
 .pages li{border-top:1px solid var(--line);padding:11px 0;display:flex;gap:10px;align-items:flex-start}
 .pages li:first-child{border-top:0}
@@ -162,14 +176,13 @@ body.choosing header .bmbar, body.choosing nav.tabs, body.choosing .who{display:
 details.more summary{cursor:pointer;font-weight:600;padding:10px 0;list-style:none}
 details.more summary::before{content:"▸ ";color:var(--muted)}
 details.more[open] summary::before{content:"▾ "}
-@media (min-width:760px) and (hover:hover) and (pointer:fine){.bmbar{display:flex}.who{max-width:22%}}
+@media (min-width:760px) and (hover:hover) and (pointer:fine){.bmbar{display:flex}}
 .bmrow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:11px 0;border-top:1px solid var(--line)}
 .bmrow:first-of-type{border-top:0}
 .bmrow .bmtxt{flex:1;min-width:180px}
 .bmrow .bmtxt b{display:block;font-weight:600}
 .bmrow .bmtxt span{font-size:12.5px;color:var(--muted)}
 .bmrow select{font:inherit;border:1px solid var(--line);border-radius:9px;padding:6px 8px;background:#fff;max-width:100%}
-.spine.audio{background:linear-gradient(90deg,#7a3e10 0 6px,#b9560f 6px)}
 #toast{position:fixed;left:16px;right:16px;margin:0 auto;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateY(30px);opacity:0;pointer-events:none;z-index:60;background:var(--ink);color:#fff;border-radius:12px;padding:12px 15px;font-size:14px;display:flex;gap:12px;align-items:center;width:fit-content;box-shadow:0 6px 24px rgba(0,0,0,.25);transition:.2s}
 #toast.on{opacity:1;transform:none;pointer-events:auto}
 #toast button{border:0;background:none;color:#ffc79a;font-weight:600;padding:4px;cursor:pointer;white-space:nowrap}
@@ -198,6 +211,16 @@ a{color:var(--accent)}
 .pctl{display:flex;gap:5px;margin-top:8px;flex-wrap:wrap}
 .pctl .btn{padding:7px 10px;font-size:13px;min-height:36px;border-radius:9px}
 .btn.icon{padding:7px 0;width:38px;text-align:center}
+.btn.danger{color:var(--err)}
+/* buttons that only show when there's room for them; when there isn't, they're behind ⋯ */
+.xtra{display:none}
+.plist,.ch,.bookhead{container-type:inline-size}
+@container (min-width:800px){.xtra{display:inline-block}.dots{display:none}}
+@container (max-width:350px){.plist>li>.pctl{gap:4px}.plist>li>.pctl .btn{padding:7px;font-size:12.5px}.plist>li>.pctl .btn.icon{padding:7px 0;width:34px}}
+svg.ic{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;vertical-align:-3.5px;flex:none}
+/* text books are teal and audio books are orange, wherever they're named */
+.k-text{--kind:var(--text);--kind-soft:var(--text-soft)}.k-audio{--kind:var(--audio);--kind-soft:var(--audio-soft)}
+.kt{color:var(--kind)}.kt svg.ic{margin-right:7px}
 .tags{display:flex;gap:5px;flex-wrap:wrap;margin-top:5px}
 .tag{font-size:12px;border-radius:999px;padding:2px 9px;background:#efe9db;color:#4c4a43}
 .tag.ok{background:var(--ok-soft);color:#245430}.tag.err{background:var(--err-soft);color:var(--err)}.tag.wait{background:var(--accent-soft);color:#7a3e10}
@@ -210,7 +233,9 @@ a{color:var(--accent)}
 .bookhead .hrow{align-items:flex-start;flex-wrap:nowrap}
 .typeseg{display:flex;gap:6px;margin-top:12px}
 .typeseg button{flex:1;border:1px solid var(--line);background:none;border-radius:10px;padding:11px 6px;cursor:pointer;font-weight:600;color:var(--muted)}
-.typeseg button.on{border-color:var(--ink);color:#fff;background:var(--ink)}
+.typeseg button{color:var(--kind)}.typeseg button.on{border-color:var(--kind);color:#fff;background:var(--kind)}
+#v-book .pt,#v-book .tog b,#v-book h1{color:var(--kind)}
+#v-book .btn.accent{background:var(--kind)}
 .chap{border:1px solid var(--line);border-radius:12px;margin:10px 0;background:#fff}
 .chap>.ch{display:flex;align-items:center;gap:4px;padding:6px 6px 6px 4px}
 .chap .tog{flex:1;min-width:0;display:flex;align-items:center;gap:8px;background:none;border:0;text-align:left;padding:6px;cursor:pointer;min-height:44px}
@@ -234,15 +259,34 @@ input.num{width:74px!important;padding:8px 10px!important;text-align:right;font-
 .bar{height:8px;border-radius:4px;background:#e3dccb;overflow:hidden;margin:7px 0 4px}
 .bar>div{height:100%;background:var(--ok);border-radius:4px}
 .bar>div.hot{background:var(--accent)}
-/* paragraphs of an audio page */
-.para{border-top:1px solid var(--line);padding:12px 0}
-.para:first-child{border-top:0}
-.para .tx{font-family:var(--serif);font-size:15.5px;line-height:1.5;white-space:pre-line;overflow-wrap:anywhere}
-.para.h .tx{font-weight:600;font-size:17px}
-.para.skip .tx{color:#7d7b73;text-decoration:line-through;text-decoration-color:#c9c0aa}
-.para .pc{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;align-items:center}
-.para .pc .sel{flex:1 1 100%}
-.para .pc .sel.lang{flex:0 1 132px;margin-right:auto}
+/* an audio page: a box for each sentence */
+.aphead{display:flex;gap:10px 18px;flex-wrap:wrap;align-items:flex-end}
+.aphead .apt{flex:1 1 320px;min-width:0}
+.aphead .apt input{padding:6px 11px;height:40px;font-family:var(--serif);font-weight:600;font-size:19px;color:var(--audio)}
+.aphead label{font-size:12.5px;color:var(--muted)}
+.aphead label select{display:block;margin-top:3px}
+#ap-boxes{container-type:inline-size}
+.bxw{padding-bottom:19px;content-visibility:auto;contain-intrinsic-size:auto 70px}
+.bx{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:start;border:1px solid #cfc5ad;border-radius:10px;background:#fff;padding:7px 8px 11px 7px}
+.bx:focus-within{border-color:var(--audio)}
+.bx-t{border:0!important;padding:3px 5px!important;min-height:0!important;resize:none!important;overflow:hidden;font-size:16px;line-height:1.45;border-radius:6px!important;background:none!important;field-sizing:content;display:block;width:100%}
+.bx.h .bx-t{font-weight:600;font-size:18px}
+.bx.off .bx-t{color:#8c1d18;font-style:italic}
+.bx-c{display:grid;grid-template-columns:auto 156px 30px 30px;gap:4px;align-items:center}
+.sel.xs{font-size:12.5px;padding:3px 4px;min-height:30px;border-radius:7px;width:100%}
+.ib{border:1px solid var(--line);background:#fff;border-radius:7px;width:30px;height:30px;padding:0;cursor:pointer;color:var(--muted);font-size:14px;line-height:1}
+.ib svg.ic{width:17px;height:17px;vertical-align:-4px}
+.ib.on{background:var(--audio);border-color:var(--audio);color:#fff}
+.bx-e{position:absolute;left:12px;bottom:-13px;display:flex;gap:5px}
+.bx-e button,.bx-top{width:26px;height:26px;border:1px solid #cfc5ad;border-radius:7px;background:var(--card);color:var(--audio);font-weight:700;font-size:14px;line-height:1;padding:0;cursor:pointer;position:relative}
+.bx-e button::after,.ib::after{content:"";position:absolute;inset:-5px}.ib{position:relative}
+.bx-e button:hover,.bx-top:hover,.ib:hover{border-color:var(--audio)}
+.bx-top{margin:0 0 7px 12px}
+.gapl{margin:18px 0 0 78px;display:inline-flex;align-items:center;gap:6px;font-size:13px;color:#7a3e10;background:var(--audio-soft);border-radius:8px;padding:4px 8px}
+.gapl input.num{width:54px!important;padding:3px 6px!important;font-size:14px}
+.gapl .ib{width:24px;height:24px;font-size:12px}
+@container (max-width:620px){.bx-c{grid-template-columns:76px 30px 30px;width:144px}.bx-c .lg{grid-column:1/2}.bx-c .vc{grid-column:1/4;grid-row:1}.bx-c .ib{grid-row:2}.bx-c .lg{grid-row:2}.gapl{margin-left:74px}}
+.saved{font-size:12.5px;color:var(--muted)}
 .field.tall{display:block}.field.tall .sel{width:100%;margin-top:6px}
 .para .gap{display:flex;align-items:center;gap:5px;font-size:13px;color:var(--muted)}
 .para .gapline{margin-top:9px;font-size:12.5px;color:#7a3e10;background:var(--accent-soft);border-radius:8px;padding:5px 10px;text-align:center}
@@ -251,6 +295,10 @@ input.num{width:74px!important;padding:8px 10px!important;text-align:right;font-
 .vrow .vn{flex:1;min-width:0;overflow-wrap:anywhere}
 .vrow .vn small{display:block;color:var(--muted);font-size:12.5px}
 .vrow.off .vn{opacity:.5}
+.vrow input[type=text]{padding:7px 9px;font-size:15px;margin-top:4px}
+.vpair{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px;margin-top:8px}
+.vpair label{font-size:12.5px;color:var(--muted);min-width:0}
+.vpair select{display:block;width:100%;margin-top:3px;color:var(--ink)}
 .star{font-size:19px;line-height:1;color:#a59d88}.star.on{color:var(--accent)}
 .vgroup{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:600;margin:14px 0 2px}
 .chk{display:flex;gap:10px;align-items:flex-start;border-top:1px solid var(--line);padding:10px 0;cursor:pointer}
@@ -300,6 +348,7 @@ details.set>div{padding:0 16px 16px}
   <section id="v-pages" class="hidden">
     <div id="setup-nudge" class="msg info hidden">Add your Kindle address and sending email details in <a href="#" data-goto="settings">Settings</a> before sending.</div>
     <div id="target" class="target hidden"><span>Adding pages to <b id="target-name"></b></span><button class="btn small" id="target-done">Done</button></div>
+    <div class="cols"><div>
     <div class="card">
       <div class="seg" id="seg">
         <button data-src="url" class="on">Link</button>
@@ -327,7 +376,7 @@ details.set>div{padding:0 16px 16px}
       </div>
       <div data-pane="file" class="hidden">
         <div class="drop" id="drop"><b id="drop-name">Choose a file</b><span id="drop-sub">PDF, Word (.docx), EPUB, text, Markdown or HTML · up to 15 MB</span></div>
-        <input type="file" id="file" class="hidden" accept=".pdf,.docx,.epub,.txt,.md,.markdown,.html,.htm">
+        <input type="file" id="file" class="hidden" accept=".pdf,.docx,.epub,.txt,.md,.markdown,.html,.htm,.json">
       </div>
       <div class="airow hidden" id="ai-row">
         <label><input type="checkbox" id="ai-on"> ✨ Use AI</label>
@@ -343,11 +392,14 @@ details.set>div{padding:0 16px 16px}
         <button class="btn ghost" id="quick-audio">Quick audio</button>
       </div>
     </div>
+    <div id="queue"></div>
+    </div><div>
     <div id="send-msg"></div>
 
     <div class="card hidden" id="pv">
       <h2>Edit</h2>
-      <label class="f" for="pv-title">Title</label>
+      <div class="pvg"><div>
+      <label class="f" for="pv-title" style="margin-top:0">Title</label>
       <input type="text" id="pv-title">
       <div id="pv-author-wrap">
         <label class="f" for="pv-author">Author</label>
@@ -355,16 +407,18 @@ details.set>div{padding:0 16px 16px}
       </div>
       <div class="meta" id="pv-meta"></div>
       <label class="switch" id="pv-img-wrap"><span>Include pictures</span><input type="checkbox" id="pv-img"><span class="tg"></span></label>
+      </div><div class="pv-m">
       <div id="pv-tools">
         <div class="edtools">
-          <button class="btn small ghost" id="ed-text">✎ Edit text</button>
+          <button class="btn small ghost on" id="ed-text">✎ Type</button>
           <button class="btn small ghost" id="ed-cut">✂ Remove bits</button>
           <button class="btn small ghost" id="ed-undo" disabled>↶ Undo</button>
           <button class="btn small ghost hidden" id="ed-gemini" title="Sends this page's text to Google Gemini">✨ Gemini</button>
         </div>
         <p class="edhint" id="ed-hint"></p>
       </div>
-      <div class="kindle" id="pv-kindle"><iframe id="pv-frame" sandbox="allow-same-origin" referrerpolicy="no-referrer" title="Preview"></iframe><div class="bar"></div></div>
+      <div class="pvbox" id="pv-kindle"><iframe id="pv-frame" sandbox="allow-same-origin" referrerpolicy="no-referrer" title="The page’s text"></iframe></div>
+      </div><div>
       <div class="actions grid" id="pv-new-actions">
         <button class="btn accent" id="pv-send">Send to Kindle</button>
         <button class="btn" id="pv-book">Add to book</button>
@@ -375,20 +429,21 @@ details.set>div{padding:0 16px 16px}
         <button class="btn" id="pv-cancel">Cancel</button>
         <button class="btn primary" id="pv-save">Save page</button>
       </div>
+      </div></div>
     </div>
 
-    <div id="queue"></div>
     <div class="card">
       <div class="hrow"><h2>Saved pages <span id="p-n"></span></h2>
         <div class="btns"><div class="mini hidden" id="p-filter"><button data-pf="all">All</button><button data-pf="new">Not sent</button></div><button class="btn small ghost hidden" id="p-clear">Clear sent</button></div></div>
       <ul class="plist" id="plist"><li class="hint">Loading…</li></ul>
     </div>
+    </div></div>
   </section>
 
   <!-- books -->
   <section id="v-books" class="hidden">
     <div class="card">
-      <div class="hrow"><h2>Books</h2><button class="btn small" id="book-new">+ New book</button></div>
+      <div class="hrow"><h2>Books</h2><div class="btns"><button class="btn small ghost" data-import>Bring in a file</button><button class="btn small" id="book-new">+ New book</button></div></div>
       <ul class="books" id="books"></ul>
       <div id="books-msg"></div>
     </div>
@@ -419,16 +474,17 @@ details.set>div{padding:0 16px 16px}
   <!-- one book -->
   <section id="v-book" class="hidden">
     <button class="back" id="book-back">‹ Books</button>
-    <div id="book-main">
+    <div id="book-main" class="cols rev"><div>
       <div class="card bookhead">
-        <div class="hrow"><h1 id="bk-title"></h1><button class="btn small ghost icon" id="bk-menu" aria-label="More options for this book">⋯</button></div>
+        <div class="hrow"><h1 class="kt" id="bk-title"></h1><div class="btns pctl" id="bk-acts" style="flex-wrap:nowrap;margin-top:0"></div></div>
         <div class="meta" id="bk-meta"></div>
-        <div class="typeseg" id="bk-type" role="group" aria-label="What this book is for"><button data-type="text">Text</button><button data-type="audio">Audio</button></div>
+        <div class="typeseg" id="bk-type" role="group" aria-label="What this book is for"><button class="k-text" data-type="text"></button><button class="k-audio" data-type="audio"></button></div>
       </div>
       <div class="card">
         <div class="hrow"><h2>Pages</h2><div class="btns"><button class="btn small ghost" id="bk-chapter">+ Chapter</button><button class="btn small" id="bk-add">+ Pages</button></div></div>
         <div id="bk-pages"></div>
       </div>
+      </div><div class="stick">
       <!-- text books -->
       <div class="card" id="bk-text">
         <h2>Send as text</h2>
@@ -441,7 +497,7 @@ details.set>div{padding:0 16px 16px}
         <h2>Make as audio</h2>
         <div class="seg" id="bk-source" style="margin:4px 0 2px"><button data-source="phone">Phone</button><button data-source="cloud">Cloud</button><button data-source="mixed">Mixed</button></div>
         <p class="hint" id="bk-source-hint" style="margin-bottom:6px"></p>
-        <div class="field tall"><label for="bk-voice">Voice<small>For the whole book, unless a chapter, page or paragraph has its own</small></label><select class="sel" id="bk-voice"></select></div>
+        <div class="field tall"><label for="bk-voice">Voice<small>For the whole book, unless a chapter, page or sentence has its own</small></label><select class="sel" id="bk-voice"></select></div>
         <div class="field"><span>Gap between paragraphs<small>In seconds</small></span><input type="text" inputmode="decimal" class="num" id="bk-gap"></div>
         <label class="switch"><span>Read titles aloud</span><input type="checkbox" id="bk-titles"><span class="tg"></span></label>
         <label class="switch"><span>One file for each chapter<small>Otherwise it’s one file, with a marker at every page</small></span><input type="checkbox" id="bk-split"><span class="tg"></span></label>
@@ -449,34 +505,33 @@ details.set>div{padding:0 16px 16px}
         <button class="btn accent wide" id="bk-make" style="margin-top:12px">Make and download</button>
         <div id="bk-progress"></div>
         <button class="btn ghost wide" id="bk-transcript" style="margin-top:10px">Send transcript to Kindle</button>
-        <p class="hint" style="margin-top:8px">The words to follow as you listen. Gaps you’ve added, and anything marked “Don’t read this”, are in italics.</p>
+        <p class="hint" style="margin-top:8px">The words to follow as you listen. Gaps you’ve added, and anything that isn’t read aloud, are in italics.</p>
       </div>
       <div id="bk-msg"></div>
-    </div>
+    </div></div>
     <div id="book-editor"></div>
   </section>
 
-  <!-- one page of an audio book, paragraph by paragraph -->
-  <section id="v-apage" class="hidden">
+  <!-- one page of an audio book, sentence by sentence -->
+  <section id="v-apage" class="hidden k-audio">
     <button class="back" id="ap-back">‹ Back to the book</button>
-    <div id="ap-main">
-      <div class="card bookhead">
-        <h1 id="ap-title"></h1>
-        <div class="meta" id="ap-meta"></div>
-        <div class="field tall" style="border:0;padding-bottom:4px"><label for="ap-voice">Voice for this page</label><select class="sel" id="ap-voice"></select></div>
-        <div class="field tall" style="border:0;padding-top:4px"><label for="ap-lang">Language</label><select class="sel" id="ap-lang"></select></div>
-        <div class="actions two"><button class="btn ghost" id="ap-text">Edit text</button></div>
-        <div id="ap-msg"></div>
+    <div class="card">
+      <div class="aphead">
+        <label class="apt">Title<input type="text" id="ap-title" maxlength="300"></label>
+        <label>Voice for this page<select class="sel" id="ap-voice"></select></label>
+        <label>Language<select class="sel" id="ap-lang"></select></label>
+        <div class="btns"><button class="btn small ghost hidden" id="ap-ai">✨ Gemini</button><button class="btn small ghost hidden" id="ap-undo">↶ Undo Gemini</button></div>
       </div>
-      <div class="card" id="ap-paras"></div>
+      <div class="meta" id="ap-meta"></div>
+      <div id="ap-msg"></div>
     </div>
-    <div id="apage-editor"></div>
+    <div class="card" id="ap-boxes"></div>
   </section>
 
   <div class="modal hidden" id="modal"><div class="sheet" id="sheet"></div></div>
 
   <!-- settings -->
-  <section id="v-settings" class="hidden">
+  <section id="v-settings" class="hidden"><div class="cols even"><div>
     <details class="card set"><summary>Your Kindle</summary><div>
       <label class="f" for="s-kindle">Send to Kindle email address</label>
       <input type="email" id="s-kindle" placeholder="yourname_abc123@kindle.com" autocapitalize="off">
@@ -529,6 +584,13 @@ details.set>div{padding:0 16px 16px}
       <div id="s-usage"></div>
       <div class="field" style="margin-top:8px"><span>Most to spend in a month<small>£0 means StuSend never goes past the free allowance</small></span><span style="display:flex;align-items:center;gap:5px;flex:none">£<input type="text" inputmode="decimal" class="num" id="s-limit"></span></div>
       <p class="hint">This is StuSend’s own count of what it has asked Google to read. Costs are rough, as Google charges in dollars. The month starts and ends on US Pacific time, as Google’s does.</p>
+    </div></details>
+    </div><div>
+    <details class="card set" id="set-file"><summary>Save to a file</summary><div>
+      <p class="hint" style="margin-top:0">Saves your pages and books, with their voices and gaps, as a file you can keep in OneDrive or anywhere else. You can bring it back in later. Single pages and books can be saved from their own menus.</p>
+      <div class="btns" style="margin-top:10px"><button class="btn small" id="s-export">Save everything</button><button class="btn small ghost" data-import>Bring in a file</button></div>
+      <div id="s-file-msg"></div>
+      <input type="file" id="import" class="hidden" accept=".json,application/json">
     </div></details>
     <details class="card set" id="set-pron"><summary>Pronunciation</summary><div>
       <p class="hint" style="margin-top:0">When a voice gets a name or place wrong, spell it the way it sounds. Only the audio changes; the text stays as it is.</p>
@@ -585,6 +647,7 @@ details.set>div{padding:0 16px 16px}
     <div class="card">
       <button class="btn ghost wide" id="signout">Sign out</button>
     </div>
+    </div></div>
   </section>
 </main>
 
@@ -603,6 +666,17 @@ const call = (name, data, timeout = 200000) => Fn.httpsCallable(fns, FN + name, 
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;'}[c]));
 const errText = e => (e && e.message || String(e)).replace(/^(FirebaseError|functions\/[\w-]+):?\s*/i, '');
+const ico = d => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+const IC = {
+  text:ico('<path d="M6 3h9l4 4v14H6z"/><path d="M9.5 9h4M9.5 13h6M9.5 17h6"/>'), audio:ico('<path d="M4 15v-3a8 8 0 0 1 16 0v3"/><path d="M4 14h3v6H5.5a1.5 1.5 0 0 1-1.5-1.5zM20 14h-3v6h1.5a1.5 1.5 0 0 0 1.5-1.5z"/>'),
+  pencil:ico('<path d="M4 20l1.2-4.2L16.5 4.5a2.1 2.1 0 0 1 3 3L8.2 18.8z"/><path d="M14.5 6.5l3 3"/>'),
+  on:ico('<path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/>'), off:ico('<path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/>')
+};
+const kindOf = b => b && b.type === 'audio' ? 'audio' : 'text';
+const kindTitle = (type, title) => `${IC[type === 'audio' ? 'audio' : 'text']}${esc(title)}`;
+// a pencil, then every other action as a button if there's room, or behind ⋯ if there isn't. items: [key, label, small print, danger, short label]
+const rowButtons = (attr, items, edit = true) => (edit ? `<button class="btn ghost icon" data-${attr}="edit" aria-label="Edit" title="Edit">${IC.pencil}</button>` : '') +
+  items.filter(Boolean).map(([k, l, , d, short]) => `<button class="btn ghost xtra${d ? ' danger' : ''}" data-${attr}="${k}">${esc(short || l)}</button>`).join('') + `<button class="btn ghost icon dots" data-${attr}="more" aria-label="More options">⋯</button>`;
 // some problems come with a link that fixes them
 const errHtml = e => esc(errText(e)) + (e && e.details && e.details.enable ? ` <a href="${esc(e.details.enable)}" target="_blank" rel="noopener">Switch it on</a>, then try again.` : '');
 const show = (el, cls, html) => { $(el).innerHTML = html ? `<div class="msg ${cls}">${html}</div>` : ''; };
@@ -699,6 +773,7 @@ $('text').addEventListener('input', clearPreview);
 $('drop').onclick = () => $('file').click();
 $('file').onchange = () => {
   const f = $('file').files[0]; if (!f) return;
+  if (/\.json$/i.test(f.name)){ $('file').value = ''; return importFile(f); }
   if (f.size > 15 * 1048576){ show('send-msg', 'err', 'That file is over 15 MB.'); return; }
   const r = new FileReader();
   r.onload = () => { FILE = {name:f.name, data:String(r.result).split(',')[1], size:f.size}; $('drop-name').textContent = f.name; $('drop-sub').textContent = mb(f.size) + ' · tap to change'; $('drop').classList.add('has'); clearPreview(); };
@@ -756,13 +831,12 @@ function needsSetup(){
 /* ---------- preview ---------- */
 function clearPreview(){ if (EDIT.mode !== 'new') return; PREP = null; PREP_REQ = null; $('pv').classList.add('hidden'); show('send-msg'); }
 
-const PV_CSS = `body{font-family:"Literata",Georgia,serif;font-size:17px;line-height:1.55;color:#1b1b1b;margin:18px 18px 40px;text-align:justify;hyphens:auto;-webkit-hyphens:auto}
-h1,h2,h3,h4{text-align:left;line-height:1.25}h1{font-size:1.45em;margin:0 0 .4em}
-.m{font-size:.8em;color:#666;margin:0;text-align:left}hr{border:0;border-top:1px solid #aaa;margin:1em 0 1.3em}
-img{max-width:100%;height:auto;display:block;margin:0 auto}figure{margin:1em 0}figcaption{font-size:.8em;color:#555;margin-top:.3em;text-align:left}
-blockquote{margin:1em 1.4em;font-style:italic}a{color:inherit}pre{white-space:pre-wrap;font-size:.8em}table{border-collapse:collapse;font-size:.85em}td,th{border:1px solid #999;padding:2px 5px}
+const PV_CSS = `body{font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:16px;line-height:1.5;color:#1f2a2e;margin:14px 18px 40px}
+h1,h2,h3,h4{line-height:1.25;margin:1.1em 0 .4em}h1{font-size:1.4em}h2{font-size:1.25em}h3{font-size:1.1em}p{margin:0 0 .8em}hr{border:0;border-top:1px solid #ccc;margin:1em 0}
+img{max-width:min(100%,520px);height:auto;display:block}figure{margin:1em 0}figcaption{font-size:.85em;color:#555;margin-top:.3em}
+blockquote{margin:1em 0;padding-left:14px;border-left:3px solid #d8d0bd}a{color:#8a3b04}pre{white-space:pre-wrap;font-size:.85em}table{border-collapse:collapse;font-size:.9em}td,th{border:1px solid #bbb;padding:3px 6px}
 body.noimg img,body.noimg figure:has(img){display:none}
-#ss-body[contenteditable=true]{outline:2px dashed #d2691e;outline-offset:6px;border-radius:2px}
+#ss-body{outline:none;min-height:80vh}
 body.cut #ss-body *{cursor:pointer}
 .ss-hl{outline:2px solid #c0392b!important;background:rgba(192,57,43,.08)!important}`;
 
@@ -803,28 +877,19 @@ function renderPreview(){
 }
 function drawFrame(){
   const p = PREP;
-  const by = [$('pv-author').value.trim(), p.siteName].filter((x, i, a) => x && a.indexOf(x) === i).join(' · ');
-  const date = p.published ? new Date(p.published).toLocaleDateString('en-GB', {day:'numeric', month:'long', year:'numeric'}) : '';
   $('pv-frame').srcdoc = `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="referrer" content="no-referrer">
-<link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600&display=swap" rel="stylesheet"><style>${PV_CSS}</style></head>
-<body class="${$('pv-img').checked ? '' : 'noimg'}"><h1 id="ss-title">${esc($('pv-title').value || p.title)}</h1><p class="m" id="ss-by">${esc(by)}</p>${date ? `<p class="m">${esc(date)}</p>` : ''}<hr><div id="ss-body">${p.html}</div></body></html>`;
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap" rel="stylesheet"><style>${PV_CSS}</style></head>
+<body class="${$('pv-img').checked ? '' : 'noimg'}"><div id="ss-body">${p.html}</div></body></html>`;
   $('pv-frame').onload = wireFrame;
 }
-// title/author edits update the preview in place, so edits made inside it aren't lost
-['pv-title', 'pv-author'].forEach(id => $(id).addEventListener('input', () => {
-  const d = fdoc(); if (!d || !PREP) return;
-  const t = d.getElementById('ss-title'); if (t) t.textContent = $('pv-title').value || PREP.title;
-  const by = d.getElementById('ss-by'); if (by) by.textContent = [$('pv-author').value.trim(), PREP.siteName].filter((x, i, a) => x && a.indexOf(x) === i).join(' · ');
-}));
-
 /* ---------- editing inside the preview ---------- */
 const fdoc = () => { try { return $('pv-frame').contentDocument; } catch { return null; } };
 const fbody = () => { const d = fdoc(); return d && d.getElementById('ss-body'); };
 let MODE = null, UNDO = [], typingSnap = null;
 const BLOCKS = 'p,li,ul,ol,figure,blockquote,h1,h2,h3,h4,h5,h6,table,pre,dl,div,section,aside,img,hr';
 const HINTS = {
-  text:'Tap into the text to change it. Tap ✎ again when you’re done.',
-  cut:'Tap anything in the preview to remove it, like link boxes, captions or sign-up prompts. Tap ✂ again when you’re done.'
+  text:'Click in the text to change it. ✂ lets you take out whole bits with one tap.',
+  cut:'Tap anything to remove it, like link boxes, captions or sign-up prompts. Tap ✂ again when you’re done.'
 };
 function snapshot(){ const b = fbody(); if (!b) return; UNDO.push(b.innerHTML); if (UNDO.length > 50) UNDO.shift(); $('ed-undo').disabled = false; }
 function syncEdits(){
@@ -832,18 +897,19 @@ function syncEdits(){
   b.querySelectorAll('.ss-hl').forEach(e => e.classList.remove('ss-hl'));
   PREP.html = b.innerHTML;
 }
+// the text can always be typed in, except while tapping bits away with ✂
 function setMode(m, sync = true){
+  m = m === 'cut' ? 'cut' : 'text';
   MODE = m;
   $('ed-text').classList.toggle('on', m === 'text');
   $('ed-cut').classList.toggle('on', m === 'cut');
-  $('ed-hint').textContent = m ? HINTS[m] : (PREP && PREP.kind !== 'file' ? 'Use ✎ to fix the text or ✂ to tap away clutter before it goes anywhere.' : '');
+  $('ed-hint').textContent = PREP && PREP.kind !== 'file' ? HINTS[m] : '';
   const d = fdoc(), b = fbody();
   if (!d || !b) return;
   b.contentEditable = m === 'text' ? 'true' : 'false';
   d.body.classList.toggle('cut', m === 'cut');
-  if (m === 'text'){ snapshot(); b.focus(); }
   if (m !== 'cut') d.querySelectorAll('.ss-hl').forEach(e => e.classList.remove('ss-hl'));
-  if (!m && sync) syncEdits();
+  if (sync) syncEdits();
 }
 function wireFrame(){
   const d = fdoc(); if (!d) return;
@@ -869,11 +935,13 @@ function wireFrame(){
     const b = fbody(); const el = e.target.closest && e.target.closest(BLOCKS);
     if (el && b && b.contains(el) && el !== b) el.classList.add('ss-hl');
   });
-  d.addEventListener('input', () => { clearTimeout(typingSnap); typingSnap = setTimeout(syncEdits, 300); });
-  setMode(null, false);
+  // Undo goes back to before each burst of typing
+  d.addEventListener('beforeinput', () => { if (!typingSnap) snapshot(); });
+  d.addEventListener('input', () => { clearTimeout(typingSnap); typingSnap = setTimeout(() => { typingSnap = null; syncEdits(); }, 800); });
+  setMode('text', false);
 }
-$('ed-text').onclick = () => setMode(MODE === 'text' ? null : 'text');
-$('ed-cut').onclick = () => setMode(MODE === 'cut' ? null : 'cut');
+$('ed-text').onclick = () => { setMode('text'); const b = fbody(); if (b) b.focus(); };
+$('ed-cut').onclick = () => setMode(MODE === 'cut' ? 'text' : 'cut');
 /* ---------- Gemini: built-in tidy plus your own AI features ---------- */
 let FEATURES = [];
 const PLACES = {replace:'Change the page: Gemini’s version replaces it', end:'Add Gemini’s answer at the end', start:'Add Gemini’s answer at the start'};
@@ -951,17 +1019,19 @@ async function editFeature(f){
   } catch(e){ show('s-gemini-msg', 'err', esc(errText(e))); show('send-msg', 'err', esc(errText(e))); return null; }
 }
 
-$('ed-gemini').onclick = async () => {
-  if (!PREP || PREP.kind === 'file') return;
+// → a command, {tidy:true} for the built-in one, or null
+async function pickCommand(){
   const list = `<button class="pick" data-pick="__tidy"><b>✨ Tidy</b><span>Strips leftover clutter and mends broken paragraphs; keeps the wording</span></button>` +
     FEATURES.map(f => `<button class="pick" data-pick="${f.id}"><b>${esc(f.name)}</b><span>${esc(f.description || PLACES[f.placement])}${f.model === 'flash' ? ' · Flash' : ''}</span></button>`).join('') +
     `<button class="pick add" data-pick="__add"><b>+ Add AI command</b><span>Your own instructions for Gemini</span></button>`;
   const pick = await ask({title:'Gemini', html:'<p class="hint" style="margin-top:0">This sends the page to Google’s Gemini.</p>' + list, ok:null});
-  if (!pick) return;
-  if (pick === '__add'){ const f = await editFeature(null); if (f) runGemini(f); return; }
-  runGemini(pick === '__tidy' ? null : FEATURES.find(f => f.id === pick));
+  if (!pick) return null;
+  return pick === '__add' ? editFeature(null) : pick === '__tidy' ? {tidy:true} : FEATURES.find(f => f.id === pick);
+}
+$('ed-gemini').onclick = async () => {
+  if (!PREP || PREP.kind === 'file') return;
+  const f = await pickCommand(); if (f) runGemini(f.tidy ? null : f);
 };
-
 async function runGemini(feature){
   setMode(null); syncEdits();
   const btn = $('ed-gemini'); busy(btn, true, feature ? `${feature.name}…` : 'Tidying…');
@@ -1189,6 +1259,7 @@ const waiting = () => JOBS.filter(j => j.status !== 'done');
 const jobFor = test => JOBS.find(j => j.status !== 'done' && test(j));
 const jobTag = j => !j ? '' : j.status === 'failed' ? `<span class="tag err">Couldn’t make the audio: ${esc(j.error || 'try again')}</span>` : `<span class="tag wait">${j.status === 'making' ? 'Your phone is making the audio' : 'Waiting for your phone'}</span>`;
 
+const pageItems = p => [!p.stub && ['rename', 'Rename'], !p.stub && ['abook', 'Make an audio book from it', 'Moves it out of Pages and into a new book', false, 'Make audio book'], p.sourceUrl && ['link', 'Open the original', '', false, 'Original'], !p.stub && ['export', 'Save to a file'], ['del', 'Delete', 'You can restore it for a week', true]];
 function renderPages(){
   const sent = PAGES.filter(p => p.sentAt), filter = keep.get('pfilter', 'all');
   $('p-n').textContent = PAGES.length ? `· ${PAGES.length}` : '';
@@ -1202,7 +1273,7 @@ function renderPages(){
     return `<li data-p="${p.id}"><div class="pt" ${p.stub ? '' : 'data-act="edit"'}>${esc(p.title)}</div>
       <div class="ps">${esc([p.siteName || p.author, lang, p.words ? mins(p.words) : null, p.stub ? `${String(p.format || 'file').toUpperCase()}, sent as it was and not kept` : null].filter(Boolean).join(' · '))}</div>
       ${tags ? `<div class="tags">${tags}</div>` : ''}
-      <div class="pctl">${p.stub ? '' : `<button class="btn" data-act="send">Send</button><button class="btn ghost" data-act="audio">Quick audio</button><button class="btn ghost" data-act="book">Add to book</button>`}<button class="btn ghost icon" data-act="more" aria-label="More options for this page">⋯</button></div></li>`;
+      <div class="pctl">${p.stub ? '' : `<button class="btn" data-act="send">Send</button><button class="btn ghost" data-act="audio">Quick audio</button><button class="btn ghost" data-act="book">Add to book</button>`}${rowButtons('act', pageItems(p), !p.stub)}</div></li>`;
   }).join('') : `<li class="hint">${PAGES.length ? 'Everything here has been sent.' : 'Nothing saved yet. Bring something in above, then send it, save it for later or add it to a book.'}</li>`;
 }
 document.querySelectorAll('[data-pf]').forEach(b => b.onclick = () => { keep.set('pfilter', b.dataset.pf); renderPages(); });
@@ -1216,7 +1287,7 @@ $('plist').addEventListener('click', async e => {
   const b = e.target.closest('[data-act]'), li = e.target.closest('[data-p]'); if (!b || !li) return;
   const p = PAGES.find(x => x.id === li.dataset.p), isBtn = b.classList.contains('btn'); if (!p) return;
   let act = b.dataset.act;
-  if (act === 'more') act = await menu(p.title, [!p.stub && ['edit', 'Edit'], !p.stub && ['rename', 'Rename'], !p.stub && ['abook', 'Make an audio book from it', 'Choose voices, languages and gaps'], p.sourceUrl && ['link', 'Open the original'], ['del', 'Delete', 'You can restore it for a week', true]]);
+  if (act === 'more') act = await menu(p.title, pageItems(p));
   if (!act) return;
   show('send-msg');
   try {
@@ -1224,6 +1295,7 @@ $('plist').addEventListener('click', async e => {
     if (act === 'rename'){ const t = await ask({title:'Rename page', input:true, value:p.title, ok:'Save'}); if (!t) return; p.title = t; renderPages(); await call('books', {action:'updatePage', bookId:'inbox', pageId:p.id, title:t}); return; }
     if (act === 'del'){ PAGES = PAGES.filter(x => x !== p); renderPages(); await call('books', {action:'deletePage', bookId:'inbox', pageId:p.id}); return; }
     if (act === 'abook') return audioBookFrom(p.id, p.title);
+    if (act === 'export') return exportPage('inbox', p);
     if (act === 'audio') return quickAudio(p.id, isBtn ? b : null);
     if (act === 'send'){
       if (needsSetup()) return window.scrollTo(0, 0);
@@ -1289,7 +1361,7 @@ async function quickAudio(pageId, btn){
     const r = await call('audio', {action:'queue', kind:'quick', pageId});
     if (btn) busy(btn, false);
     if (r.notEnglish){
-      const pick = await menu(`This looks like ${r.language}`, [['abook', 'Make an audio book instead', `It can use a ${r.language} voice`], ['force', 'Read it in the English voice anyway']], '<p class="hint" style="margin-top:0">Quick audio only reads English.</p>');
+      const pick = await menu(`This looks like ${r.language}`, [['abook', 'Make an audio book instead', `It can use a ${r.language} voice. The page moves out of Pages and into a new book.`], ['force', 'Read it in the English voice anyway']], '<p class="hint" style="margin-top:0">Quick audio only reads English.</p>');
       if (pick === 'abook') return audioBookFrom(pageId, r.title);
       if (pick === 'force') return queued(await call('audio', {action:'queue', kind:'quick', pageId, force:true}), r.title);
       return;
@@ -1299,26 +1371,26 @@ async function quickAudio(pageId, btn){
 }
 // a one-page audio book, where the voices and gaps can be chosen
 async function audioBookFrom(pageId, title){
-  try { const r = await call('books', {action:'movePages', bookId:'inbox', pageIds:[pageId], newTitle:title, newType:'audio'}); await loadHome(); openBook(r.book.id); }
+  try { const r = await call('books', {action:'movePages', bookId:'inbox', pageIds:[pageId], newTitle:title, newType:'audio'}); await loadHome(); openBook(r.book.id); toast('Moved out of Pages and into this new book.'); }
   catch(e){ show('send-msg', 'err', errHtml(e)); }
 }
 
 /* ---------- books ---------- */
 function renderBooks(){
-  $('books').innerHTML = BOOKS.length ? BOOKS.map(b => `<li data-book="${b.id}">
-    <span class="spine${b.type === 'audio' ? ' audio' : ''}"></span>
-    <div style="min-width:0;flex:1"><div class="bt" data-open="${b.id}">${esc(b.title)}</div>
-      <div class="bs">${[b.type === 'audio' ? 'Audio' : 'Text', plural(b.pageCount, 'page'), b.words ? (b.type === 'audio' ? listenTime(b.words * 6 / 900 * 60) : mins(b.words)) : null, b.type === 'audio' ? (b.lastMadeAt ? 'made ' + day(b.lastMadeAt) : null) : (b.lastSentAt ? 'sent ' + day(b.lastSentAt) : null)].filter(Boolean).join(' · ')}</div>${jobFor(j => j.kind === 'book' && j.bookId === b.id) ? `<div class="tags">${jobTag(jobFor(j => j.kind === 'book' && j.bookId === b.id))}</div>` : ''}</div>
-    <div class="bbtn"><button class="btn small ghost" data-open="${b.id}">Edit</button><button class="btn small ghost icon" data-bmenu="${b.id}" aria-label="More options for this book">⋯</button></div>
+  $('books').innerHTML = BOOKS.length ? BOOKS.map(b => `<li data-book="${b.id}" class="k-${kindOf(b)}">
+    <div class="bi"><div class="bt kt" data-open="${b.id}">${kindTitle(b.type, b.title)}</div>
+      <div class="bs">${[plural(b.pageCount, 'page'), b.words ? (b.type === 'audio' ? listenTime(b.words * 6 / 900 * 60) : mins(b.words)) : null, b.type === 'audio' ? (b.lastMadeAt ? 'made ' + day(b.lastMadeAt) : null) : (b.lastSentAt ? 'sent ' + day(b.lastSentAt) : null)].filter(Boolean).join(' · ')}</div>${jobFor(j => j.kind === 'book' && j.bookId === b.id) ? `<div class="tags">${jobTag(jobFor(j => j.kind === 'book' && j.bookId === b.id))}</div>` : ''}</div>
+    <div class="bbtn pctl" style="margin-top:0">${rowButtons('bact', bookItems(b))}</div>
   </li>`).join('') : '<li class="hint">No books yet. Start one here, or use “Add to book” on any page.</li>';
 }
+const bookItems = b => [['rename', 'Rename'], ['dup', 'Duplicate'], ['conv', `Duplicate as ${b.type === 'audio' ? 'a text' : 'an audio'} book`, 'The copy can be changed without touching this one', false, b.type === 'audio' ? 'Copy as text' : 'Copy as audio'], ['bm', 'Bookmarklet for this book', 'Adds pages to it as you browse', false, 'Bookmarklet'], ['export', 'Save to a file'], ['del', 'Delete', 'You can restore it for a week', true]];
 const listenTime = sec => { const m = Math.max(1, Math.round(sec / 60)); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} hr${m % 60 ? ` ${m % 60} min` : ''}`; };
-$('books').addEventListener('click', e => { const o = e.target.closest('[data-open]'), m = e.target.closest('[data-bmenu]'); if (m) bookMenu(BOOKS.find(b => b.id === m.dataset.bmenu)); else if (o) openBook(o.dataset.open); });
+$('books').addEventListener('click', e => { const o = e.target.closest('[data-open]'), m = e.target.closest('[data-bact]'), id = (e.target.closest('[data-book]') || {dataset:{}}).dataset.book; if (o || (m && m.dataset.bact === 'edit')) openBook(id); else if (m) bookMenu(BOOKS.find(b => b.id === id), m.dataset.bact); });
 
 // name (and kind) for a new book → {newTitle, newType} or null
 async function nameBook(title = '', type = null){
   const p = ask({title:'New book', ok:'Create', html:`<label class="f" for="nb-t">Name</label><input type="text" id="nb-t" value="${esc(title)}" placeholder="Leave blank for today’s date">
-    <div class="typeseg" id="nb-k"><button type="button" data-k="text" class="${type === 'audio' ? '' : 'on'}">Text</button><button type="button" data-k="audio" class="${type === 'audio' ? 'on' : ''}">Audio</button></div>`});
+    <div class="typeseg" id="nb-k"><button type="button" data-k="text" class="k-text${type === 'audio' ? '' : ' on'}">${IC.text} Text</button><button type="button" data-k="audio" class="k-audio${type === 'audio' ? ' on' : ''}">${IC.audio} Audio</button></div>`});
   $('nb-k').onclick = e => { const b = e.target.closest('[data-k]'); if (b) $('nb-k').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); };
   $('nb-t').focus();
   if (!await p) return null;
@@ -1329,10 +1401,10 @@ $('book-new').onclick = async () => {
   try { const b = await call('books', {action:'create', title:n.newTitle, type:n.newType}); await loadHome(); openBook(b.id); }
   catch(e){ show('books-msg', 'err', errHtml(e)); }
 };
-async function bookMenu(b){
+async function bookMenu(b, act = 'more'){
   if (!b) return;
   const other = b.type === 'audio' ? 'text' : 'audio', inside = BOOK && BOOK.book.id === b.id && !$('v-book').classList.contains('hidden'), msg = inside ? 'bk-msg' : 'books-msg';
-  const act = await menu(b.title, [['rename', 'Rename'], ['dup', 'Duplicate'], ['conv', `Duplicate as ${other === 'audio' ? 'an audio' : 'a text'} book`, 'The copy can be changed without touching this one'], ['bm', 'Bookmarklet for this book', 'Adds pages to it as you browse'], ['del', 'Delete', 'You can restore it for a week', true]]);
+  if (act === 'more') act = await menu(b.title, bookItems(b));
   try {
     if (act === 'rename'){
       const t = await ask({title:'Rename book', input:true, value:b.title, ok:'Save'}); if (!t) return;
@@ -1341,6 +1413,7 @@ async function bookMenu(b){
       toast('Copying…');
       const r = await call('books', {action:'duplicate', bookId:b.id, type:act === 'conv' ? other : undefined}, 300000);
       await loadHome(); toast(`Made “${r.title}”.`, inside && act === 'dup' ? null : {text:'Open it', go:() => openBook(r.id)}); if (inside && act === 'conv') openBook(r.id);
+    } else if (act === 'export'){ if (inside) await settle(); await exportBooks([b]);
     } else if (act === 'bm'){
       const href = KEY && bookmarklet({key:KEY, dest:'book:' + b.id});
       await ask({title:'Bookmarklet', ok:null, cancel:'Close', html:`<p class="hint" style="margin-top:0">On a computer, drag this to your bookmarks bar. On a phone, copy it, then edit any bookmark and paste it over the address.</p><p><a class="bmlink" href="${esc(href || '#')}">+ ${esc(b.title.slice(0, 18))}</a> <button class="btn small ghost" id="bm-one">Copy</button></p>`});
@@ -1386,13 +1459,15 @@ function setTarget(t){
 $('target-done').onclick = () => { const id = TARGET && TARGET.id; setTarget(null); if (id) openBook(id); };
 
 /* ---------- inside a book ---------- */
+document.querySelectorAll('#bk-type button').forEach(b => { b.innerHTML = `${IC[b.dataset.type]} ${b.dataset.type === 'audio' ? 'Audio' : 'Text'}`; });
+const bookKind = b => { $('v-book').classList.toggle('k-audio', kindOf(b) === 'audio'); $('v-book').classList.toggle('k-text', kindOf(b) !== 'audio'); };
 async function openBook(id){
   closePageEditor();
   if (MAKING && MAKING.bookId !== id) MAKING = null;
   view('book');
   const known = BOOKS.find(b => b.id === id);
   BOOK = null;
-  $('bk-title').textContent = known ? known.title : 'Loading…'; $('bk-meta').innerHTML = '';
+  bookKind(known); $('bk-title').innerHTML = known ? kindTitle(known.type, known.title) : 'Loading…'; $('bk-meta').innerHTML = ''; $('bk-acts').innerHTML = '';
   $('bk-pages').innerHTML = '<p class="hint"><span class="spin"></span>Loading…</p>';
   show('bk-msg'); if (!MAKING) $('bk-progress').innerHTML = '';
   ['bk-text', 'bk-audio'].forEach(x => $(x).classList.add('hidden'));
@@ -1403,9 +1478,11 @@ const groups = () => { const {book, pages} = BOOK, ids = new Set(book.chapters.m
 const isAudio = () => BOOK && BOOK.book.type === 'audio';
 const sizeOf = list => { if (!isAudio()) { const w = list.reduce((a, p) => a + (p.words || 0), 0); return w ? mins(w) : null; } const s = COUNT ? list.reduce((a, p) => a + ((COUNT.pages[p.id] || {}).seconds || 0), 0) : 0; return s ? listenTime(s) : null; };
 const charsOf = list => isAudio() && COUNT ? list.reduce((a, p) => a + ((COUNT.pages[p.id] || {}).chars || 0), 0) : 0;
+const bookPageItems = () => [['rename', 'Rename'], BOOK.book.chapters.length && ['chapter', 'Move to a chapter'], ['out', 'Remove page', 'Puts it back in your saved pages', false, 'Remove'], ['export', 'Save to a file'], ['del', 'Delete page', 'You can restore it for a week', true, 'Delete']];
+const chapterItems = c => [['rename', 'Rename'], isAudio() && ['voice', 'Voice for this chapter', c.voice ? voiceLabel(c.voice) : 'Same as the book', false, 'Voice'], ['ungroup', 'Remove chapter', 'Its pages stay in the book', false, 'Remove'], ['del', 'Delete chapter and its pages', 'The pages can be restored for a week', true, 'Delete']];
 function renderBook(){
   const {book, pages} = BOOK, audio = isAudio(), shut = new Set(keep.get('shut-' + book.id, []));
-  $('bk-title').textContent = book.title;
+  bookKind(book); $('bk-title').innerHTML = kindTitle(book.type, book.title); $('bk-acts').innerHTML = rowButtons('bact', bookItems(book), false);
   const words = pages.reduce((a, p) => a + (p.words || 0), 0);
   $('bk-meta').innerHTML = [plural(pages.length, 'page'), book.chapters.length ? plural(book.chapters.length, 'chapter') : null, ...(audio ? [COUNT ? `about ${listenTime(COUNT.total.seconds)}` : null, COUNT ? `${COUNT.total.chars.toLocaleString('en-GB')} characters` : null, book.lastMadeAt ? 'made ' + day(book.lastMadeAt) : null, book.transcriptAt ? 'transcript sent ' + day(book.transcriptAt) : null]
     : [words ? `${words.toLocaleString('en-GB')} words` : null, words ? `about ${mins(words)}` : null, book.lastSentAt ? 'sent ' + day(book.lastSentAt) : null])].filter(Boolean).map(c => `<span class="chip">${c}</span>`).join('');
@@ -1415,19 +1492,19 @@ function renderBook(){
   const row = (p, g, gi, i) => { n++; const c = charsOf([p]); return `<li data-page="${p.id}"><div class="row1"><span class="num">${n}</span><div style="min-width:0;flex:1"><div class="pt" data-pg="edit">${esc(p.title)}</div>
       <div class="ps">${esc([p.siteName || p.author, sizeOf([p]), c ? `${c.toLocaleString('en-GB')} chars` : null, audio && p.voice ? voiceLabel(p.voice) : null].filter(Boolean).join(' · '))}</div>
       <div class="pctl"><button class="btn ghost icon" data-pg="up" ${gi === 0 && i === 0 ? 'disabled' : ''} aria-label="Move up">↑</button><button class="btn ghost icon" data-pg="down" ${gi === last && i === g.pages.length - 1 ? 'disabled' : ''} aria-label="Move down">↓</button>
-        <button class="btn" data-pg="edit">${audio ? 'Voices' : 'Edit'}</button><button class="btn ghost icon" data-pg="more" aria-label="More options for this page">⋯</button></div></div></div></li>`; };
+        ${rowButtons('pg', bookPageItems())}</div></div></div></li>`; };
   $('bk-pages').innerHTML = (!pages.length && !book.chapters.length ? '<p class="hint">No pages yet. Tap “+ Pages” to add some of your saved pages, or bring in something new.</p>' : '') + gs.map((g, gi) => {
     if (g.id === null) return g.pages.length ? `<ul class="plist loose">${g.pages.map((p, i) => row(p, g, gi, i)).join('')}</ul>` : '';
     const chars = charsOf(g.pages);
     return `<div class="chap${shut.has(g.id) ? ' shut' : ''}" data-ch-id="${g.id}"><div class="ch"><button class="tog" data-chact="fold" aria-expanded="${!shut.has(g.id)}"><i>▾</i><span style="min-width:0"><b>${esc(g.title)}</b><span class="ps">${[plural(g.pages.length, 'page'), sizeOf(g.pages), chars ? `${chars.toLocaleString('en-GB')} chars` : null, audio && g.voice ? voiceLabel(g.voice) : null].filter(Boolean).map(esc).join(' · ')}</span></span></button>
-      <button class="btn ghost icon small" data-chact="up" ${gi === 1 ? 'disabled' : ''} aria-label="Move chapter up">↑</button><button class="btn ghost icon small" data-chact="down" ${gi === last ? 'disabled' : ''} aria-label="Move chapter down">↓</button><button class="btn ghost icon small" data-chact="more" aria-label="More options for this chapter">⋯</button></div>
-      <ul class="plist">${g.pages.length ? g.pages.map((p, i) => row(p, g, gi, i)).join('') : '<li class="hint">Empty. Move pages here with their ⋯ menu.</li>'}</ul></div>`;
+      <button class="btn ghost icon small" data-chact="up" ${gi === 1 ? 'disabled' : ''} aria-label="Move chapter up">↑</button><button class="btn ghost icon small" data-chact="down" ${gi === last ? 'disabled' : ''} aria-label="Move chapter down">↓</button>${rowButtons('chact', chapterItems(g), false).replace(/class="btn ghost/g, 'class="btn small ghost')}</div>
+      <ul class="plist">${g.pages.length ? g.pages.map((p, i) => row(p, g, gi, i)).join('') : '<li class="hint">Empty. Use “Move to a chapter” on a page to put it here.</li>'}</ul></div>`;
   }).join('');
   $('bk-text').classList.toggle('hidden', audio); $('bk-audio').classList.toggle('hidden', !audio);
   $('bk-contents').checked = book.contents; $('bk-img').checked = book.includeImages != null ? book.includeImages : (!SETTINGS || SETTINGS.defaultImages !== false);
   $('bk-send').disabled = !pages.length;
 }
-$('bk-menu').onclick = () => BOOK && bookMenu(BOOK.book);
+$('bk-acts').onclick = e => { const b = e.target.closest('[data-bact]'); if (b && BOOK) bookMenu(BOOK.book, b.dataset.bact); };
 $('book-back').onclick = () => { closePageEditor(); view('books'); loadHome(); };
 
 // put the pages back into chapter order, show it, and save it a moment later
@@ -1488,7 +1565,7 @@ async function chapterAct(id, act){
   const {book} = BOOK, chs = book.chapters, i = chs.findIndex(c => c.id === id), c = chs[i];
   if (act === 'fold'){ const k = 'shut-' + book.id, s = new Set(keep.get(k, [])); s.has(id) ? s.delete(id) : s.add(id); keep.set(k, [...s]); return renderBook(); }
   if (act === 'up' || act === 'down'){ const j = i + (act === 'up' ? -1 : 1); if (!chs[j]) return; [chs[i], chs[j]] = [chs[j], chs[i]]; return arranged(); }
-  act = await menu(c.title, [['rename', 'Rename'], isAudio() && ['voice', 'Voice for this chapter', c.voice ? voiceLabel(c.voice) : 'Same as the book'], ['ungroup', 'Remove chapter', 'Its pages stay in the book'], ['del', 'Delete chapter and its pages', 'The pages can be restored for a week', true]]);
+  if (act === 'more') act = await menu(c.title, chapterItems(c));
   if (act === 'rename'){ const t = await ask({title:'Rename chapter', input:true, value:c.title, ok:'Save'}); if (t){ c.title = t; arranged(); } }
   if (act === 'voice'){ const v = await pickVoice({title:'Voice for this chapter', source:book.audio.source, none:'Same as the book'}); if (v !== undefined){ c.voice = v; arranged(); } }
   if (act === 'ungroup'){ BOOK.pages.forEach(p => { if (p.chapterId === id) p.chapterId = null; }); chs.splice(i, 1); arranged(); }
@@ -1502,10 +1579,11 @@ async function chapterAct(id, act){
 async function pageAct(p, act, btn){
   const {book} = BOOK;
   if (act === 'up' || act === 'down') return shift(p, act === 'up' ? -1 : 1);
-  if (act === 'more') act = await menu(p.title, [isAudio() ? ['edit', 'Voices and gaps'] : null, ['text', 'Edit text'], ['rename', 'Rename'], book.chapters.length && ['chapter', 'Move to a chapter'], ['out', 'Remove page', 'Puts it back in your saved pages'], ['del', 'Delete page', 'You can restore it for a week', true]]);
+  if (act === 'more') act = await menu(p.title, bookPageItems());
   if (!act) return;
   if (act === 'edit' && isAudio()){ await settle(); return openAudioPage(p.id); }
-  if (act === 'edit' || act === 'text'){
+  if (act === 'export'){ await settle(); return exportPage(book.id, p); }
+  if (act === 'edit'){
     if (btn.classList.contains('btn')) busy(btn, true, '');
     try { const page = await call('books', {action:'getPage', bookId:book.id, pageId:p.id}); openPageEditor(book.id, page, $('book-editor'), $('book-main')); }
     finally { if (btn.classList.contains('btn')) busy(btn, false); }
@@ -1642,14 +1720,18 @@ function loadCloudVoices(again){
 const vEngine = r => String(r || '').split(':')[0], vName = r => String(r || '').slice(String(r || '').indexOf(':') + 1);
 const langCode = l => { l = String(l || '').slice(0, 2).toLowerCase(); return l === 'nb' ? 'no' : l; };
 const allVoices = () => [...(AUDIO.phoneVoices || []).map(v => ({ref:'phone:' + v.name, locale:v.locale, network:v.network, tier:'phone'})), ...(CLOUD || []).map(v => ({ref:'cloud:' + v.name, locale:v.locale, gender:v.gender, tier:v.tier, label:v.label}))];
+const isDef = r => /^(phone|cloud):@[mf]$/.test(r || '');                       // "whichever male or female voice is the default"
 function voiceLabel(ref){
   if (!ref) return '';
-  const own = AUDIO && (AUDIO.settings.names || []).find(n => n.v === ref); if (own) return own.name;
   const n = vName(ref);
+  if (isDef(ref)) return `Default ${n[1].toUpperCase()}`;
   if (vEngine(ref) === 'cloud'){ const v = (CLOUD || []).find(x => x.name === n), m = /^[a-z]{2,3}-[A-Z]{2}-(.+?)-([^-]+)$/.exec(n); return v ? v.label : m ? m[2] : n; }
-  if (!n) return 'Phone’s own voice';
+  if (!n) return 'phone’s own voice';
   const m = /-x-([a-z0-9]+)/i.exec(n); return `Phone ${m ? m[1].toUpperCase() : n}`;
 }
+const noteOf = r => ((AUDIO && AUDIO.settings.notes || []).find(n => n.v === r) || {}).note || '';
+const voiceText = r => voiceLabel(r) + (noteOf(r) ? ` (${noteOf(r)})` : '');
+const brief = r => [voiceLabel(r), noteOf(r)].filter(Boolean).join(', ');        // for inside brackets
 const voiceNote = v => [v.tier === 'phone' ? (v.network ? 'needs the internet' : 'works offline') : ({hd:'Natural', neural:'Neural', basic:'Basic'})[v.tier], v.gender, v.locale].filter(Boolean).join(' · ');
 const isStar = r => AUDIO.settings.starred.includes(r);
 // the phone's voices and Google's natural ones show unless you hide them; the older cloud voices are hidden unless you show them
@@ -1657,58 +1739,59 @@ const isShown = v => AUDIO.settings.shown.includes(v.ref) || (!AUDIO.settings.hi
 const fits = (source, ref) => source === 'mixed' || vEngine(ref) === source;
 const langName = c => (AUDIO.langs[c] || {}).name || c;
 const langSet = c => AUDIO.settings.languages.find(l => l.code === c);
-function defaultRef(source, code){ const l = langSet(code); if (!l) return null; return source === 'cloud' ? l.cloud || `cloud:${l.locale}-Chirp3-HD-Kore` : l.phone || 'phone:'; }
-
-// the choices in a voice drop-down: what it falls back to, "Don't read this", your bookmarked voices, whatever's chosen now, then More
-function voiceOptions({source, value, none, code, skip}){
-  const langs = code ? [code] : AUDIO.settings.languages.map(l => l.code), here = v => langs.includes(langCode(v.locale)) && fits(source, v.ref);
-  const stars = allVoices().filter(v => here(v) && isStar(v.ref));
-  const opt = r => `<option value="${esc(r)}" ${r === value ? 'selected' : ''}>${esc(voiceLabel(r))}${source === 'mixed' ? (vEngine(r) === 'cloud' ? ' (cloud)' : ' (phone)') : ''}</option>`;
-  const extra = value && value !== '__skip' && !stars.some(v => v.ref === value) ? opt(value) : '';
-  return `<option value="" ${value ? '' : 'selected'}>${esc(none)}</option>${skip ? `<option value="__skip" ${value === '__skip' ? 'selected' : ''}>Don’t read this</option>` : ''}${extra}` +
-    (code ? (stars.length ? `<optgroup label="Bookmarked">${stars.map(v => opt(v.ref)).join('')}</optgroup>` : '') : langs.map(c => { const s = stars.filter(v => langCode(v.locale) === c); return s.length ? `<optgroup label="${esc(langName(c))}">${s.map(v => opt(v.ref)).join('')}</optgroup>` : ''; }).join('')) +
-    `<option value="__more">More voices…</option>`;
+// the voice a default stands for: engine 'phone' or 'cloud', who 'm' or 'f'
+function defaultRef(engine, code, who){
+  const l = langSet(code); if (!l) return null;
+  return l[engine + (who === 'm' ? 'M' : 'F')] || (engine === 'cloud' ? `cloud:${l.locale}-Chirp3-HD-${who === 'm' ? 'Charon' : 'Kore'}` : 'phone:');
 }
+const mainOf = code => (langSet(code) || {}).main || 'f';
+/* The choices in a voice drop-down: what it would otherwise be, the male and female defaults, your starred voices, whatever's chosen now, then More.
+   code: just one language, or all of them. none: words for leaving it alone, or null when that means the usual default. */
+function voiceOptions({source, value, none = null, code}){
+  const langs = code ? [code] : AUDIO.settings.languages.map(l => l.code), both = source === 'mixed', engines = both ? ['phone', 'cloud'] : [source], tag = r => both ? `, ${vEngine(r)}` : '';
+  const usual = none ? null : `${source === 'cloud' ? 'cloud' : 'phone'}:@${mainOf(langs[0])}`, alike = langs.every(c => mainOf(c) === mainOf(langs[0]));
+  const opt = (r, label, v = r) => `<option value="${esc(v)}" ${v === (value || '') ? 'selected' : ''}>${esc(label)}</option>`;
+  const defs = engines.flatMap(e => ['f', 'm'].map(w => {
+    const ref = `${e}:@${w}`, real = code && defaultRef(e, code, w);
+    if (e === 'phone' && w === 'm' && langs.every(c => !(langSet(c) || {}).phoneM) && value !== ref && usual !== ref) return '';      // the phone has only one voice of its own
+    return opt(ref, `${voiceLabel(ref)}${tag(ref)}${real ? ` (${brief(real)})` : ''}`, ref === usual && alike ? '' : ref);
+  })).join('');
+  const stars = allVoices().filter(v => langs.includes(langCode(v.locale)) && fits(source, v.ref) && isStar(v.ref)), line = v => opt(v.ref, voiceText(v.ref) + tag(v.ref));
+  const extra = value && !isDef(value) && !stars.some(v => v.ref === value) ? opt(value, voiceText(value) + tag(value)) : '';
+  return (none ? opt('', none) : alike ? '' : opt('', 'Your defaults')) + defs + extra +
+    (code ? stars.map(line).join('') : langs.map(c => { const l = stars.filter(v => langCode(v.locale) === c); return l.length ? `<optgroup label="${esc(langName(c))}">${l.map(line).join('')}</optgroup>` : ''; }).join('')) + '<option value="__more">More voices…</option>';
+}
+// one actual voice, for Settings
+function oneVoice({engine, code, value, gender, none}){
+  const list = allVoices().filter(v => langCode(v.locale) === code && vEngine(v.ref) === engine && isStar(v.ref) && (!gender || !v.gender || v.gender === gender)), refs = [...new Set([value, ...list.map(v => v.ref)].filter(Boolean))];
+  return `<option value="">${esc(none)}</option>` + refs.map(r => `<option value="${esc(r)}" ${r === value ? 'selected' : ''}>${esc(voiceText(r))}</option>`).join('') + '<option value="__more">More voices…</option>';
+}
+const playBtn = v => v.tier === 'phone' ? '' : `<button class="btn small ghost icon" type="button" data-hear="${esc(v.ref)}" aria-label="Play Google’s sample">▶</button>`;
 /* The full list, to choose one voice from → a ref, null for "none", or undefined if cancelled */
-async function pickVoice({title, source, code, none}){
+async function pickVoice({title, source, code, none, gender, real}){
   await loadAudio(); if (source !== 'phone') await loadCloudVoices();
   const langs = AUDIO.settings.languages.filter(l => !code || l.code === code);
   const body = langs.map(l => {
-    const list = allVoices().filter(v => langCode(v.locale) === l.code && fits(source, v.ref) && (isStar(v.ref) || (isShown(v) && (v.locale === l.locale || v.tier === 'phone'))));
+    const list = allVoices().filter(v => langCode(v.locale) === l.code && fits(source, v.ref) && (!gender || !v.gender || v.gender === gender) && (isStar(v.ref) || (isShown(v) && (v.locale === l.locale || v.tier === 'phone'))));
     list.sort((a, b) => isStar(b.ref) - isStar(a.ref) || (a.locale === l.locale ? 0 : 1) - (b.locale === l.locale ? 0 : 1));
-    return `<div class="vgroup">${esc(langName(l.code))}</div>` + (list.map(v => `<div class="vrow"><span class="vn">${isStar(v.ref) ? '★ ' : ''}${esc(voiceLabel(v.ref))}<small>${esc(voiceNote(v))}</small></span>${v.tier !== 'phone' ? `<button class="btn small ghost icon" type="button" data-hear="${esc(v.ref)}" aria-label="Play a sample">▶</button>` : ''}<button class="btn small" type="button" data-pick="${esc(v.ref)}">Use</button></div>`).join('') || `<p class="hint">${source === 'phone' ? 'No phone voices yet. They appear here once the Android app is connected.' : 'None shown. You can show more in Settings.'}</p>`);
+    return `<div class="vgroup">${esc(langName(l.code))}</div>` + (list.map(v => `<div class="vrow"><span class="vn">${isStar(v.ref) ? '★ ' : ''}${esc(voiceText(v.ref))}<small>${esc(voiceNote(v))}</small></span>${playBtn(v)}<button class="btn small" type="button" data-pick="${esc(v.ref)}">Use</button></div>`).join('') || `<p class="hint">${source === 'phone' ? 'No phone voices yet. They appear here once the Android app is connected.' : 'None shown. You can show more in Settings.'}</p>`);
   }).join('');
-  const r = await ask({title, ok:null, html:(none ? `<button class="pick" type="button" data-pick="__none"><b>${esc(none)}</b></button>` : '') + (source !== 'phone' && cloudErr ? `<div class="msg err">${errHtml(cloudErr)}</div>` : '') + body});
+  const defs = real ? '' : (source === 'mixed' ? ['cloud:@f', 'cloud:@m', 'phone:@f', 'phone:@m'] : [`${source}:@f`, `${source}:@m`]).map(r => `<button class="btn small ghost" type="button" data-pick="${r}">${voiceLabel(r)}${source === 'mixed' ? `, ${vEngine(r)}` : ''}</button>`).join('');
+  const r = await ask({title, ok:null, html:(none ? `<button class="pick" type="button" data-pick="__none"><b>${esc(none)}</b></button>` : '') + (defs ? `<div class="btns">${defs}</div>` : '') + (source !== 'phone' && cloudErr ? `<div class="msg err">${errHtml(cloudErr)}</div>` : '') + body});
+  if (player) player.pause();
   return !r ? undefined : r === '__none' ? null : r;
 }
 
-// play a cloud voice (this uses a few characters of the allowance)
-const SAMPLES = {en:'Good evening. The last train to Rugby leaves at ten past nine.', fr:'Bonsoir. Le dernier train part à neuf heures dix.', it:'Buonasera. L’ultimo treno parte alle nove e dieci.', es:'Buenas tardes. El último tren sale a las nueve y diez.', de:'Guten Abend. Der letzte Zug fährt um zehn nach neun.', pt:'Boa noite. O último comboio parte às nove e dez.', nl:'Goedenavond. De laatste trein vertrekt om tien over negen.'};
+// Google's own recording of each cloud voice, from its documentation. It's free, and nothing to do with the allowance.
 let player = null;
-const samples = new Map();
-// A sample only needs the start of a paragraph: every character sent is counted, whether or not you listen to the end
-const opening = t => {
-  if (t.length <= 160) return t;
-  let out = ''; for (const s of t.split(/(?<=[.!?…]["”»’)]*\s)/)){ if (out && (out + s).length > 160) break; out += s; if (out.length >= 80) break; }
-  return out.length <= 200 ? out.trim() : out.slice(0, 160).replace(/\s+\S*$/, '') + '…';
-};
-// keep: hold on to it on this device, so hearing the same voice again doesn't count again
-async function hear(ref, text, speed, btn, keepIt){
-  if (player && !player.paused){ player.pause(); if (player.btn === btn){ btn.textContent = '▶'; return; } if (player.btn) player.btn.textContent = '▶'; }
-  const k = [ref, text, speed].join('|');
-  btn.innerHTML = '<span class="spin" style="margin:0"></span>';
-  try {
-    if (!samples.has(k)){
-      let part = await cache.get('sample|' + k);
-      if (!part){ const r = await call('audio', {action:'speak', sample:true, items:[{name:vName(ref), text, speed}]}, 100000); part = {blob:new Blob([b64(r.mp3)], {type:'audio/mpeg'}), at:Date.now(), keep:!!keepIt}; cache.put('sample|' + k, part); if (VIEW === 'settings') call('audio', {action:'usage'}).then(u => { AUDIO.usage = u; renderUsage(); }).catch(() => {}); }
-      samples.set(k, URL.createObjectURL(part.blob));
-    }
-    player = new Audio(samples.get(k)); player.btn = btn; btn.textContent = '■';
-    player.onended = () => { btn.textContent = '▶'; };
-    await player.play();
-  } catch(e){ btn.textContent = '▶'; toast(errText(e)); }
+async function hear(ref, btn){
+  if (player){ const same = player.btn === btn && !player.paused; player.pause(); if (player.btn) player.btn.textContent = '▶'; if (same) return; }
+  player = new Audio(`https://docs.cloud.google.com/static/text-to-speech/docs/audio/${encodeURIComponent(vName(ref))}.wav`); player.btn = btn; btn.textContent = '■';
+  const mine = player, stop = () => { btn.textContent = '▶'; };
+  mine.onended = mine.onpause = stop; mine.onerror = () => { stop(); toast('Google has no sample of that voice.'); };
+  try { await mine.play(); } catch(e){ if (e.name !== 'AbortError') stop(); }
 }
-document.addEventListener('click', e => { const b = e.target.closest('[data-hear]'); if (!b) return; const ref = b.dataset.hear, c = langCode(vName(ref)); hear(ref, SAMPLES[c] || SAMPLES.en, (langSet(c) || {}).speed || 1, b, true); });
+document.addEventListener('click', e => { const b = e.target.closest('[data-hear]'); if (b) hear(b.dataset.hear, b); });
 const b64 = s => { const bin = atob(s), out = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i); return out; };
 
 /* ---------- an audio book's options ---------- */
@@ -1719,7 +1802,7 @@ function renderAudioOptions(){
   const a = BOOK.book.audio;
   document.querySelectorAll('#bk-source button').forEach(b => { b.classList.toggle('on', b.dataset.source === a.source); b.setAttribute('aria-pressed', b.dataset.source === a.source); });
   $('bk-source-hint').textContent = SOURCE_HINTS[a.source];
-  $('bk-voice').innerHTML = voiceOptions({source:a.source, value:a.voice && fits(a.source, a.voice) ? a.voice : null, none:'Your defaults'});
+  $('bk-voice').innerHTML = voiceOptions({source:a.source, value:a.voice && fits(a.source, a.voice) ? a.voice : null});
   if (document.activeElement !== $('bk-gap')) $('bk-gap').value = a.gap;
   $('bk-titles').checked = a.titles; $('bk-split').checked = a.split;
   renderCount();
@@ -1754,7 +1837,7 @@ $('bk-split').onchange = () => setAudio({split:$('bk-split').checked});
 $('bk-gap').onchange = () => setAudio({gap:Math.min(30, Math.max(0, num($('bk-gap').value) ?? .6))});
 $('bk-voice').onchange = async () => {
   let v = $('bk-voice').value || null;
-  if (v === '__more'){ v = await pickVoice({title:'Voice for the book', source:BOOK.book.audio.source, none:'Your defaults'}); if (v === undefined) return renderAudioOptions(); }
+  if (v === '__more'){ v = await pickVoice({title:'Voice for the book', source:BOOK.book.audio.source}); if (v === undefined) return renderAudioOptions(); }
   setAudio({voice:v});
 };
 
@@ -1847,78 +1930,157 @@ async function makeHere(book){
   MAKING = null; if (BOOK && isAudio()){ btn.disabled = false; refreshCount(true); }
 }
 
-/* ---------- one page of an audio book ---------- */
-let AP = null, apTimer = null, apSaving = Promise.resolve();
+/* ---------- one page of an audio book: a box for each sentence ----------
+   AP.boxes: {id, k:kind, t:words, mark:{voice, lang, skip, gap}, lang, voice, from, skip, speed}. Everything is saved a moment after it's changed,
+   and the page's own text is kept in step on the server. */
+let AP = null, apTimer = null, apSaving = Promise.resolve(), apUndo = null;
+const wordy = t => /[\p{L}\p{N}]/u.test(t), GROWS = CSS.supports('field-sizing', 'content');
 async function openAudioPage(id){
-  view('apage'); show('ap-msg');
+  view('apage'); show('ap-msg'); AP = null; apUndo = null; $('ap-undo').classList.add('hidden');
   const p = BOOK.pages.find(x => x.id === id);
-  $('ap-title').textContent = p ? p.title : ''; $('ap-meta').innerHTML = ''; $('ap-paras').innerHTML = '<p class="hint"><span class="spin"></span>Loading…</p>';
+  $('ap-title').value = p ? p.title : ''; $('ap-meta').innerHTML = ''; $('ap-boxes').innerHTML = '<p class="hint"><span class="spin"></span>Loading…</p>';
   try { await loadAudio(); AP = await call('audio', {action:'page', bookId:BOOK.book.id, pageId:id}); renderAudioPage(); }
-  catch(e){ $('ap-paras').innerHTML = `<p class="hint">${errHtml(e)}</p>`; }
+  catch(e){ $('ap-boxes').innerHTML = `<p class="hint">${errHtml(e)}</p>`; }
 }
-const FROM = {page:'Same as the page', chapter:'Same as the chapter', book:'Same as the book', default:'Your default'};
-const apNone = x => `${x.from === 'paragraph' ? 'Same as the rest' : FROM[x.from] || 'Your default'}${x.mark.voice ? '' : `: ${voiceLabel(x.voice)}`}`;
-const apValue = x => x.skip ? '__skip' : x.mark.voice || null;
-function apMeta(){
-  const read = AP.paras.filter(x => !x.skip), n = read.reduce((a, x) => a + x.chars, 0), cl = read.filter(x => vEngine(x.voice) === 'cloud').reduce((a, x) => a + x.chars, 0), sec = read.reduce((a, x) => a + x.chars / 15 / (x.speed || 1) + (x.gap ?? AP.gap), 0);
-  $('ap-meta').innerHTML = [plural(AP.paras.length, 'paragraph'), `${n.toLocaleString('en-GB')} characters`, cl && cl !== n ? `${cl.toLocaleString('en-GB')} by cloud voices` : null, `about ${listenTime(sec)}`].filter(Boolean).map(c => `<span class="chip">${c}</span>`).join('');
+// who would read this box if it had no choice of its own, worked out the way the server does it
+function apInherit(x){
+  const speaks = r => { if (isDef(r)) return true; const v = vEngine(r) === 'phone' && AUDIO.phoneVoices.find(y => y.name === vName(r)); return langCode(v ? v.locale : vName(r)) === x.lang; };
+  for (const [from, r] of [['page', AP.voice], ['chapter', AP.chapterVoice], ['book', AP.bookVoice]]) if (r && fits(AP.source, r) && speaks(r)) return {from, r};
+  return null;
+}
+function boxControls(x){
+  const up = apInherit(x), langs = AUDIO.settings.languages, real = up && (isDef(up.r) ? defaultRef(vEngine(up.r), x.lang, vName(up.r)[1]) : up.r);
+  return `${langs.length > 1 ? `<select class="sel xs lg" data-b="lang" aria-label="Language">${langs.map(l => `<option value="${l.code}" ${x.lang === l.code ? 'selected' : ''}>${esc(langName(l.code))}</option>`).join('')}</select>` : '<span class="lg"></span>'}
+    <select class="sel xs vc" data-b="voice" aria-label="Voice">${voiceOptions({source:AP.source, value:x.mark.voice && fits(AP.source, x.mark.voice) ? x.mark.voice : null, code:x.lang, none:up ? `Same as the ${up.from} (${brief(real)})` : null})}</select>
+    <button type="button" class="ib${x.skip ? '' : ' on'}" data-b="say" aria-pressed="${!x.skip}" aria-label="Read this aloud" title="${x.skip ? 'Not read aloud' : 'Read aloud'}">${x.skip ? IC.off : IC.on}</button>
+    <button type="button" class="ib" data-b="del" aria-label="Delete this box" title="Delete">✕</button>`;
+}
+const gapHtml = x => x.mark.gap == null ? '' : `<div class="gapl">Gap <input type="text" inputmode="decimal" class="num" data-b="secs" value="${x.mark.gap}" aria-label="Gap in seconds"> seconds <button type="button" class="ib" data-b="nogap" aria-label="Remove the gap" title="Remove the gap">✕</button></div>`;
+const boxHtml = x => `<div class="bxw" data-id="${esc(x.id)}"><div class="bx${x.k === 'h' ? ' h' : ''}${x.skip ? ' off' : ''}"><textarea class="bx-t" rows="1" lang="${esc(x.lang)}" aria-label="Sentence" placeholder="Type a sentence">${esc(x.t)}</textarea><div class="bx-c">${boxControls(x)}</div>
+  <div class="bx-e"><button type="button" data-b="add" aria-label="Insert a box below" title="Insert a box">+</button><button type="button" data-b="gap" aria-label="Add a gap below" title="Add a gap">G</button></div></div>${gapHtml(x)}</div>`;
+const grow = t => { if (GROWS) return; t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px'; };
+const boxEl = id => $('ap-boxes').querySelector(`[data-id="${CSS.escape(id)}"]`);
+function redrawBox(x, all){
+  const el = boxEl(x.id); if (!el) return;
+  if (all){ el.outerHTML = boxHtml(x); return grow(boxEl(x.id).querySelector('textarea')); }
+  el.querySelector('.bx-c').innerHTML = boxControls(x); el.querySelector('.bx').className = `bx${x.k === 'h' ? ' h' : ''}${x.skip ? ' off' : ''}`; el.querySelector('textarea').lang = x.lang;
+}
+function apMeta(state){
+  const read = AP.boxes.filter(x => !x.skip && wordy(x.t)), n = read.reduce((a, x) => a + x.t.length, 0), sec = read.reduce((a, x) => a + x.t.length / 15 / (x.speed || 1) + (x.mark.gap || 0), 0);
+  $('ap-meta').innerHTML = [plural(AP.boxes.length, 'box').replace('boxs', 'boxes'), `${n.toLocaleString('en-GB')} characters`, `about ${listenTime(sec)}`].map(c => `<span class="chip">${c}</span>`).join('') + `<span class="saved" role="status">${state || ''}</span>`;
 }
 function renderAudioPage(){
-  $('ap-title').textContent = AP.title;
-  $('ap-voice').innerHTML = voiceOptions({source:AP.source, value:AP.voice && fits(AP.source, AP.voice) ? AP.voice : null, none:'Same as the chapter or book'});
-  $('ap-lang').innerHTML = `<option value="">Spot it for each paragraph</option>` + AUDIO.settings.languages.map(l => `<option value="${l.code}" ${AP.lang === l.code ? 'selected' : ''}>All ${esc(langName(l.code))}</option>`).join('');
-  $('ap-paras').innerHTML = AP.paras.map((x, i) => `<div class="para" data-i="${i}">${paraHtml(x)}</div>`).join('') || '<p class="hint">There are no words on this page.</p>';
-  AP.paras.forEach((x, i) => paraClass(i));
+  $('ap-title').value = AP.title;
+  const mine = AP.voice && fits(AP.source, AP.voice) ? AP.voice : null, up = [['chapter', AP.chapterVoice], ['book', AP.bookVoice]].find(([, r]) => r && fits(AP.source, r));
+  $('ap-voice').innerHTML = voiceOptions({source:AP.source, value:mine, none:up ? `Same as the ${up[0]} (${brief(up[1])})` : null});
+  $('ap-lang').innerHTML = `<option value="">Spot it for each sentence</option>` + AUDIO.settings.languages.map(l => `<option value="${l.code}" ${AP.lang === l.code ? 'selected' : ''}>All ${esc(langName(l.code))}</option>`).join('');
+  $('ap-ai').classList.toggle('hidden', !(SETTINGS && SETTINGS.hasGeminiKey));
+  $('ap-boxes').innerHTML = `<button type="button" class="bx-top" data-b="top" aria-label="Insert a box at the start" title="Insert a box">+</button>` + AP.boxes.map(boxHtml).join('');
+  if (!GROWS) $('ap-boxes').querySelectorAll('textarea').forEach(grow);
   apMeta();
 }
-const paraClass = i => { const el = $('ap-paras').querySelector(`[data-i="${i}"]`), x = AP.paras[i]; if (el) el.className = `para ${x.k}${x.skip ? ' skip' : ''}`; };
-const paraHtml = x => `<div class="tx">${esc(x.t)}</div><div class="pc">
-  <select class="sel" data-pv aria-label="Voice for this paragraph">${voiceOptions({source:AP.source, value:apValue(x), none:apNone(x), code:x.lang, skip:true})}</select>
-  ${AUDIO.settings.languages.length > 1 ? `<select class="sel lang" data-pl aria-label="Language of this paragraph"><option value="">${esc(x.mark.lang ? 'Spot it' : langName(x.lang))}</option>${AUDIO.settings.languages.map(l => `<option value="${l.code}" ${x.mark.lang === l.code ? 'selected' : ''}>${esc(langName(l.code))}${x.mark.lang === l.code ? ' (set)' : ''}</option>`).join('')}</select>` : ''}
-  ${vEngine(x.voice) === 'cloud' && !x.skip ? '<button class="btn small ghost icon" data-ph aria-label="Hear the start of this paragraph">▶</button>' : ''}
-  ${x.mark.gap == null ? '<button class="btn small ghost" data-pgap>+ Gap</button>' : ''}</div>
-  ${x.mark.gap != null ? `<div class="gapline"><span class="gap" style="justify-content:center">Gap of <input type="text" inputmode="decimal" class="num" data-pgv value="${x.mark.gap}" aria-label="Gap in seconds"> seconds <button class="btn small ghost" data-pgx aria-label="Remove the gap">✕</button></span></div>` : ''}`;
-function redrawPara(i){ const el = $('ap-paras').querySelector(`[data-i="${i}"]`); if (el && !el.contains(document.activeElement)) el.innerHTML = paraHtml(AP.paras[i]); paraClass(i); }
-function saveAP(){
-  clearTimeout(apTimer);
-  const page = AP, go = () => { apTimer = null; const body = {action:'setPage', bookId:BOOK.book.id, pageId:page.id, voice:page.voice, lang:page.lang, marks:page.paras.map(x => ({i:x.i, h:x.h, ...x.mark}))};
-    return apSaving = apSaving.then(() => call('audio', body)).then(r => { if (AP !== page || apTimer) return; const was = AP.paras; AP = r; r.paras.forEach((x, i) => { if (JSON.stringify(x) !== JSON.stringify(was[i])) redrawPara(i); }); apMeta(); }).catch(e => show('ap-msg', 'err', errHtml(e))); };
-  apTimer = setTimeout(go, 500); saveAP.go = go;
+function saveAP(wait = 600){
+  clearTimeout(apTimer); apMeta('Saving…');
+  const page = AP, bookId = BOOK.book.id;
+  const go = () => { apTimer = null; return apSaving = apSaving.then(async () => {
+    if (!page.boxes.some(x => wordy(x.t))) throw new Error('A page needs at least one sentence, so that hasn’t been saved. To get rid of the page, delete it from the book.');
+    const sent = new Map(page.boxes.map(x => [x.id, x.t]));
+    const r = await call('audio', {action:'setPage', bookId, pageId:page.id, rev:page.rev, title:page.title, voice:page.voice, lang:page.lang, boxes:page.boxes.filter(x => wordy(x.t)).map(x => ({id:x.id, t:x.t, ...x.mark}))});
+    page.rev = r.rev; page.chapterVoice = r.chapterVoice; page.bookVoice = r.bookVoice;
+    for (const y of r.boxes){                                                  // the server says which language each one is; what's been typed since stays as it is
+      const x = page.boxes.find(b => b.id === y.id); if (!x || x.t !== sent.get(x.id)) continue;
+      const other = (x.lang !== y.lang && !x.mark.lang) || x.k !== y.k; x.k = y.k; x.speed = y.speed; if (!x.mark.lang) x.lang = y.lang;
+      if (other && AP === page) redrawBox(x);
+    }
+    if (AP === page){ show('ap-msg'); if (!apTimer) apMeta('Saved'); }
+  }).catch(e => { if (AP === page){ show('ap-msg', 'err', errHtml(e)); apMeta('Not saved'); } }); };
+  apTimer = setTimeout(go, wait); saveAP.go = go;
 }
 const settleAP = async () => { if (apTimer){ clearTimeout(apTimer); await saveAP.go(); } await apSaving; };
-$('ap-paras').addEventListener('change', async e => {
-  const el = e.target.closest('[data-i]'); if (!el) return; const i = +el.dataset.i, x = AP.paras[i];
-  if (e.target.matches('[data-pv]')){
-    let v = e.target.value; e.target.blur();
-    if (v === '__more'){ v = await pickVoice({title:'Voice for this paragraph', source:AP.source, code:x.lang, none:'Same as the rest'}); if (v === undefined) return redrawPara(i); }
-    if (v === '__skip'){ x.mark.skip = true; x.skip = true; }
-    else { x.skip = false; if (x.k === 'cap') x.mark.skip = false; else delete x.mark.skip; if (v){ x.mark.voice = v; x.voice = v; } else delete x.mark.voice; }
-  } else if (e.target.matches('[data-pl]')){ const v = e.target.value; e.target.blur(); if (v){ x.mark.lang = v; x.lang = v; } else delete x.mark.lang; }
-  else if (e.target.matches('[data-pgv]')){ x.mark.gap = Math.min(60, Math.max(0, num(e.target.value) ?? 2)); e.target.value = x.mark.gap; }
-  else return;
-  paraClass(i); saveAP();
+const newBox = (t, near) => ({id:'n' + Math.random().toString(36).slice(2, 10), k:'p', t, mark:near && near.mark.lang ? {lang:near.mark.lang} : {}, lang:near ? near.lang : AP.lang || 'en', skip:false, speed:1});
+function putBoxes(at, list, focus = true){
+  AP.boxes.splice(at, 0, ...list);
+  const html = list.map(boxHtml).join(''), before = AP.boxes[at - 1];
+  if (before) boxEl(before.id).insertAdjacentHTML('afterend', html); else $('ap-boxes').querySelector('.bx-top').insertAdjacentHTML('afterend', html);
+  list.forEach(x => grow(boxEl(x.id).querySelector('textarea')));
+  if (focus){ const t = boxEl(list[list.length - 1].id).querySelector('textarea'); t.focus(); t.setSelectionRange(0, 0); }
+}
+$('ap-boxes').addEventListener('input', e => {
+  if (!e.target.matches('.bx-t')) return;
+  const i = AP.boxes.findIndex(b => b.id === e.target.closest('[data-id]').dataset.id), x = AP.boxes[i];
+  // several lines pasted in become several boxes
+  const lines = e.target.value.split(/\n+/).map(l => l.trim()).filter((l, n) => l || !n);
+  if (lines.length > 1){ x.t = e.target.value = lines[0]; putBoxes(i + 1, lines.slice(1).map(l => newBox(l, x))); } else x.t = e.target.value;
+  grow(e.target); saveAP(1000);
 });
-$('ap-paras').addEventListener('click', e => {
-  const el = e.target.closest('[data-i]'); if (!el) return; const i = +el.dataset.i, x = AP.paras[i];
-  if (e.target.closest('[data-pgap]')){ x.mark.gap = 3; el.innerHTML = paraHtml(x); const g = el.querySelector('[data-pgv]'); g.focus(); g.select(); saveAP(); }
-  else if (e.target.closest('[data-pgx]')){ delete x.mark.gap; el.innerHTML = paraHtml(x); saveAP(); }
-  else if (e.target.closest('[data-ph]')) hear(x.voice, opening(x.t), x.speed, e.target.closest('[data-ph]'));
+$('ap-boxes').addEventListener('keydown', e => {
+  if (!e.target.matches('.bx-t') || e.isComposing) return;
+  const i = AP.boxes.findIndex(b => b.id === e.target.closest('[data-id]').dataset.id), x = AP.boxes[i], at = e.target.selectionStart;
+  if (e.key === 'Enter'){                                                      // splits the box where the cursor is
+    e.preventDefault(); const rest = x.t.slice(e.target.selectionEnd).trim(); x.t = e.target.value = x.t.slice(0, at).trimEnd(); grow(e.target);
+    const n = newBox(rest, x); if (x.mark.voice) n.mark.voice = x.mark.voice; if (x.mark.gap != null){ n.mark.gap = x.mark.gap; delete x.mark.gap; redrawBox(x, true); } putBoxes(i + 1, [n]); saveAP();
+  } else if (e.key === 'Backspace' && !x.t && AP.boxes.length > 1){            // an empty box goes, back to the one before
+    e.preventDefault(); AP.boxes.splice(i, 1); boxEl(x.id).remove(); const to = AP.boxes[Math.max(0, i - 1)], t = boxEl(to.id).querySelector('textarea'); t.focus(); t.setSelectionRange(t.value.length, t.value.length); saveAP();
+  }
 });
-$('ap-voice').onchange = async () => { let v = $('ap-voice').value || null; if (v === '__more'){ v = await pickVoice({title:'Voice for this page', source:AP.source, none:'Same as the chapter or book'}); if (v === undefined) return renderAudioPage(); } AP.voice = v; $('ap-voice').innerHTML = voiceOptions({source:AP.source, value:v, none:'Same as the chapter or book'}); saveAP(); };
-$('ap-lang').onchange = () => { AP.lang = $('ap-lang').value || null; saveAP(); };
-$('ap-back').onclick = async () => { closePageEditor(); view('book'); await settleAP(); reopen().then(renderAudioOptions).catch(e => show('bk-msg', 'err', errHtml(e))); };
-$('ap-text').onclick = async () => {
-  const b = $('ap-text'), id = AP.id; busy(b, true, 'Opening…');
-  try { await settleAP(); const page = await call('books', {action:'getPage', bookId:BOOK.book.id, pageId:id}); openPageEditor(BOOK.book.id, page, $('apage-editor'), $('ap-main'), saved => { if (saved) openAudioPage(id); }); }
-  catch(e){ show('ap-msg', 'err', errHtml(e)); }
-  busy(b, false);
+$('ap-boxes').addEventListener('change', async e => {
+  const what = e.target.dataset.b; if (!what) return;
+  const x = AP.boxes.find(b => b.id === e.target.closest('[data-id]').dataset.id); let v = e.target.value;
+  if (what === 'lang'){ x.mark.lang = v; x.lang = v; if (x.mark.voice && !isDef(x.mark.voice)) delete x.mark.voice; }
+  if (what === 'voice'){
+    if (v === '__more'){ v = await pickVoice({title:'Voice for this sentence', source:AP.source, code:x.lang}); if (v === undefined) return redrawBox(x); }
+    if (v) x.mark.voice = v; else delete x.mark.voice;
+  }
+  if (what === 'secs') x.mark.gap = e.target.value = Math.min(60, Math.max(0, num(v) ?? 2));
+  else redrawBox(x);
+  saveAP();
+});
+$('ap-boxes').addEventListener('click', e => {
+  const b = e.target.closest('button[data-b]'); if (!b) return;
+  const what = b.dataset.b;
+  if (what === 'top') return putBoxes(0, [newBox('', AP.boxes[0])]);
+  const id = b.closest('[data-id]').dataset.id, i = AP.boxes.findIndex(y => y.id === id), x = AP.boxes[i];
+  if (what === 'add') return putBoxes(i + 1, [newBox('', x)]);
+  if (what === 'gap'){ if (x.mark.gap == null){ x.mark.gap = 3; redrawBox(x, true); saveAP(); } const g = boxEl(id).querySelector('[data-b=secs]'); g.focus(); g.select(); return; }
+  if (what === 'nogap'){ delete x.mark.gap; redrawBox(x, true); }
+  if (what === 'say'){ x.skip = !x.skip; if (x.skip) x.mark.skip = true; else if (x.k === 'cap') x.mark.skip = false; else delete x.mark.skip; redrawBox(x); }
+  if (what === 'del'){
+    const page = AP; AP.boxes.splice(i, 1); boxEl(id).remove();
+    if (wordy(x.t)) toast('Box deleted.', {text:'Undo', go:() => { if (AP !== page) return; putBoxes(Math.min(i, AP.boxes.length), [x], false); saveAP(); }});
+  }
+  saveAP();
+});
+$('ap-title').onchange = () => { const t = $('ap-title').value.trim(); if (!AP || !t) return; AP.title = t; const p = BOOK.pages.find(x => x.id === AP.id); if (p) p.title = t; saveAP(); };
+$('ap-voice').onchange = async () => { let v = $('ap-voice').value || null; if (v === '__more'){ v = await pickVoice({title:'Voice for this page', source:AP.source, none:'Same as the chapter or book'}); if (v === undefined) return renderAudioPage(); } AP.voice = v; renderAudioPage(); saveAP(); };
+$('ap-lang').onchange = () => { AP.lang = $('ap-lang').value || null; AP.boxes.forEach(x => { if (AP.lang && !x.mark.lang) x.lang = AP.lang; }); renderAudioPage(); saveAP(); };
+$('ap-back').onclick = async () => { view('book'); await settleAP(); reopen().then(renderAudioOptions).catch(e => show('bk-msg', 'err', errHtml(e))); };
+// an AI command changes the page's text; voices and gaps stay with the sentences they belong to
+$('ap-ai').onclick = async () => {
+  const f = await pickCommand(); if (!f || !AP) return;
+  const b = $('ap-ai'), id = AP.id, bookId = BOOK.book.id; busy(b, true, f.tidy ? 'Tidying…' : `${f.name}…`); show('ap-msg');
+  try {
+    await settleAP();
+    const boxes = AP.boxes.map(x => ({id:x.id, t:x.t, ...x.mark})), page = await call('books', {action:'getPage', bookId, pageId:id});
+    const r = await call('tidy', {html:page.html, title:page.title, featureId:f.tidy ? undefined : f.id}, 300000);
+    const html = r.placement === 'end' ? page.html + '<hr>' + r.html : r.placement === 'start' ? r.html + '<hr>' + page.html : r.html;
+    await call('books', {action:'updatePage', bookId, pageId:id, html});
+    busy(b, false); if (!AP || AP.id !== id) return;
+    await openAudioPage(id); apUndo = {id, html:page.html, boxes}; $('ap-undo').classList.remove('hidden');
+    show('ap-msg', 'ok', `${f.tidy ? '✨ Tidy' : `“${esc(f.name)}”`} has changed this page. ↶ Undo Gemini puts it back.`);
+  } catch(e){ busy(b, false); show('ap-msg', 'err', errHtml(e)); }
+};
+$('ap-undo').onclick = async () => {
+  if (!apUndo || !AP || apUndo.id !== AP.id) return; const u = apUndo, b = $('ap-undo'); busy(b, true, 'Putting it back…');
+  try { await settleAP(); await call('books', {action:'updatePage', bookId:BOOK.book.id, pageId:u.id, html:u.html, boxes:u.boxes}); busy(b, false); await openAudioPage(u.id); }
+  catch(e){ busy(b, false); show('ap-msg', 'err', errHtml(e)); }
 };
 
 /* ---------- audio settings ---------- */
 let asTimer = null;
+// AUDIO.settings is what's on the screen, so what comes back isn't swapped in: that used to lose taps made while it was saving
 function saveAudioSettings(now){
   clearTimeout(asTimer);
-  asTimer = setTimeout(async () => { try { const r = await call('audio', {action:'saveSettings', settings:AUDIO.settings}); AUDIO.settings = r.settings; } catch(e){ show('s-voices-msg', 'err', errHtml(e)); } }, now ? 0 : 600);
+  asTimer = setTimeout(async () => { try { await call('audio', {action:'saveSettings', settings:AUDIO.settings}); show('s-voices-msg'); } catch(e){ show('s-voices-msg', 'err', errHtml(e)); } }, now ? 0 : 600);
 }
 const SPEEDS = [.6, .7, .8, .9, 1, 1.1, 1.2, 1.3, 1.5];
 function renderAudioSettings(){
@@ -1929,11 +2091,11 @@ function renderAudioSettings(){
     return `<div class="lang" data-lang="${l.code}"><div class="hrow"><b>${esc(langName(l.code))}</b><div class="btns"><button class="btn small ghost" data-l="voices">All voices</button>${l.code === 'en' ? '' : '<button class="btn small ghost" data-l="remove">Remove</button>'}</div></div>
       ${alts.length > 1 ? `<div class="field" style="border:0;padding-bottom:4px"><span>Accent</span><select class="sel" data-ls="locale">${alts.map(a => `<option value="${a}" ${a === l.locale ? 'selected' : ''}>${esc(accent(a))}</option>`).join('')}</select></div>` : ''}
       <div class="field" style="border:0;padding:6px 0 4px"><span>Speed</span><select class="sel" data-ls="speed">${speeds.map(x => `<option value="${x}" ${x === l.speed ? 'selected' : ''}>${x === 1 ? 'Normal' : x + '×'}</option>`).join('')}</select></div>
-      <div class="field" style="border:0;padding:6px 0 4px"><span>Phone voice</span><select class="sel" data-ls="phone" style="max-width:62%">${voiceOptions({source:'phone', value:l.phone, none:'Your phone’s choice', code:l.code})}</select></div>
-      <div class="field" style="border:0;padding:6px 0 0"><span>Cloud voice</span><select class="sel" data-ls="cloud" style="max-width:62%">${voiceOptions({source:'cloud', value:l.cloud, none:'Kore', code:l.code})}</select></div></div>`;
+      <div class="field" style="border:0;padding:6px 0 4px"><span>Usual voice<small>When you haven’t chosen one</small></span><select class="sel" data-ls="main"><option value="f" ${l.main === 'm' ? '' : 'selected'}>Default F</option><option value="m" ${l.main === 'm' ? 'selected' : ''}>Default M</option></select></div>
+      <div class="vpair">${[['cloudF', 'Default F, cloud', 'cloud', 'female', 'Kore'], ['cloudM', 'Default M, cloud', 'cloud', 'male', 'Charon'], ['phoneF', 'Default F, phone', 'phone', null, 'Phone’s own voice'], ['phoneM', 'Default M, phone', 'phone', null, 'Phone’s own voice']].map(([k, label, engine, gender, none]) => `<label>${label}<select class="sel" data-ls="${k}">${oneVoice({engine, code:l.code, value:l[k], gender, none})}</select></label>`).join('')}</div></div>`;
   }).join('');
   $('s-lang-add').innerHTML = '<option value="">Choose…</option>' + Object.entries(L).filter(([c]) => !langSet(c)).map(([c, x]) => `<option value="${c}">${esc(x.name)}</option>`).join('');
-  $('s-quick').innerHTML = voiceOptions({source:'phone', value:S.quickVoice, none:'Your English default', code:'en'});
+  $('s-quick').innerHTML = voiceOptions({source:'phone', value:S.quickVoice, code:'en'});
   if (document.activeElement !== $('s-limit')) $('s-limit').value = S.limit;
   renderUsage(); renderPron(); renderApp();
 }
@@ -1941,9 +2103,9 @@ const accent = l => ({'en-GB':'British', 'en-US':'American', 'en-AU':'Australian
 $('s-langs').addEventListener('change', async e => {
   const el = e.target.closest('[data-lang]'), k = e.target.dataset.ls; if (!el || !k) return;
   const l = langSet(el.dataset.lang); let v = e.target.value || null;
-  if (v === '__more'){ v = await pickVoice({title:`${langName(l.code)} ${k} voice`, source:k, code:l.code, none:k === 'phone' ? 'Your phone’s choice' : 'Kore'}); if (v === undefined) return renderAudioSettings(); }
+  if (v === '__more'){ const cloud = k.startsWith('cloud'), man = k.endsWith('M'); v = await pickVoice({title:`${langName(l.code)}: ${man ? 'male' : 'female'} ${cloud ? 'cloud' : 'phone'} voice`, source:cloud ? 'cloud' : 'phone', code:l.code, gender:cloud ? (man ? 'male' : 'female') : null, real:true, none:cloud ? (man ? 'Charon' : 'Kore') : 'Phone’s own voice'}); if (v === undefined) return renderAudioSettings(); }
   l[k] = k === 'speed' ? Number(v) : v;
-  if (k === 'locale' && l.cloud && !vName(l.cloud).startsWith(v)) l.cloud = null;
+  if (k === 'locale') for (const c of ['cloudF', 'cloudM']) if (l[c] && !vName(l[c]).startsWith(v)) l[c] = null;
   renderAudioSettings(); saveAudioSettings();
 });
 $('s-langs').addEventListener('click', async e => {
@@ -1951,32 +2113,39 @@ $('s-langs').addEventListener('click', async e => {
   if (b.dataset.l === 'remove'){ if (!await ask({title:`Remove ${langName(code)}?`, html:`<p class="hint" style="margin-top:0">StuSend will stop looking for ${esc(langName(code))} in your audio books.</p>`, ok:'Remove'})) return; AUDIO.settings.languages = AUDIO.settings.languages.filter(l => l.code !== code); renderAudioSettings(); saveAudioSettings(); }
   else voiceSheet(code);
 });
-$('s-lang-add').onchange = () => { const c = $('s-lang-add').value; if (!c) return; AUDIO.settings.languages.push({code:c, locale:AUDIO.langs[c].locale, speed:1, phone:null, cloud:null}); renderAudioSettings(); saveAudioSettings(); };
-$('s-quick').onchange = async () => { let v = $('s-quick').value || null; if (v === '__more'){ v = await pickVoice({title:'Quick audio voice', source:'phone', code:'en', none:'Your English default'}); if (v === undefined) return renderAudioSettings(); } AUDIO.settings.quickVoice = v; renderAudioSettings(); saveAudioSettings(); };
-// every voice for one language: bookmark, show or hide, rename, listen
+$('s-lang-add').onchange = () => { const c = $('s-lang-add').value; if (!c) return; AUDIO.settings.languages.push({code:c, locale:AUDIO.langs[c].locale, speed:1, main:'f', phoneF:null, phoneM:null, cloudF:null, cloudM:null}); renderAudioSettings(); saveAudioSettings(); };
+$('s-quick').onchange = async () => { let v = $('s-quick').value || null; if (v === '__more'){ v = await pickVoice({title:'Quick audio voice', source:'phone', code:'en'}); if (v === undefined) return renderAudioSettings(); } AUDIO.settings.quickVoice = v; renderAudioSettings(); saveAudioSettings(); };
+// every voice for one language: star, note, show or hide, listen
 async function voiceSheet(code){
   await loadCloudVoices();
-  const S = AUDIO.settings, l = langSet(code);
-  const flip = (list, r, on) => { const i = list.indexOf(r); if (on && i < 0) list.push(r); if (!on && i >= 0) list.splice(i, 1); };
+  const l = langSet(code), S = () => AUDIO.settings; let noting = null;
+  const flip = (list, r, on) => { const i = list.indexOf(r); if (on && i < 0) list.push(r); if (!on) for (let k = list.indexOf(r); k >= 0; k = list.indexOf(r)) list.splice(k, 1); };
+  const row = v => `<div class="vrow${isShown(v) || isStar(v.ref) ? '' : ' off'}" data-v="${esc(v.ref)}"><button class="btn small ghost icon star${isStar(v.ref) ? ' on' : ''}" type="button" data-va="star" aria-label="Star" aria-pressed="${isStar(v.ref)}">${isStar(v.ref) ? '★' : '☆'}</button>
+    <span class="vn">${esc(voiceText(v.ref))}<small>${esc(v.tier === 'phone' ? voiceNote(v) : v.gender || '')}</small>${noting === v.ref ? `<input type="text" data-vn maxlength="60" value="${esc(noteOf(v.ref))}" placeholder="e.g. Younger male voice" aria-label="Note">` : ''}</span>${playBtn(v)}
+    <button class="btn small ghost" type="button" data-va="note">${noting === v.ref ? 'Save' : noteOf(v.ref) ? 'Edit note' : 'Add note'}</button><button class="btn small ghost" type="button" data-va="show">${isShown(v) ? 'Hide' : 'Show'}</button></div>`;
   const draw = () => {
-    const mine = allVoices().filter(v => langCode(v.locale) === code && (v.tier === 'phone' || v.locale === l.locale));
-    const group = (t, name, list) => list.length ? `<div class="hrow" style="margin-top:14px"><span class="vgroup" style="margin:0">${esc(name)}</span><button class="btn small ghost" type="button" data-all="${t}">${list.some(isShown) ? 'Hide all' : 'Show all'}</button></div>` + list.map(v => `<div class="vrow${isShown(v) ? '' : ' off'}" data-v="${esc(v.ref)}"><button class="btn small ghost icon star${isStar(v.ref) ? ' on' : ''}" type="button" data-va="star" aria-label="Bookmark" aria-pressed="${isStar(v.ref)}">${isStar(v.ref) ? '★' : '☆'}</button><span class="vn">${esc(voiceLabel(v.ref))}<small>${esc(v.tier === 'phone' ? voiceNote(v) : v.gender || '')}</small></span>${v.tier !== 'phone' ? `<button class="btn small ghost icon" type="button" data-hear="${esc(v.ref)}" aria-label="Play a sample">▶</button>` : ''}<button class="btn small ghost" type="button" data-va="name">Rename</button><button class="btn small ghost" type="button" data-va="show">${isShown(v) ? 'Hide' : 'Show'}</button></div>`).join('') : '';
-    return (cloudErr ? `<div class="msg err">${errHtml(cloudErr)}</div>` : '') + '<p class="hint" style="margin-top:0">Bookmarked voices come first when you choose one. Hidden voices never appear.</p>' +
-      group('phone', 'On your phone', mine.filter(v => v.tier === 'phone')) + group('hd', 'Cloud: natural', mine.filter(v => v.tier === 'hd')) + group('neural', 'Cloud: neural (older)', mine.filter(v => v.tier === 'neural')) + group('basic', 'Cloud: basic (older)', mine.filter(v => v.tier === 'basic'));
+    const mine = allVoices().filter(v => langCode(v.locale) === code && (v.tier === 'phone' || v.locale === l.locale || isStar(v.ref)));
+    const group = (t, name) => { const list = mine.filter(v => v.tier === t); return list.length ? `<div class="hrow" style="margin-top:14px"><span class="vgroup" style="margin:0">${esc(name)}</span><button class="btn small ghost" type="button" data-all="${t}">${list.some(isShown) ? 'Hide all' : 'Show all'}</button></div>` + list.map(row).join('') : ''; };
+    return (cloudErr ? `<div class="msg err">${errHtml(cloudErr)}</div>` : '') + '<p class="hint" style="margin-top:0">Starred voices appear in every voice drop-down, next to your defaults. A note is shown in brackets after the name. ▶ plays Google’s own sample, which is free.</p>' +
+      group('phone', 'On your phone') + group('hd', 'Cloud: natural') + group('neural', 'Cloud: neural (older)') + group('basic', 'Cloud: basic (older)');
   };
+  const again = () => { const y = $('sheet').scrollTop; $('vs').innerHTML = draw(); $('sheet').scrollTop = y; const n = $('vs').querySelector('[data-vn]'); if (n){ n.focus({preventScroll:true}); n.select(); } };
+  const saveNote = () => { const n = $('vs').querySelector('[data-vn]'); if (n && noting){ const t = n.value.trim(); S().notes = S().notes.filter(x => x.v !== noting); if (t) S().notes.push({v:noting, note:t}); saveAudioSettings(); } noting = null; };
   const p = ask({title:`${langName(code)} voices`, html:'<div id="vs"></div>', ok:null, cancel:'Done'}); $('vs').innerHTML = draw();
+  $('vs').onkeydown = e => { if (e.key === 'Enter' && e.target.matches('[data-vn]')){ saveNote(); again(); } };
   $('vs').onclick = e => {
-    const all = e.target.closest('[data-all]'), a = e.target.closest('[data-va]');
-    if (all){ const t = all.dataset.all, list = allVoices().filter(v => langCode(v.locale) === code && v.tier === t && (t === 'phone' || v.locale === l.locale)), on = !list.some(isShown); list.forEach(v => { flip(S.hidden, v.ref, !on); flip(S.shown, v.ref, on && t !== 'phone' && t !== 'hd'); }); }
-    else if (a){
+    const all = e.target.closest('[data-all]'), a = e.target.closest('[data-va]'); if (!all && !a) return;
+    const was = noting; saveNote();
+    if (all){ const t = all.dataset.all, list = allVoices().filter(v => langCode(v.locale) === code && v.tier === t && (t === 'phone' || v.locale === l.locale)), on = !list.some(isShown); list.forEach(v => { flip(S().hidden, v.ref, !on); flip(S().shown, v.ref, on && t !== 'phone' && t !== 'hd'); }); }
+    else {
       const r = a.closest('[data-v]').dataset.v, v = allVoices().find(x => x.ref === r);
-      if (a.dataset.va === 'star'){ flip(S.starred, r, !isStar(r)); if (isStar(r) && !isShown(v)){ flip(S.hidden, r, false); if (!isShown(v)) flip(S.shown, r, true); } }
-      if (a.dataset.va === 'show'){ const on = !isShown(v); flip(S.hidden, r, !on); flip(S.shown, r, on && v.tier !== 'phone' && v.tier !== 'hd'); if (!on) flip(S.starred, r, false); }
-      if (a.dataset.va === 'name'){ const n = prompt('A name for this voice (leave blank to go back to its own)', voiceLabel(r)); if (n === null) return; S.names = (S.names || []).filter(x => x.v !== r); if (n.trim()) S.names.push({v:r, name:n.trim().slice(0, 40)}); }
-    } else return;
-    const y = $('sheet').scrollTop; $('vs').innerHTML = draw(); $('sheet').scrollTop = y; saveAudioSettings();
+      if (a.dataset.va === 'star') flip(S().starred, r, !isStar(r));
+      if (a.dataset.va === 'show'){ const on = !isShown(v); flip(S().hidden, r, !on); flip(S().shown, r, on && v.tier !== 'phone' && v.tier !== 'hd'); }
+      if (a.dataset.va === 'note' && was !== r) noting = r;
+    }
+    again(); saveAudioSettings();
   };
-  await p; renderAudioSettings();
+  await p; if ($('vs')) saveNote(); if (player) player.pause(); renderAudioSettings();
 }
 
 /* ---------- allowance and spending ---------- */
@@ -2020,6 +2189,42 @@ function renderApp(){
 // after showing a code, look now and then for the app having connected
 let watching = null;
 function watchApp(){ clearInterval(watching); let n = 0; const was = AUDIO.app && AUDIO.app.seenAt; watching = setInterval(async () => { if (++n > 60) return clearInterval(watching); if (document.visibilityState !== 'visible') return; const s = await call('audio', {action:'settings'}).catch(() => null); if (s && s.app && s.app.seenAt !== was && s.app.voices){ clearInterval(watching); AUDIO = Object.assign(s, {settings:AUDIO.settings}); renderAudioSettings(); toast(`Connected to ${s.app.device}.`); } }, 5000); }
+
+/* ---------- saving to a file, and bringing one back in ----------
+   A file holds pages and books just as they are here: {app:'StuSend', version, saved, pages:[…], books:[{…, pages:[…]}]} */
+const inTurn = async (list, n, fn) => { const out = []; let i = 0; await Promise.all(Array.from({length:Math.min(n, list.length)}, async () => { while (i < list.length){ const k = i++; out[k] = await fn(list[k], k); } })); return out; };
+const saveFile = (name, data) => save(new Blob([JSON.stringify(Object.assign({app:'StuSend', version:1, saved:new Date().toISOString()}, data))], {type:'application/json'}), `${fileName(name)}.stusend.json`);
+const fetchPages = (bookId, pages) => inTurn(pages.filter(p => !p.stub), 4, p => call('books', {action:'exportPage', bookId, pageId:p.id}));
+async function exportPage(bookId, p){ const [page] = await fetchPages(bookId, [p]); saveFile(p.title, {pages:[Object.assign(page, {chapterId:null})]}); toast('Saved to your downloads.'); }
+async function exportBooks(list, loose = []){
+  toast('Collecting…');
+  const books = []; for (const b of list){ const o = await call('books', {action:'open', bookId:b.id}); books.push({title:o.book.title, type:o.book.type, chapters:o.book.chapters, contents:o.book.contents, includeImages:o.book.includeImages, audio:o.book.audio, pages:await fetchPages(b.id, o.pages)}); }
+  const pages = await fetchPages('inbox', loose);
+  saveFile(list.length === 1 && !loose.length ? list[0].title : `StuSend ${new Date().toISOString().slice(0, 10)}`, {books, pages}); toast('Saved to your downloads.');
+  return {books, pages};
+}
+$('s-export').onclick = async () => {
+  const b = $('s-export'); busy(b, true, 'Collecting…'); show('s-file-msg');
+  try { await loadHome(); const r = await exportBooks(BOOKS, PAGES); show('s-file-msg', 'ok', `Saved ${plural(r.books.length, 'book')} and ${plural(r.pages.length, 'page')} to your downloads. PDFs and EPUBs you’ve sent aren’t kept by StuSend, so they aren’t in it.`); }
+  catch(e){ show('s-file-msg', 'err', errHtml(e)); }
+  busy(b, false);
+};
+async function importFile(f){
+  let d; try { d = JSON.parse(await f.text()); } catch {} 
+  if (!d || d.app !== 'StuSend') return ask({title:'Not a StuSend file', html:'<p class="hint" style="margin-top:0">Choose a file that StuSend saved. Its name ends in .stusend.json.</p>', ok:null, cancel:'Close'});
+  const books = Array.isArray(d.books) ? d.books : [], pages = Array.isArray(d.pages) ? d.pages : [], n = books.reduce((a, b) => a + (b.pages || []).length, 0) + pages.length;
+  const what = [books.length && plural(books.length, 'book'), pages.length && plural(pages.length, 'page')].filter(Boolean).join(' and ');
+  if (!what || !await ask({title:`Bring in ${what}?`, ok:'Bring in', html:`<p class="hint" style="margin-top:0">They’re added to what you already have. Nothing is replaced.${d.saved ? ` The file was saved on ${new Date(d.saved).toLocaleDateString('en-GB', {day:'numeric', month:'long', year:'numeric'})}.` : ''}</p>${[...books, ...pages].slice(0, 12).map(x => `<div class="vrow"><span class="vn">${esc(x.title)}</span></div>`).join('')}`})) return;
+  let done = 0; const tick = () => toast(`Bringing in ${++done} of ${n}…`);
+  try {
+    for (const b of books){ const r = await call('books', {action:'importBook', book:{title:b.title, type:b.type, chapters:b.chapters, contents:b.contents, includeImages:b.includeImages, audio:b.audio}}); await inTurn(b.pages || [], 3, async (page, i) => { await call('books', {action:'importPage', bookId:r.id, page, order:(i + 1) * 1000}); tick(); }); }
+    await inTurn(pages, 3, async (page, i) => { await call('books', {action:'importPage', bookId:'inbox', page, order:Date.now() - i}); tick(); });
+    toast(`Brought in ${what}.`);
+  } catch(e){ await ask({title:'That stopped part way', html:`<p class="hint" style="margin-top:0">${errHtml(e)} ${done} of ${n} pages came in.</p>`, ok:null, cancel:'Close'}); }
+  loadHome();
+}
+document.addEventListener('click', e => { if (e.target.closest('[data-import]')) $('import').click(); });
+$('import').onchange = () => { const f = $('import').files[0]; $('import').value = ''; if (f) importFile(f); };
 
 /* ---------- deleted things ---------- */
 async function loadTrash(){

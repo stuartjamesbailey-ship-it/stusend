@@ -11,11 +11,15 @@ Turn web articles, pasted text and documents into something to read on a Kindle 
 - **Text**: sent to the Kindle as one EPUB, with an optional clickable contents page.
 - **Audio**: read by the phone's voices, Google's cloud voices, or a mixture. A voice can be set for the book, a chapter, a page or a paragraph; the nearest one that speaks the paragraph's language is used, and otherwise that language's default. Paragraphs can be skipped or followed by a gap. Languages are spotted by a small piece of code, not AI. The result is an MP3 with a chapter marker at every page (or one MP3 per chapter), for Pocket Casts or anything else.
 
-**Settings**: Kindle and email, voices and languages (bookmark, hide, rename, speed), the free allowance and a monthly spending limit (£0 to begin with), pronunciation, the Android app, things deleted in the last week, Gemini commands, bookmarklets.
+**Settings**: Kindle and email, voices and languages (star, hide, note, male and female defaults, speed), the free allowance and a monthly spending limit (£0 to begin with), pronunciation, the Android app, things deleted in the last week, Gemini commands, bookmarklets.
 
 **StuSend Audio** (`android/`) is a small companion app. Only an app can save audio in the phone's own voices, so the website queues the work and the app does it. Quick audio, and books using phone or mixed voices, are made there; cloud-only books are made in the browser.
 
-An audio book can also be sent to the Kindle as a transcript, to follow while listening: added gaps, and paragraphs marked “Don’t read this”, are in italics.
+An audio book can also be sent to the Kindle as a transcript, to follow while listening: added gaps, and anything that isn't read aloud, are in italics.
+
+**Audio pages** are edited as boxes, one for each sentence (`pageBoxes`, `saveBoxes` in `lib/speech.js`). Boxes are worked out from the page until something is changed, then kept beside it in `boxesGz`. The page's HTML stays the truth: every edit is written back into it, touching only the words that changed, and boxes are only believed while their words match. Neighbouring sentences in the same voice are still read in one go. Voices can be `cloud:@m` or `phone:@f`, meaning the male or female default for whichever language is being read. ▶ plays Google's own recordings from its documentation.
+
+**Files**: pages and books can be saved as `.stusend.json` and brought back (`exportPage`, `importBook`, `importPage`).
 
 Live at **https://stusend-4a248.web.app**
 

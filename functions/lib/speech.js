@@ -19,16 +19,21 @@ const LANGS = {
 };
 const langOf = locale => { const l = String(locale || '').toLowerCase().slice(0, 2); return l === 'nb' ? 'no' : l; };
 
-const DEFAULTS = () => ({
-  languages:['en', 'fr', 'es', 'it'].map(code => ({code, locale:LANGS[code].locale, speed:1, phone:null, cloud:null})),
-  quickVoice:null, starred:[], hidden:[], shown:[], names:[], pron:[], limit:0
-});
+const NEW_LANG = code => ({code, locale:LANGS[code].locale, speed:1, main:'f', phoneF:null, phoneM:null, cloudF:null, cloudM:null});
+const DEFAULTS = () => ({languages:['en', 'fr', 'es', 'it'].map(NEW_LANG), quickVoice:null, starred:[], hidden:[], shown:[], notes:[], pron:[], limit:0});
+const MEN = /-(Achird|Algenib|Algieba|Alnilam|Charon|Enceladus|Fenrir|Iapetus|Orus|Puck|Rasalgethi|Sadachbia|Sadaltager|Schedar|Umbriel|Zubenelgenubi)$/;
 function audioSettings(saved){
   const d = DEFAULTS(), s = Object.assign(d, saved || {});
-  s.languages = (s.languages || []).filter(l => l && LANGS[l.code]);
-  if (saved && !saved.v && !s.languages.some(l => l.code === 'es')) s.languages.push(DEFAULTS().languages.find(l => l.code === 'es'));   // Spanish joined the starting list later
-  s.v = 2;
-  if (!s.languages.some(l => l.code === 'en')) s.languages.unshift(DEFAULTS().languages[0]);   // English is always there: Quick audio needs it
+  s.languages = (s.languages || []).filter(l => l && LANGS[l.code]).map(l => {
+    if (!('phone' in l) && !('cloud' in l)) return l;
+    // there used to be one default voice of each kind, and voices could be renamed
+    const {phone, cloud, ...rest} = l, man = MEN.test(cloud || '');
+    return Object.assign(NEW_LANG(l.code), rest, {phoneF:phone || null, [man ? 'cloudM' : 'cloudF']:cloud || null, main:man ? 'm' : 'f'});
+  });
+  if (s.names){ s.notes = [...(s.notes || []), ...s.names.map(n => ({v:n.v, note:n.name}))]; delete s.names; }
+  if (saved && !saved.v && !s.languages.some(l => l.code === 'es')) s.languages.push(NEW_LANG('es'));   // Spanish joined the starting list later
+  s.v = 3;
+  if (!s.languages.some(l => l.code === 'en')) s.languages.unshift(NEW_LANG('en'));   // English is always there: Quick audio needs it
   return s;
 }
 
@@ -40,31 +45,47 @@ const hash = t => crypto.createHash('sha1').update(t).digest('hex').slice(0, 10)
 const docOf = html => new JSDOM(`<!DOCTYPE html><body>${html || ''}</body>`, {virtualConsole:quiet()}).window.document;
 // → [{k:'p'|'h'|'li'|'cap', t:text, h:short fingerprint}]
 const paragraphs = html => paragraphsIn(docOf(html)).map(({k, t, h}) => ({k, t, h}));
-// the same, with `el` (the block it's in) and `nodes` (the pieces of text it's made from)
+// the same, with `el` (the block it's in) and `cs`, which says where each character of the text came from: {c, n:text node, o:place in it}
+const isSpace = c => /\s/.test(c);
+function charsOf(node){
+  const out = [], raw = node.data;
+  for (let i = 0; i < raw.length; i++){ if (!isSpace(raw[i])) out.push({c:raw[i], n:node, o:i}); else if (!i || !isSpace(raw[i - 1])) out.push({c:' ', n:node, o:i}); }
+  return out;
+}
+function tidyChars(cs){                                                      // runs of spaces become one, none next to a line break or at the ends
+  const out = [];
+  for (const x of cs){
+    const last = out[out.length - 1];
+    if (x.c === ' ' && (!last || last.c === ' ' || last.c === '\n')) continue;
+    if (x.c === '\n'){ if (last && last.c === ' ') out.pop(); if (!out.length) continue; }
+    out.push(x);
+  }
+  while (out.length && isSpace(out[out.length - 1].c)) out.pop();
+  return out;
+}
 function paragraphsIn(doc){
   const out = [];
-  let buf = '', from = [];                                   // from: which text node each stretch of buf came from
-  const add = (text, node) => { if (node) from.push({at:buf.length, to:buf.length + text.length, node}); buf += text; };
-  const flush = (kind, el) => {
-    let at = 0;
-    for (const bit of buf.split(/(\n\s*\n)/)){
-      const end = at + bit.length, t = bit.replace(/[^\S\n]+/g, ' ').replace(/ ?\n ?/g, '\n').trim();
-      if (/[\p{L}\p{N}]/u.test(t)) out.push({k:kind, t, h:hash(t), el, nodes:from.filter(f => f.at < end && f.to > at && f.node.textContent.trim()).map(f => f.node)});
-      at = end;
-    }
-    buf = ''; from = [];
+  let buf = [];
+  const push = (cs, k, el) => { cs = tidyChars(cs); const t = cs.map(x => x.c).join(''); if (/[\p{L}\p{N}]/u.test(t)) out.push({k, t, h:hash(t), el, cs}); };
+  const flush = (k, el) => {
+    const s = buf.map(x => x.c).join(''), gap = /\n\s*\n/g; let at = 0, m;    // an empty line starts a new paragraph
+    while ((m = gap.exec(s))){ push(buf.slice(at, m.index), k, el); at = m.index + m[0].length; }
+    push(buf.slice(at), k, el); buf = [];
   };
   const walk = (node, kind, el) => {
     for (const c of node.childNodes){
-      if (c.nodeType === 3){ add(c.textContent.replace(/\s+/g, ' '), c); continue; }
+      if (c.nodeType === 3){ for (const x of charsOf(c)) buf.push(x); continue; }
       if (c.nodeType !== 1) continue;
       const tag = c.tagName.toLowerCase();
-      if (tag === 'br'){ add('\n'); continue; }
+      if (tag === 'br'){ buf.push({c:'\n'}); continue; }
       if (tag === 'img') continue;
       if (tag === 'sup' && /^\W*\d{1,3}\W*$/.test(c.textContent)) continue;      // footnote numbers
       if (!BLOCK.has(tag)){ walk(c, kind, el); continue; }
       flush(kind, el);
-      if (tag === 'tr'){ add([...c.children].map(x => x.textContent.replace(/\s+/g, ' ').trim()).filter(Boolean).join(', ')); flush('p', c); continue; }
+      if (tag === 'tr'){                                                        // a row of a table is read as a list
+        const cells = [...c.children].map(x => tidyChars(textIn(x).flatMap(charsOf))).filter(x => x.length);
+        push(cells.flatMap((x, i) => i ? [{c:','}, {c:' '}, ...x] : x), 'p', c); continue;
+      }
       const k = /^h[1-6]$/.test(tag) ? 'h' : tag === 'li' ? 'li' : tag === 'figcaption' || tag === 'caption' ? 'cap' : kind;
       walk(c, k, c); flush(k, c);
     }
@@ -72,6 +93,7 @@ function paragraphsIn(doc){
   walk(doc.body, 'p', doc.body); flush('p', doc.body);
   return out;
 }
+const textIn = n => n.nodeType === 3 ? [n] : [...n.childNodes].flatMap(textIn);
 
 /* ---------- each paragraph's own choices: {i, h, voice, skip, gap, lang} ----------
    They're remembered by position and fingerprint, so they stay with the right paragraph after the text is edited. */
@@ -100,6 +122,138 @@ function carryMarks(oldParas, marks, newParas){
     if (best >= 0) give(i, best);
   });
   return packMarks(newParas, out);
+}
+
+/* ---------- boxes ----------
+   In an audio book each sentence is a box of its own: {id, t:text, voice, lang, skip, gap}. A page's boxes are worked out from its text
+   until something about them is changed, and from then on they're kept beside it (boxesGz). The page itself is always kept in step, so
+   the same words go to the Kindle, and boxes are only believed while their words match the page's.
+   Once lined up with the page they also have p (which paragraph), k (its kind) and from/to (where in the paragraph).               */
+const squash = t => t.replace(/\s+/g, '');
+const SEGMENTER = new Intl.Segmenter('en', {granularity:'sentence'});
+const TITLES = /(?:^|[\s("“‘«])(?:Mr|Mrs|Ms|Mx|Dr|Prof|Rev|St|Gen|Col|Capt|Sgt|Lt|Gov|Sen|Rep|Hon|vs|M|MM|Mme|Mmes|Mlle|Mgr|Dott|Sig|Sigg|Avv|Ing|On|Sr|Sra|Srta|Dña|Ud|Uds|[A-Z])\.$/;
+const NUMBERED = /(?:^|[\s("“‘«])(?:No|Nos|pp?|fig|ch|cap|art|c|ca|approx|n|nº)\.$/i;
+// places the segmenter misses: after "…", and before a dash that starts someone's line
+const MISSED = /[.!?…]["”»’)]*\s+(?=[—–]\s?["“«‘]?\p{Lu})|…["”»’)]*\s+(?=["“«‘¿¡(]?\p{Lu})/gu;
+function sentences(t){                                                       // → [{from, to}]
+  const out = [], bits = [];
+  for (const {segment, index} of SEGMENTER.segment(t)){
+    let at = 0; for (const m of segment.matchAll(MISSED)){ bits.push([index + at, segment.slice(at, m.index + m[0].length)]); at = m.index + m[0].length; }
+    bits.push([index + at, segment.slice(at)]);
+  }
+  for (const [index, segment] of bits){
+    let from = index + segment.length - segment.trimStart().length, body = segment.trim(); if (!body) continue;
+    const last = out[out.length - 1], end = from + body.length;
+    if (last && !t.slice(last.to, from).includes('\n')){
+      // « Ça va ? » leaves its closing mark at the start of the next one
+      const close = /^[»”’)\]]+\s*/.exec(body); if (close){ last.to = from + close[0].trimEnd().length; from += close[0].length; body = body.slice(close[0].length); if (!body) continue; }
+      // not really the end of a sentence: "Dr. Smith", "No. 10", “Ciao!” disse Marco, or a stray mark
+      const before = t.slice(last.from, last.to);
+      if (/^\p{Ll}/u.test(body) || TITLES.test(before) || (NUMBERED.test(before) && /^\d/.test(body)) || !/[\p{L}\p{N}]/u.test(body) || !/[\p{L}\p{N}]/u.test(before)){ last.to = end; continue; }
+    }
+    out.push({from, to:end});
+  }
+  return out;
+}
+// Find each box's words in the page's paragraphs → the boxes with their places, or null if the words don't match
+function lineUp(boxes, paras){
+  const out = []; let i = 0;
+  for (let p = 0; p < paras.length; p++){
+    const {t, k} = paras[p], want = squash(t); let got = 0, at = 0;
+    while (got < want.length){
+      const b = boxes[i++]; if (!b) return null;
+      const mine = squash(b.t); if (!mine || want.slice(got, got + mine.length) !== mine) return null;
+      while (isSpace(t[at])) at++;
+      const from = at; for (let n = 0; n < mine.length; at++) if (!isSpace(t[at])) n++;
+      got += mine.length; out.push(Object.assign({}, b, {p, k, from, to:at}));
+    }
+  }
+  return i === boxes.length ? out : null;
+}
+const freshBoxes = paras => paras.flatMap(({t, k}, p) => sentences(t).map((x, n) => Object.assign({id:`${p}-${n}`, t:t.slice(x.from, x.to), p, k}, x)));
+const asParas = boxes => boxes.map(b => ({t:b.t, h:hash(b.t)}));
+const packBox = b => Object.assign({id:b.id, t:b.t}, pick(b));
+// Choices made on one set of boxes, carried over to another after the page has been rewritten
+function carryBoxes(old, fresh){
+  for (const m of carryMarks(asParas(old), old.map((b, i) => ({i, h:hash(b.t), ...pick(b)})), asParas(fresh))) Object.assign(fresh[m.i], pick(m));
+  return fresh;
+}
+// page: {html, boxes, audio:{marks}} → {paras, boxes}. Marks are how choices were kept before boxes: one for each paragraph.
+function pageBoxes(page, paras = paragraphs(page.html)){
+  if (page.boxes){ const b = lineUp(page.boxes, paras); if (b) return {paras, boxes:b}; }
+  const boxes = freshBoxes(paras), marks = page.audio && page.audio.marks;
+  if (page.boxes) carryBoxes(page.boxes, boxes);
+  else if (marks && marks.length) marksFor(paras, marks).forEach((m, p) => { const mine = boxes.filter(b => b.p === p), {gap, ...rest} = m; mine.forEach(b => Object.assign(b, rest)); if (gap != null && mine.length) mine[mine.length - 1].gap = gap; });
+  return {paras, boxes};
+}
+// The page's text has been changed somewhere else (the text editor, or AI): what should its boxes be now? null if there's nothing worth keeping.
+function reBox(page, html){
+  const {boxes} = pageBoxes(page), paras = paragraphs(html), same = lineUp(boxes, paras);
+  const now = same || carryBoxes(boxes, freshBoxes(paras));
+  return now.some(hasMark) || (same && page.boxes) ? now.map(packBox) : null;
+}
+
+/* Boxes have been typed in, added or deleted: write that back into the page, disturbing its formatting and pictures as little as possible.
+   next: [{id, t, voice, lang, skip, gap}], in order. `clean` tidies the HTML the way it will be stored. → {html, boxes} */
+function saveBoxes(page, next, clean = h => h){
+  const {boxes:old} = pageBoxes(page), was = new Map(old.map((b, i) => [b.id, Object.assign(b, {i})]));
+  next = next.map(b => Object.assign({}, b, {t:String(b.t || '').replace(/\s+/g, ' ').trim()})).filter(b => /[\p{L}\p{N}]/u.test(b.t));
+  const same = next.length === old.length && next.every((b, i) => b.id === old[i].id && squash(b.t) === squash(old[i].t));
+  if (same) return {html:page.html, boxes:next.map(packBox)};
+  const doc = docOf(page.html), paras = paragraphsIn(doc), {body} = doc;
+  // which paragraph is each one in? A new box between two sentences of a paragraph joins it; anywhere else it becomes a paragraph.
+  const home = next.map(b => was.has(b.id) ? was.get(b.id).p : null), added = [];
+  for (let i = 0, prev = -1; i < next.length; i++){
+    if (home[i] === null){ let j = i; while (j < next.length && home[j] === null) j++; if (prev >= 0 && home[j] === prev) home[i] = prev; else { added.push({after:prev, t:next[i].t}); home[i] = undefined; } }
+    if (home[i] !== undefined) prev = home[i];
+  }
+  const holds = (x, y) => x !== y && (x.el === y.el || x.el.contains(y.el));
+  // new paragraphs go in first, while everything is still where it was
+  const last = new Map();
+  for (const {after, t} of added){
+    const x = paras[after], put = last.get(after);
+    if (put && put.nodeType === 1){ const e = doc.createElement(put.tagName); e.textContent = t; put.after(e); last.set(after, e); continue; }
+    if (!x){ const e = doc.createElement('p'); e.textContent = t; body.prepend(e); last.set(after, e); continue; }
+    const tag = x.el.tagName.toLowerCase(), later = paras.slice(after + 1).some(y => holds(x, y));
+    if (x.el !== body && !later && /^(p|div|h\d|pre|blockquote|section|article|li)$/.test(tag)){ const e = doc.createElement(tag === 'li' ? 'li' : 'p'); e.textContent = t; x.el.after(e); last.set(after, e); continue; }
+    // in the middle of something bigger: on a line of its own
+    const at = put || x.cs.filter(c => c.n).pop().n, text = doc.createTextNode(t), br = () => doc.createElement('br');
+    if (put || tag !== 'tr'){ at.after(br(), br(), text); } else at.after(doc.createTextNode(' '), text);
+    last.set(after, text);
+  }
+  paras.forEach((x, p) => {
+    const mine = next.filter((b, i) => home[i] === p);
+    const t = mine.map((b, n) => { const o = was.get(b.id), before = n ? was.get(mine[n - 1].id) : null; return (n ? (o && before && o.i === before.i + 1 ? x.t.slice(before.to, o.from) : ' ') : '') + (o && squash(o.t) === squash(b.t) ? x.t.slice(o.from, o.to) : b.t); }).join('');
+    if (t === x.t) return;
+    if (!mine.length && x.el !== body && !paras.some(y => holds(x, y)) && !x.el.querySelector('img')){
+      let e = x.el; while (e.parentElement && e.parentElement !== body && !e.parentElement.querySelector('img') && e.parentElement.textContent.trim() === e.textContent.trim()) e = e.parentElement;
+      return e.remove();
+    }
+    retype(x, t);
+  });
+  const html = clean(body.innerHTML), fit = lineUp(next, paragraphs(html));
+  if (fit) return {html, boxes:next.map(packBox)};
+  // it can't be fitted into the page as it was, so the words come first: one plain paragraph for each
+  const esc = t => t.replace(/&/g, '&amp;').replace(/</g, '&lt;'), groups = [];
+  next.forEach((b, i) => { const g = groups[groups.length - 1]; if (g && home[i] !== undefined && g.p === home[i]) g.t += ' ' + b.t; else groups.push({p:home[i], t:b.t, k:home[i] === undefined ? 'p' : paras[home[i]].k}); });
+  return {html:clean(groups.map(g => g.k === 'h' ? `<h2>${esc(g.t)}</h2>` : `<p>${esc(g.t)}</p>`).join('\n')), boxes:next.map(packBox)};
+}
+// Change a paragraph's words where they stand: only the part that's different is touched, so bold and links around it survive
+function retype(x, t){
+  const {cs} = x; let a = 0, z = 0;
+  while (a < cs.length && a < t.length && cs[a].c === t[a]) a++;
+  while (z < cs.length - a && z < t.length - a && cs[cs.length - 1 - z].c === t[t.length - 1 - z]) z++;
+  const gone = cs.slice(a, cs.length - z).filter(c => c.n), mid = t.slice(a, t.length - z);
+  let at = gone[0] || null, off = at ? at.o : 0;
+  if (!at){ at = cs.slice(0, a).filter(c => c.n).pop(); if (at) off = at.o + 1; else { at = cs.find(c => c.n); off = at ? at.o : 0; } }
+  if (!at) return;
+  const cut = new Map(); for (const c of gone){ const r = cut.get(c.n); if (r) r[1] = c.o + 1; else cut.set(c.n, [c.o, c.o + 1]); }
+  if (!cut.has(at.n)) cut.set(at.n, [off, off]);
+  for (const [n, [from, to]] of cut) {
+    n.data = n.data.slice(0, from) + (n === at.n ? mid : '') + n.data.slice(to);
+    let e = n.parentElement; if (n.data) continue;                              // don't leave an empty link or a bold nothing behind
+    while (e && e !== x.el && !BLOCK.has(e.tagName.toLowerCase()) && !e.textContent && !e.querySelector('img')){ const up = e.parentElement; e.remove(); e = up; }
+  }
 }
 
 /* ---------- which language is this? ----------
@@ -148,16 +302,20 @@ const voiceLang = (ref, phoneVoices) => {
   return langOf(n);
 };
 const allowed = (source, ref) => source === 'mixed' || engineOf(ref) === source;
-const DEFAULT_CLOUD = 'Chirp3-HD-Kore';
-
+// "cloud:@m" and "phone:@f" mean whichever male or female voice is the default for the language being read
+const stand = ref => (/^(phone|cloud):@([mf])$/.exec(ref || '') || []).slice(1);
+const CLOUD_DEFAULT = {f:'Chirp3-HD-Kore', m:'Chirp3-HD-Charon'};
+function defaultVoice(L, engine, who = L.main || 'f'){
+  const own = L[engine + (who === 'm' ? 'M' : 'F')];
+  return own || (engine === 'cloud' ? `cloud:${L.locale}-${CLOUD_DEFAULT[who]}` : 'phone:');
+}
 function resolve({source, levels, mark, lang, settings, phoneVoices}){
   const L = settings.languages.find(l => l.code === lang) || {code:lang, locale:(LANGS[lang] || LANGS.en).locale, speed:1};
-  const speed = Number(L.speed) || 1;
-  if (mark && mark.voice && allowed(source, mark.voice)) return {voice:mark.voice, from:'paragraph', speed, locale:L.locale};
-  for (const [from, ref] of levels) if (ref && allowed(source, ref) && voiceLang(ref, phoneVoices) === lang) return {voice:ref, from, speed, locale:L.locale};
-  const engine = source === 'cloud' ? 'cloud' : 'phone';                      // in a mixed book, the phone reads anything you haven't chosen a voice for
-  if (engine === 'phone') return {voice:L.phone || 'phone:', from:'default', speed, locale:L.locale};
-  return {voice:L.cloud || `cloud:${L.locale}-${DEFAULT_CLOUD}`, from:'default', speed, locale:L.locale};
+  const speed = Number(L.speed) || 1, real = ref => { const [engine, who] = stand(ref); return engine ? defaultVoice(L, engine, who) : ref; };
+  if (mark && mark.voice && allowed(source, mark.voice)) return {voice:real(mark.voice), from:'box', speed, locale:L.locale};
+  for (const [from, ref] of levels) if (ref && allowed(source, ref) && (stand(ref).length || voiceLang(ref, phoneVoices) === lang)) return {voice:real(ref), from, speed, locale:L.locale};
+  // in a mixed book, the phone reads anything you haven't chosen a voice for
+  return {voice:defaultVoice(L, source === 'cloud' ? 'cloud' : 'phone'), from:'default', speed, locale:L.locale};
 }
 
 /* ---------- words → what's actually said ---------- */
@@ -173,33 +331,49 @@ const spoken = (t, list, lang) => pronounce(t.replace(/https?:\/\/\S+/g, '').rep
 const sentenceEnd = t => /[.!?…:;»”"')\]]$/.test(t) ? t : t + '.';
 
 /* ---------- pages and books → a script ----------
-   page: {id, title, html, lang, audio:{voice, lang, marks}}   chapter: {id, title, voice}
+   page: {id, title, html, lang, boxes, audio:{voice, lang}}   chapter: {id, title, voice}
    book: {title, audio:{source, voice, gap, titles, split}, chapters:[…]}                                         */
 const bytes = t => Buffer.byteLength(t, 'utf8');
 const CPM = 900;                                                             // characters read in a minute, at normal speed
 const pageLang = (page, codes) => { const a = page.audio || {}; return a.lang || (codes.includes(langOf(page.lang)) ? langOf(page.lang) : null); };
 
-// The paragraphs of one page with everything worked out; the page editor shows exactly this.
+// The boxes of one page with everything worked out; the page editor shows exactly this.
 function readPage(page, {source, bookVoice, chapterVoice, settings, phoneVoices, quick}){
-  const codes = quick ? ['en'] : settings.languages.map(l => l.code);
-  const paras = paragraphs(page.html), a = page.audio || {}, marks = marksFor(paras, quick ? [] : a.marks);
+  const codes = quick ? ['en'] : settings.languages.map(l => l.code), a = page.audio || {};
+  const {paras, boxes} = pageBoxes(quick ? {html:page.html} : page);
   const levels = quick ? [['quick', settings.quickVoice]] : [['page', a.voice], ['chapter', chapterVoice], ['book', bookVoice]];
   const base = quick ? 'en' : pageLang(page, codes);
-  const say = (t, mark, hint) => {
-    const lang = quick ? 'en' : (mark && mark.lang) || (page.audio && page.audio.lang) || detect(t, codes, hint);
-    return Object.assign({lang}, resolve({source, levels, mark, lang, settings, phoneVoices}));
-  };
-  let hint = base;
-  const list = paras.map((p, i) => {
-    const m = marks[i], r = say(p.t, m, hint);
-    if (p.t.length > 40) hint = r.lang;
-    const skip = m.skip != null ? !!m.skip : p.k === 'cap';                    // picture captions aren't read unless you ask
-    const text = spoken(p.t, settings.pron, r.lang);
-    return {i, k:p.k, t:p.t, h:p.h, mark:m, lang:r.lang, voice:r.voice, from:r.from, speed:r.speed, locale:r.locale, skip, gap:m.gap != null ? Number(m.gap) : null, text, chars:skip ? 0 : text.length};
+  const say = (lang, mark) => Object.assign({lang}, resolve({source, levels, mark, lang, settings, phoneVoices}));
+  // a short sentence is easier to place knowing what's around it, so each paragraph is looked at first
+  let hint = base; const around = paras.map(p => { const l = detect(p.t, codes, hint); if (p.t.length > 40) hint = l; return l; });
+  const list = boxes.map(b => {
+    const mark = pick(b), r = say(quick ? 'en' : b.lang || a.lang || (squash(b.t) === squash(paras[b.p].t) ? around[b.p] : detect(b.t, codes, around[b.p])), mark);
+    const skip = b.skip != null ? !!b.skip : b.k === 'cap';                    // picture captions aren't read unless you ask
+    const text = spoken(b.t, settings.pron, r.lang);
+    return {id:b.id, p:b.p, k:b.k, t:b.t, from_:b.from, to_:b.to, mark, lang:r.lang, voice:r.voice, from:r.from, speed:r.speed, locale:r.locale, skip, gap:b.gap != null ? Number(b.gap) : null, text, chars:skip ? 0 : text.length};
   });
-  const tr = say(page.title || 'Untitled', null, base);
+  const tr = say(quick ? 'en' : a.lang || detect(page.title || 'Untitled', codes, base));
   const title = Object.assign({text:sentenceEnd(spoken(page.title || 'Untitled', settings.pron, tr.lang))}, tr);
-  return {title, paras:list};
+  return {title, boxes:list, paras};
+}
+// Neighbouring sentences in the same voice are read in one go, as they were written: it sounds more natural than one at a time.
+function readings({boxes, paras}, {gap, settings}){
+  const out = [];
+  let i = -1;
+  for (const b of boxes){
+    i++; if (b.skip || !b.text) continue;
+    const last = out[out.length - 1], tail = last && last.tail;
+    if (last && last.p === b.p && tail.gap == null && last.voice === b.voice && last.lang === b.lang && last.locale === b.locale){
+      const next = last.i === i - 1, glue = next ? paras[b.p].t.slice(tail.to_, b.from_) : ' ';
+      last.raw += (/[.!?…:;,»”"')\]]$/.test(tail.t) || glue.includes('\n') ? '' : '.') + (glue || ' ') + b.t; last.tail = b; last.i = i;
+    } else out.push({p:b.p, k:b.k, raw:b.t, tail:b, i, voice:b.voice, lang:b.lang, locale:b.locale, speed:b.speed});
+  }
+  out.forEach((x, n) => {
+    const more = out[n + 1] && out[n + 1].p === x.p;                          // the same paragraph carries on in another voice
+    x.text = spoken(x.raw, settings.pron, x.lang);
+    x.gap = x.tail.gap != null ? x.tail.gap : more ? Math.min(gap, .3) : x.k === 'h' ? Math.max(gap, .8) : gap;
+  });
+  return out.filter(x => x.text);
 }
 
 const cloudTier = name => /Chirp/i.test(name) ? 'hd' : /Neural2|Polyglot/i.test(name) ? 'neural' : /Studio/i.test(name) ? 'studio' : 'basic';
@@ -233,7 +407,7 @@ function buildScript(book, pages, settings, {phoneVoices, quick} = {}){
         part.items.push(item(cr, sentenceEnd(spoken(c.title, settings.pron, lang)), 1.2, {page:p.id}));
       }
       if (titles) part.items.push(item(r.title, r.title.text, 1, {page:p.id}));
-      r.paras.forEach(x => { if (!x.skip && x.text) part.items.push(item(x, x.text, x.gap != null ? x.gap : x.k === 'h' ? Math.max(gap, .8) : gap, {page:p.id})); });
+      readings(r, {gap, settings}).forEach(x => part.items.push(item(x, x.text, x.gap, {page:p.id})));
       if (part.items.length > start) part.items[part.items.length - 1].gap = Math.max(part.items[part.items.length - 1].gap, 1.5);   // a breath between pages
       perPage[p.id] = tally(part.items.slice(start));
     });
@@ -256,34 +430,45 @@ function buildScript(book, pages, settings, {phoneVoices, quick} = {}){
 
 /* ---------- an audio book's words, to follow on the Kindle ----------
    Each page as it's written, with the pauses you've added and anything marked "Don't read this" in italics. */
-const textIn = n => n.nodeType === 3 ? [n] : [...n.childNodes].flatMap(textIn);
 function transcript(book, pages, settings){
-  const a = book.audio || {}, codes = settings.languages.map(l => l.code), usual = a.gap != null ? Number(a.gap) : .6, total = {};
+  const a = book.audio || {}, usual = a.gap != null ? Number(a.gap) : .6, total = {};
   const done = pages.map(p => {
-    const doc = docOf(p.html), list = paragraphsIn(doc);
-    const read = readPage(p, {source:a.source || 'phone', bookVoice:a.voice, settings}).paras;
+    const doc = docOf(p.html), list = paragraphsIn(doc), {body} = doc;
+    const read = readPage(p, {source:a.source || 'phone', bookVoice:a.voice, settings}).boxes;
     list.forEach((x, i) => {
-      const r = read[i], tag = x.el.tagName.toLowerCase(), row = tag === 'tr';
-      const alone = x.el !== doc.body && list.filter(y => y.el === x.el).length === 1;
-      if (!r.skip) total[r.lang] = (total[r.lang] || 0) + x.t.length;
-      if (alone) x.el.setAttribute('lang', r.lang === 'no' ? 'nb' : r.lang);
-      if (r.mark.skip){
-        const em = n => { const e = doc.createElement('em'); n.replaceWith(e); e.append(n); return e; };
-        const put = (row ? textIn(x.el).filter(n => n.textContent.trim()) : x.nodes).map(em);
-        if (!row) x.nodes = put;
-        if (alone && !row) x.el.classList.add('ss-aside');
-      } else if (r.gap != null && r.gap > usual){                              // only the pauses you've put in, not the usual breath between paragraphs
-        const n = Math.round(r.gap * 10) / 10, e = doc.createElement('em'); e.textContent = `Pause: ${n} second${n === 1 ? '' : 's'}`; e.setAttribute('lang', 'en');
-        const last = x.el.lastElementChild;
-        if (alone && /^(p|div|h\d|pre)$/.test(tag) && !x.el.closest('li, td, th, figure, dl') && !x.el.querySelector('p, div, ul, ol, table, blockquote')){ const para = doc.createElement('p'); para.className = 'ss-pause'; para.append(e); x.el.after(para); }
-        else if (row) last.append(doc.createElement('br'), e);
-        else { let at = x.nodes[x.nodes.length - 1]; while (at.parentNode && !BLOCK.has(at.parentNode.tagName.toLowerCase())) at = at.parentNode; at.after(doc.createElement('br'), e); }
-      }
+      const mine = read.filter(b => b.p === i), tag = x.el.tagName.toLowerCase(), langs = {};
+      const alone = x.el !== body && list.every(y => y === x || (y.el !== x.el && !x.el.contains(y.el)));
+      for (const b of mine){ if (!b.skip) total[b.lang] = (total[b.lang] || 0) + b.t.length; langs[b.lang] = (langs[b.lang] || 0) + b.t.length; }
+      const main = Object.keys(langs).sort((m, n) => langs[n] - langs[m])[0];
+      if (alone && main) x.el.setAttribute('lang', main === 'no' ? 'nb' : main);
+      if (alone && tag !== 'tr' && mine.length && mine.every(b => b.mark.skip)) x.el.classList.add('ss-aside');
+      // last to first, so that splitting the text at one place doesn't move the places still to come
+      mine.slice().reverse().forEach((b, n) => {
+        if (b.mark.skip) return italics(doc, x.cs.slice(b.from_, b.to_));
+        if (!(b.gap != null && b.gap > usual)) return;                         // only the pauses you've put in, not the usual breath between paragraphs
+        const secs = Math.round(b.gap * 10) / 10, e = doc.createElement('em'); e.textContent = `Pause: ${secs} second${secs === 1 ? '' : 's'}`; e.setAttribute('lang', 'en');
+        const end = x.cs.slice(b.from_, b.to_).filter(c => c.n).pop(); if (!end) return;
+        if (n){                                                                // in the middle of a paragraph
+          if (end.o + 1 < end.n.data.length) end.n.splitText(end.o + 1);
+          end.n.after(doc.createTextNode(' '), e, doc.createTextNode(' ')); return;
+        }
+        if (tag === 'tr') return void x.el.lastElementChild.append(doc.createElement('br'), e);
+        if (alone && /^(p|div|h\d|pre)$/.test(tag) && !x.el.closest('li, td, th, figure, dl') && !x.el.querySelector('p, div, ul, ol, table, blockquote')){ const para = doc.createElement('p'); para.className = 'ss-pause'; para.append(e); return void x.el.after(para); }
+        let at = end.n; while (at.parentNode && !BLOCK.has(at.parentNode.tagName.toLowerCase())) at = at.parentNode;
+        at.after(doc.createElement('br'), e);
+      });
     });
-    return Object.assign({}, p, {html:doc.body.innerHTML});
+    return Object.assign({}, p, {html:body.innerHTML});
   });
   const lang = Object.keys(total).sort((x, y) => total[y] - total[x])[0] || 'en';
   return {pages:done, lang:lang === 'no' ? 'nb' : lang};
+}
+function italics(doc, cs){
+  const by = new Map(); for (const c of cs) if (c.n){ const r = by.get(c.n); if (r) r[1] = c.o + 1; else by.set(c.n, [c.o, c.o + 1]); }
+  for (const [n, [from, to]] of by){
+    if (to < n.data.length) n.splitText(to);
+    const mid = from > 0 ? n.splitText(from) : n, e = doc.createElement('em'); mid.replaceWith(e); e.append(mid);
+  }
 }
 
 /* ---------- long paragraphs are read in pieces ----------
@@ -303,4 +488,4 @@ function splitText(text, max = 2200, maxSentence = 700){
   return out;
 }
 
-module.exports = {LANGS, langOf, DEFAULTS, audioSettings, paragraphs, marksFor, packMarks, carryMarks, detect, engineOf, nameOf, voiceLang, resolve, pronounce, readPage, buildScript, transcript, splitText, cloudTier, tally};
+module.exports = {LANGS, langOf, DEFAULTS, audioSettings, paragraphs, sentences, pageBoxes, saveBoxes, reBox, hash, detect, engineOf, nameOf, voiceLang, resolve, pronounce, readPage, buildScript, transcript, splitText, cloudTier, tally};
