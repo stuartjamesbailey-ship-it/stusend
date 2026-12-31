@@ -580,16 +580,6 @@ const books = call({memory:'1GiB', timeoutSeconds:540}, async (d, user) => {
   }
 });
 
-// Temporary: called once by the deploy, with a key made for that deploy, to find a page that went missing.
-const lookback = onRequest({memory:'512MiB', timeoutSeconds:300}, async (req, res) => {
-  const key = process.env.LOOKBACK_KEY;
-  if (!key || req.get('x-key') !== key) return res.status(403).send('No.');
-  const out = [];
-  for (const u of await db.collection('stusend/data/users').listDocuments())
-    out.push(await require('./lib/lookback')(db, u.id, [58, 52, 46, 40, 34, 28, 22, 16, 10, 5, 2], (id, data) => addPageDoc(u.id, 'inbox', Object.assign(data, {chapterId:null, addedAt:NOW()}), {id, order:Date.now()})));
-  res.json(out);
-});
-
 /* ---------- tidy with Gemini: only when the user asks, from the preview ---------- */
 const featuresCol = uid => db.collection(`stusend/data/users/${uid}/features`);
 const tidy = call({memory:'512MiB', timeoutSeconds:300}, async (d, user) => {
@@ -683,4 +673,4 @@ const test = call({memory:'512MiB'}, async (d, user) => {
   return {ok:true, message:`Test book sent to ${settings.kindleEmail}. It usually arrives within a few minutes.`};
 });
 
-exports.stusend = {lookback, prepare, send, capture, books, audio:audio.audio, app:audio.app, bookmarkletKey, tidy, features, getSettings, saveSettings, test};
+exports.stusend = {prepare, send, capture, books, audio:audio.audio, app:audio.app, bookmarkletKey, tidy, features, getSettings, saveSettings, test};
