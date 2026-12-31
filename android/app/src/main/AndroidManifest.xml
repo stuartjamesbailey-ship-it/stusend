@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
+  <uses-permission android:name="android.permission.INTERNET" />
+  <uses-permission android:name="android.permission.WAKE_LOCK" />
+  <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+  <!-- making audio carries on while the screen is off -->
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROCESSING" />
+  <!-- fetching and installing its own new versions -->
+  <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+  <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
+
+  <queries>
+    <intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>
+  </queries>
+
+  <application
+    android:label="StuSend Audio"
+    android:icon="@mipmap/ic_launcher"
+    android:theme="@style/App"
+    android:allowBackup="false"
+    tools:ignore="DataExtractionRules">
+
+    <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask" android:windowSoftInputMode="adjustResize">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+      </intent-filter>
+      <!-- links from the website: stusend://connect?code=… and stusend://make -->
+      <intent-filter>
+        <action android:name="android.intent.action.VIEW" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <category android:name="android.intent.category.BROWSABLE" />
+        <data android:scheme="stusend" />
+      </intent-filter>
+    </activity>
+
+    <service android:name=".MakeService" android:exported="false" android:foregroundServiceType="dataSync|mediaProcessing" />
+    <service android:name=".CheckService" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
+    <receiver android:name=".InstallReceiver" android:exported="false" />
+  </application>
+</manifest>

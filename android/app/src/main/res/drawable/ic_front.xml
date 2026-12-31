@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- StuSend's page, with sound coming off it instead of an arrow -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+  <path android:fillColor="#F4EFE4" android:pathData="M40,30h28a4,4 0,0 1,4 4v40a4,4 0,0 1,-4 4h-28a4,4 0,0 1,-4 -4v-40a4,4 0,0 1,4 -4z" />
+  <path android:strokeColor="#B9AE98" android:strokeWidth="2.6" android:strokeLineCap="round" android:pathData="M42,38h24M42,44h24" />
+  <path android:strokeColor="#D2691E" android:strokeWidth="4" android:strokeLineCap="round" android:pathData="M42,61v4M48,57v12M54,52v22M60,57v12M66,61v4" />
+</vector>
