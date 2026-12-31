@@ -105,7 +105,9 @@ jobs:
             N=${T%% *}; U=${T#* }
             for REF in "" "https://$SITE.web.app/" "https://stutrack-4a248.firebaseapp.com/"; do
               C=$(curl -s -o /tmp/k.json -w '%{http_code}' ${REF:+-H "Referer: $REF"} "$U&key=$K"); W=$(grep -o '"reason": *"[A-Z_]*"' /tmp/k.json | head -1 | cut -d'"' -f4)
-              echo "$N, asked from '${REF:-nowhere}': $C ${W}"; [ "$C" = 200 ] && BAD=1
+              M=$(python3 -c "import json; e=json.load(open('/tmp/k.json')).get('error',{}); print(e.get('status',''), '|', e.get('message','')[:260])" 2>/dev/null || head -c 200 /tmp/k.json)
+              echo "$N, asked from '${REF:-nowhere}': $C ${W} ${M//$K/<key>}"; [ "$C" = 200 ] && BAD=1
             done
           done
+          C=$(curl -s -o /tmp/k.json -w '%{http_code}' -H "Referer: https://$SITE.web.app/" "https://identitytoolkit.googleapis.com/v1/projects?key=$K"); echo "For comparison, Firebase sign-in, which it should open: $C"
           [ $BAD = 0 ] && echo "The public key opens neither" || echo "::error::The public key works for a service that can cost money. Restrict it in Google Cloud: APIs and Services, Credentials."
