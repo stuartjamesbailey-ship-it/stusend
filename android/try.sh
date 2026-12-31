@@ -3,7 +3,7 @@
 set -uo pipefail
 cd "$(dirname "$0")/.."
 PKG=com.stusend.audio.dev; SITE=http://localhost:5050
-fail() { echo "::error::$1"; adb logcat -d -s StuSend:V AndroidRuntime:E TextToSpeech:W | tail -60; shot fail; exit 1; }
+fail() { echo "::error::$1"; adb logcat -d -s StuSend:V AndroidRuntime:E TextToSpeech:W | grep -v 'at android\.\|at java\.\|at com.android' | tail -40; shot fail; exit 1; }
 shot() { adb exec-out screencap -p > "/tmp/$1.png"; echo "SHOT $1 $(ffmpeg -v error -y -i "/tmp/$1.png" -vf scale=360:-1 -q:v 6 "/tmp/$1.jpg" && base64 -w0 "/tmp/$1.jpg")"; }
 fn() { curl -s "$SITE/fn/stusend-$1" -d "$2"; }
 node test/local.js > /tmp/local.log 2>&1 &
@@ -12,6 +12,7 @@ for i in $(seq 30); do curl -s "$SITE/" > /dev/null && break; sleep 1; done
 echo "Voices: $(adb shell settings get secure tts_default_synth) / $(adb shell pm list packages | grep -i tts | tr '\n' ' ')"
 adb install -r android/app/build/outputs/apk/debug/app-debug.apk || fail "It wouldn't install"
 adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS
+adb shell settings put global hide_error_dialogs 1
 adb logcat -c
 adb shell am start -W -n $PKG/com.stusend.audio.MainActivity > /dev/null; sleep 6; shot start
 
