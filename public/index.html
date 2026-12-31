@@ -263,7 +263,8 @@ input.num{width:74px!important;padding:8px 10px!important;text-align:right;font-
 .gapl{margin:18px 0 0 78px;display:inline-flex;align-items:center;gap:6px;font-size:13px;color:#7a3e10;background:var(--audio-soft);border-radius:8px;padding:4px 8px}
 .gapl input.num{width:54px!important;padding:3px 6px!important;font-size:14px}
 .gapl .ib{width:24px;height:24px;font-size:12px}
-@container (max-width:620px){.bx-c{grid-template-columns:76px 30px 30px;width:144px}.bx-c .lg{grid-column:1/2}.bx-c .vc{grid-column:1/4;grid-row:1}.bx-c .ib{grid-row:2}.bx-c .lg{grid-row:2}.gapl{margin-left:74px}}
+/* on a phone, a box's controls go in a row along its top edge, so the words get the full width */
+@container (max-width:620px){.bxw{contain-intrinsic-size:auto 112px}.bx{grid-template-columns:minmax(0,1fr);gap:5px}.bx-c{order:-1;grid-template-columns:88px minmax(0,1fr) 34px 34px;gap:6px}.bx-c .sel.xs{min-height:34px;font-size:13px}.bx-c .ib{width:34px;height:34px}.bx-c span.lg{display:none}.bx-c:has(span.lg){grid-template-columns:minmax(0,1fr) 34px 34px}.gapl{margin-left:74px}}
 .saved{font-size:12.5px;color:var(--muted)}
 .field.tall{display:block}.field.tall .sel{width:100%;margin-top:6px}
 .para .gap{display:flex;align-items:center;gap:5px;font-size:13px;color:var(--muted)}
