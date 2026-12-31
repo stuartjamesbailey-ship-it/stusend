@@ -1,0 +1,261 @@
+/* StuSend: everything to do with listening. Audio books and Quick audio become a script (lib/speech.js), which is read by
+   Google's cloud voices (lib/tts.js, asked for by the website or the Android app) or by the phone's own voices (the Android app).
+   No audio is ever stored: it goes straight back to whoever asked, and only the number of characters used is written down.      */
+const crypto = require('crypto');
+const X = require('./lib/extract');
+const SP = require('./lib/speech');
+const TTS = require('./lib/tts');
+
+const CODE_LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+const PAIR_MINUTES = 15;
+
+module.exports = ({db, FieldValue, call, onRequest, settingsRef, booksCol, pagesCol, keysCol, keyHash, isAllowed, helpers}) => {
+  const jobsCol = uid => db.collection(`stusend/data/users/${uid}/jobs`);
+  const usageRef = uid => db.doc(`stusend/data/users/${uid}/usage/${TTS.monthKey()}`);
+  const pairCol = () => db.collection('stusend/pair/items');
+  const NOW = () => FieldValue.serverTimestamp();
+  const {getBook, fullPages, loadPage, bookOut, bookAudio, ungz, millis, cleanVoice} = helpers;
+
+  async function state(uid){
+    const s = await settingsRef(uid).get(), st = s.exists ? s.data() : {};
+    const phoneApp = st.phoneApp || null;
+    return {settings:SP.audioSettings(st.audio), phoneApp, phoneVoices:(phoneApp && phoneApp.voices) || []};
+  }
+  async function usage(uid){
+    const s = await usageRef(uid).get(), u = s.exists ? s.data() : {};
+    return {month:TTS.monthKey(), used:Object.fromEntries(Object.keys(TTS.TIERS).map(t => [t, u[t] || 0])), spent:TTS.costGBP(u), tiers:TTS.TIERS};
+  }
+
+  /* ---------- scripts ---------- */
+  const asPage = doc => { const x = doc.data(); return {id:doc.id, title:x.title, lang:x.lang, chapterId:x.chapterId || null, audio:x.audio || {}, html:ungz(x.htmlGz)}; };
+  async function bookScript(uid, bookId){
+    const {snap} = await getBook(uid, bookId), st = await state(uid), b = snap.data();
+    const pages = (await fullPages(uid, snap)).map(asPage);
+    return {book:b, script:SP.buildScript({title:b.title, audio:bookAudio(b.audio), chapters:b.chapters || []}, pages, st.settings, {phoneVoices:st.phoneVoices})};
+  }
+  async function onePage(uid, bookId, pageId){
+    const [{snap}, st] = await Promise.all([getBook(uid, bookId), state(uid)]);
+    const {pref, data} = await loadPage(uid, snap.id, pageId);
+    const b = snap.data(), a = bookAudio(b.audio), page = {id:pref.id, title:data.title, lang:data.lang, audio:data.audio || {}, html:ungz(data.htmlGz)};
+    const chapter = (b.chapters || []).find(c => c.id === data.chapterId);
+    const r = SP.readPage(page, {source:a.source, bookVoice:a.voice, chapterVoice:chapter && chapter.voice, settings:st.settings, phoneVoices:st.phoneVoices});
+    return {id:pref.id, title:data.title, voice:page.audio.voice || null, lang:page.audio.lang || null, source:a.source, gap:a.gap, paras:r.paras.map(({text, ...p}) => p)};
+  }
+
+  /* ---------- the cloud voices, with the allowance and spending limit checked first ---------- */
+  const pounds = n => '£' + n.toFixed(2);
+  async function speak(uid, list, {paidOk} = {}){
+    const items = (Array.isArray(list) ? list : []).slice(0, 60).map(it => ({name:String(it.name || ''), text:String(it.text || '').trim(), speed:Number(it.speed) || 1, gap:Number(it.gap) || 0})).filter(it => it.text);
+    if (!items.length) throw new X.UserError('There was nothing to read.');
+    if (items.reduce((a, it) => a + it.text.length, 0) > 12000 && items.length > 1) throw new X.UserError('That’s too much to read in one go.');
+    const add = {};
+    for (const it of items){
+      const t = SP.cloudTier(it.name);
+      if (!TTS.TIERS[t] || !/^[a-z]{2,3}-[A-Z]{2}-[\w-]+$/.test(it.name)) throw new X.UserError('StuSend doesn’t know that voice.');
+      add[t] = (add[t] || 0) + it.text.length;
+    }
+    const {settings} = await state(uid), ref = usageRef(uid);
+    // count it before asking Google, so two devices at once can't slip past the limit between them
+    await db.runTransaction(async t => {
+      const s = await t.get(ref), q = TTS.quote(s.exists ? s.data() : {}, add);
+      if (q.over > 0){
+        if (!(settings.limit > 0) || q.month > settings.limit + .0049) throw new X.UserError(settings.limit > 0
+          ? `That would go past your spending limit of ${pounds(settings.limit)} a month. You can change it in Settings.`
+          : 'That would go past this month’s free allowance, and StuSend is set never to spend anything. You can change that in Settings.');
+        if (!paidOk) throw new X.UserError('That would cost money this month, so StuSend stopped. Start again and it will ask you first.');
+      }
+      t.set(ref, Object.fromEntries(Object.entries(add).map(([k, n]) => [k, FieldValue.increment(n)])), {merge:true});
+    });
+    const done = {};
+    try { return await TTS.readAloud(items, it => { const t = SP.cloudTier(it.name); done[t] = (done[t] || 0) + it.text.length; }); }
+    catch(e){
+      // give back whatever Google never read
+      const back = Object.fromEntries(Object.entries(add).map(([k, n]) => [k, FieldValue.increment(-(n - (done[k] || 0)))]));
+      await ref.set(back, {merge:true}).catch(() => {});
+      throw e;
+    }
+  }
+
+  /* ---------- the queue for the Android app ---------- */
+  const jobOut = doc => { const j = doc.data(); return {id:doc.id, kind:j.kind, title:j.title, bookId:j.bookId || null, pageId:j.pageId || null, status:j.status, error:j.error || null, at:millis(j.at), doneAt:millis(j.doneAt)}; };
+  async function listJobs(uid){
+    const q = await jobsCol(uid).orderBy('at', 'desc').limit(40).get();
+    const old = q.docs.filter(d => ['done', 'cancelled'].includes(d.data().status) && millis(d.data().doneAt) < Date.now() - 7 * 86400e3);
+    old.forEach(d => d.ref.delete().catch(() => {}));
+    return q.docs.filter(d => !old.includes(d)).map(jobOut);
+  }
+  async function dropJobs(uid, test){
+    const q = await jobsCol(uid).where('status', 'in', ['queued', 'making', 'failed']).get();
+    await Promise.all(q.docs.filter(d => test(d.data())).map(d => d.ref.delete()));
+  }
+  async function queue(uid, d){
+    let rec;
+    if (d.kind === 'quick'){
+      const bookId = String(d.bookId || 'inbox'), {pref, data} = await loadPage(uid, bookId, d.pageId);
+      if (!d.force){
+        // Quick audio only reads English; anything else needs an audio book, where the voices can be chosen
+        const {settings} = await state(uid), known = [...new Set(['en', ...settings.languages.map(l => l.code), 'fr', 'it', 'es', 'de', 'pt'])];
+        const text = SP.paragraphs(ungz(data.htmlGz)).map(p => p.t).join('\n').slice(0, 6000), lang = text.length < 60 ? 'en' : SP.detect(text, known, 'en');
+        if (lang !== 'en') return {notEnglish:true, language:SP.LANGS[lang].name, title:data.title};
+      }
+      rec = {kind:'quick', bookId, pageId:pref.id, title:data.title};
+    } else {
+      const {snap} = await getBook(uid, d.bookId);
+      if (!snap.data().pageCount) throw new X.UserError('That book has no pages yet.');
+      rec = {kind:'book', bookId:snap.id, title:snap.data().title, paidOk:!!d.paidOk};
+    }
+    await dropJobs(uid, j => j.kind === rec.kind && j.bookId === rec.bookId && (j.pageId || null) === (rec.pageId || null));
+    const ref = await jobsCol(uid).add(Object.assign(rec, {status:'queued', at:NOW()}));
+    return {ok:true, job:jobOut(await ref.get()), connected:!!(await state(uid)).phoneApp};
+  }
+  async function jobScript(uid, id){
+    const s = await jobsCol(uid).doc(String(id)).get();
+    if (!s.exists) throw new X.UserError('That’s no longer waiting to be made.');
+    const j = s.data();
+    if (j.kind === 'book') return (await bookScript(uid, j.bookId)).script;
+    const st = await state(uid), {pref, data} = await loadPage(uid, j.bookId, j.pageId);
+    const page = {id:pref.id, title:data.title, lang:'en', audio:{}, html:ungz(data.htmlGz)};
+    return SP.buildScript({title:data.title, audio:{}}, [page], st.settings, {phoneVoices:st.phoneVoices, quick:true});
+  }
+  async function jobStatus(uid, d){
+    const ref = jobsCol(uid).doc(String(d.id)), s = await ref.get();
+    if (!s.exists) return {gone:true};
+    const j = s.data(), status = ['queued', 'making', 'done', 'failed'].includes(d.status) ? d.status : 'failed';
+    await ref.update({status, error:status === 'failed' ? String(d.error || 'Something went wrong').slice(0, 300) : null, ...(status === 'done' ? {doneAt:NOW()} : {})});
+    if (status === 'done'){
+      const target = j.kind === 'book' ? booksCol(uid).doc(j.bookId) : pagesCol(uid, j.bookId).doc(j.pageId);
+      await target.update(j.kind === 'book' ? {lastMadeAt:NOW()} : {madeAt:NOW()}).catch(() => {});
+    }
+    return {ok:true};
+  }
+
+  /* ---------- settings ---------- */
+  const ref01 = (v, lo, hi, dflt) => { const n = Number(v); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : dflt; };
+  const refs = list => [...new Set((Array.isArray(list) ? list : []).map(cleanVoice).filter(Boolean))].slice(0, 500);
+  function cleanSettings(d){
+    const langs = [], seen = new Set();
+    for (const l of Array.isArray(d.languages) ? d.languages : []){
+      const L = l && SP.LANGS[l.code]; if (!L || seen.has(l.code)) continue; seen.add(l.code);
+      langs.push({code:l.code, locale:[L.locale, ...L.alt].includes(l.locale) ? l.locale : L.locale, speed:ref01(l.speed, .5, 2, 1), phone:cleanVoice(l.phone), cloud:cleanVoice(l.cloud)});
+    }
+    return {languages:langs, quickVoice:cleanVoice(d.quickVoice), starred:refs(d.starred), hidden:refs(d.hidden), shown:refs(d.shown),
+      names:(Array.isArray(d.names) ? d.names : []).slice(0, 200).map(n => ({v:cleanVoice(n && n.v), name:String(n && n.name || '').trim().slice(0, 40)})).filter(n => n.v && n.name), limit:ref01(d.limit, 0, 100, 0),
+      pron:(Array.isArray(d.pron) ? d.pron : []).slice(0, 300).map(p => ({from:String(p.from || '').trim().slice(0, 80), to:String(p.to || '').trim().slice(0, 120), lang:SP.LANGS[p.lang] ? p.lang : null})).filter(p => p.from && p.to)};
+  }
+  const appOut = a => a ? {device:a.device || 'Your phone', version:a.version || null, seenAt:millis(a.seenAt), voices:(a.voices || []).length} : null;
+
+  const audio = call({memory:'1GiB', timeoutSeconds:300}, async (d, user) => {
+    const uid = user.uid;
+    switch (d.action){
+      case 'settings': {
+        const [st, u] = await Promise.all([state(uid), usage(uid)]);
+        return {settings:st.settings, phoneVoices:st.phoneVoices, app:appOut(st.phoneApp), usage:u, langs:SP.LANGS};
+      }
+      case 'saveSettings': { const s = SP.audioSettings(cleanSettings(d.settings || {})); await settingsRef(uid).set({audio:s}, {merge:true}); return {settings:s}; }
+      case 'voices': return TTS.listVoices();
+      case 'usage': return usage(uid);
+      case 'count': {
+        // how much there is to read, and what it would cost
+        const {script} = await bookScript(uid, d.bookId), u = await usage(uid), q = TTS.quote(u.used, script.total.cloud);
+        return {total:script.total, pages:script.pages, chapters:script.chapters, files:script.files.length, usage:u, cost:{extra:q.extra, over:q.over, month:q.month}};
+      }
+      case 'script': {
+        const {book, script} = await bookScript(uid, d.bookId);
+        if (book.audio && book.audio.source !== 'cloud') throw new X.UserError('Books that use phone voices are made by the Android app.');
+        return {files:script.files, total:script.total};
+      }
+      case 'page': return onePage(uid, d.bookId, d.pageId);
+      case 'setPage': {
+        const {snap} = await getBook(uid, d.bookId), {pref, data} = await loadPage(uid, snap.id, d.pageId);
+        const paras = SP.paragraphs(ungz(data.htmlGz)), list = paras.map(() => ({}));
+        for (const m of Array.isArray(d.marks) ? d.marks : []) if (paras[m.i] && paras[m.i].h === m.h){
+          const o = {};
+          if (cleanVoice(m.voice)) o.voice = cleanVoice(m.voice);
+          if (m.skip != null) o.skip = !!m.skip;
+          if (m.gap != null && m.gap !== '') o.gap = ref01(m.gap, 0, 60, 0);
+          if (SP.LANGS[m.lang]) o.lang = m.lang;
+          list[m.i] = o;
+        }
+        await pref.update({audio:{voice:cleanVoice(d.voice), lang:SP.LANGS[d.lang] ? d.lang : null, marks:SP.packMarks(paras, list)}});
+        return onePage(uid, d.bookId, d.pageId);
+      }
+      case 'speak': { const r = await speak(uid, d.items, {paidOk:d.paidOk}); return {mp3:r.mp3.toString('base64'), starts:r.starts, ms:r.ms}; }
+      case 'made': { const {ref} = await getBook(uid, d.bookId); await ref.update({lastMadeAt:NOW()}); return bookOut(await ref.get()); }
+      case 'queue': return queue(uid, d);
+      case 'jobs': return listJobs(uid);
+      case 'cancel': { await jobsCol(uid).doc(String(d.id)).delete(); return {ok:true}; }
+      case 'pair': {
+        // a short-lived code that lets the Android app in; it can only be used once
+        const code = Array.from(crypto.randomBytes(8), b => CODE_LETTERS[b % CODE_LETTERS.length]).join('');
+        await pairCol().doc(code).set({uid, email:user.email, at:Date.now()});
+        const old = await pairCol().where('at', '<', Date.now() - PAIR_MINUTES * 60e3).limit(20).get();
+        await Promise.all(old.docs.map(x => x.ref.delete()));
+        return {code, minutes:PAIR_MINUTES};
+      }
+      case 'unpair': {
+        const {phoneApp} = await state(uid);
+        if (phoneApp && phoneApp.key) await keysCol().doc(phoneApp.key).delete().catch(() => {});
+        await settingsRef(uid).set({phoneApp:FieldValue.delete()}, {merge:true});
+        return {ok:true};
+      }
+      default: throw new X.UserError('Unknown audio action.');
+    }
+  });
+
+  /* ---------- what the Android app talks to: POST /api/app with its own key ---------- */
+  const app = onRequest({memory:'1GiB', timeoutSeconds:120}, async (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    const fail = (code, message, extra) => res.status(code).json(Object.assign({error:message}, extra));
+    if (req.method !== 'POST') return fail(405, 'This is for the StuSend Android app.');
+    const d = req.body || {};
+    try {
+      if (d.action === 'pair'){
+        const code = String(d.code || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+        const ref = pairCol().doc(code || 'none');
+        const p = await db.runTransaction(async t => { const s = await t.get(ref); if (!s.exists) return null; t.delete(ref); return s.data(); });
+        if (!p || p.at < Date.now() - PAIR_MINUTES * 60e3 || !isAllowed(p.email)) return fail(403, 'That code has run out. Tap Connect in StuSend’s Settings to get a new one.');
+        const {phoneApp} = await state(p.uid);
+        if (phoneApp && phoneApp.key) await keysCol().doc(phoneApp.key).delete().catch(() => {});
+        const key = crypto.randomBytes(32).toString('base64url'), id = keyHash(key), device = String(d.device || 'Your phone').slice(0, 60);
+        await keysCol().doc(id).set({uid:p.uid, email:p.email, kind:'app', device, at:NOW()});
+        await settingsRef(p.uid).set({phoneApp:{key:id, device, seenAt:NOW()}}, {merge:true});
+        return res.json({key, email:p.email});
+      }
+      const key = (/^Bearer (.+)$/.exec(req.get('authorization') || '') || [])[1];
+      const k = key ? await keysCol().doc(keyHash(key)).get() : null;
+      if (!k || !k.exists || k.data().kind !== 'app' || !isAllowed(k.data().email)) return fail(401, 'This phone is no longer connected. Tap Connect in StuSend’s Settings.');
+      const uid = k.data().uid;
+      switch (d.action){
+        case 'hello': {
+          // the app says which voices the phone has, so they can be chosen on the website
+          const voices = (Array.isArray(d.voices) ? d.voices : []).filter(v => v && v.name && SP.LANGS[SP.langOf(v.locale)]).slice(0, 600)
+            .map(v => ({name:String(v.name).slice(0, 120), locale:String(v.locale).slice(0, 12), network:!!v.network, quality:Number(v.quality) || 0}));
+          const upd = {seenAt:NOW(), version:String(d.version || '').slice(0, 20), device:String(d.device || k.data().device || 'Your phone').slice(0, 60)};
+          if (voices.length) upd.voices = voices;
+          await settingsRef(uid).set({phoneApp:upd}, {merge:true});
+          return res.json({ok:true, jobs:(await listJobs(uid)).filter(j => j.status !== 'done')});
+        }
+        case 'jobs': return res.json({jobs:(await listJobs(uid)).filter(j => j.status !== 'done')});
+        case 'script': return res.json(await jobScript(uid, d.id));
+        case 'speak': {
+          const j = await jobsCol(uid).doc(String(d.id)).get();
+          const r = await speak(uid, d.items, {paidOk:j.exists && !!j.data().paidOk});
+          return res.json({mp3:r.mp3.toString('base64'), starts:r.starts, ms:r.ms});
+        }
+        case 'status': return res.json(await jobStatus(uid, d));
+        case 'cancel': await jobsCol(uid).doc(String(d.id)).delete(); return res.json({ok:true});
+        case 'forget': {
+          await k.ref.delete(); const {phoneApp} = await state(uid);
+          if (phoneApp && phoneApp.key === k.id) await settingsRef(uid).set({phoneApp:FieldValue.delete()}, {merge:true});
+          return res.json({ok:true});
+        }
+        default: return fail(400, 'Unknown action.');
+      }
+    } catch(e){
+      if (e instanceof X.UserError) return fail(422, e.message);
+      console.error(e); return fail(500, `Something went wrong: ${e.message}`);
+    }
+  });
+
+  return {audio, app, listJobs, dropJobs};
+};

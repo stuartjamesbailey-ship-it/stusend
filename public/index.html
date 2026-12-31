@@ -14,8 +14,8 @@
 <link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
 :root{
-  --paper:#f4efe4; --card:#fffdf8; --ink:#1f2a2e; --muted:#6b6a63; --line:#e3dccb;
-  --accent:#d2691e; --accent-soft:#fbe9da; --ok:#2f6b3a; --ok-soft:#e1efe0; --err:#9b2a1f; --err-soft:#f8e1dc;
+  --paper:#f4efe4; --card:#fffdf8; --ink:#1f2a2e; --muted:#5e5d56; --line:#e3dccb;
+  --accent:#b9560f; --accent-soft:#fbe9da; --ok:#2f6b3a; --ok-soft:#e1efe0; --err:#9b2a1f; --err-soft:#f8e1dc;
   --r:14px; --serif:"Literata",Georgia,serif; --sans:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
 }
 *{box-sizing:border-box}
@@ -163,11 +163,107 @@ details.more[open] summary::before{content:"▾ "}
 .bmrow .bmtxt b{display:block;font-weight:600}
 .bmrow .bmtxt span{font-size:12.5px;color:var(--muted)}
 .bmrow select{font:inherit;border:1px solid var(--line);border-radius:9px;padding:6px 8px;background:#fff;max-width:100%}
-.spine.inbox{background:linear-gradient(180deg,#d2691e 0 8px,#e8a26a 8px);border-radius:6px}
+.spine.audio{background:linear-gradient(90deg,#7a3e10 0 6px,#b9560f 6px)}
+#toast{position:fixed;left:16px;right:16px;margin:0 auto;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateY(30px);opacity:0;pointer-events:none;z-index:60;background:var(--ink);color:#fff;border-radius:12px;padding:12px 15px;font-size:14px;display:flex;gap:12px;align-items:center;width:fit-content;box-shadow:0 6px 24px rgba(0,0,0,.25);transition:.2s}
+#toast.on{opacity:1;transform:none;pointer-events:auto}
+#toast button{border:0;background:none;color:#ffc79a;font-weight:600;padding:4px;cursor:pointer;white-space:nowrap}
+@media (prefers-reduced-motion:reduce){#toast,.chap .tog i{transition:none}}
 .bookbm{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px;font-size:13px;color:var(--muted)}
 .steps{margin:6px 0 0;padding-left:20px;font-size:14px}
 .steps li{margin:4px 0}
 a{color:var(--accent)}
+/* rows of small buttons */
+.actions.two .btn{padding:10px 8px;font-size:14px}
+.actions.grid{display:grid;grid-template-columns:1fr 1fr}
+.actions + .actions{margin-top:8px}
+.hrow{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.hrow h2{margin:0}
+.btns{display:flex;gap:6px;flex-wrap:wrap}
+.mini{display:flex;gap:4px;background:#efe9db;border-radius:9px;padding:3px}
+.mini button{border:0;background:none;border-radius:7px;padding:6px 10px;font-size:13px;font-weight:500;color:var(--muted);cursor:pointer}
+.mini button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.1)}
+/* pages */
+.plist{list-style:none;margin:6px 0 0;padding:0}
+.plist>li{border-top:1px solid var(--line);padding:12px 0}
+.plist>li:first-child{border-top:0}
+.pt{font-family:var(--serif);font-weight:600;font-size:16px;line-height:1.3;overflow-wrap:anywhere}
+.pt[data-act]{cursor:pointer}
+.ps{font-size:13px;color:var(--muted);overflow-wrap:anywhere}
+.pctl{display:flex;gap:5px;margin-top:8px;flex-wrap:wrap}
+.pctl .btn{padding:7px 10px;font-size:13px;min-height:36px;border-radius:9px}
+.btn.icon{padding:7px 0;width:38px;text-align:center}
+.tags{display:flex;gap:5px;flex-wrap:wrap;margin-top:5px}
+.tag{font-size:12px;border-radius:999px;padding:2px 9px;background:#efe9db;color:#4c4a43}
+.tag.ok{background:var(--ok-soft);color:#245430}.tag.err{background:var(--err-soft);color:var(--err)}.tag.wait{background:var(--accent-soft);color:#7a3e10}
+.queue{background:var(--accent-soft);color:#7a3e10;border-radius:12px;padding:11px 13px;margin:12px 0;font-size:14px}
+.queue ul{list-style:none;margin:6px 0 0;padding:0}
+.queue li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:4px 0}
+.queue li span{min-width:0;overflow-wrap:anywhere}
+.queue .btn{background:#fff}
+/* a book */
+.bookhead .hrow{align-items:flex-start;flex-wrap:nowrap}
+.typeseg{display:flex;gap:6px;margin-top:12px}
+.typeseg button{flex:1;border:1px solid var(--line);background:none;border-radius:10px;padding:11px 6px;cursor:pointer;font-weight:600;color:var(--muted)}
+.typeseg button.on{border-color:var(--ink);color:#fff;background:var(--ink)}
+.chap{border:1px solid var(--line);border-radius:12px;margin:10px 0;background:#fff}
+.chap>.ch{display:flex;align-items:center;gap:4px;padding:6px 6px 6px 4px}
+.chap .tog{flex:1;min-width:0;display:flex;align-items:center;gap:8px;background:none;border:0;text-align:left;padding:6px;cursor:pointer;min-height:44px}
+.chap .tog b{font-family:var(--serif);font-weight:600;font-size:16px;line-height:1.25;overflow-wrap:anywhere;display:block}
+.chap .tog i{font-style:normal;transition:transform .15s;color:var(--muted);flex:none;width:14px}
+.chap.shut .tog i{transform:rotate(-90deg)}
+.chap.shut .plist{display:none}
+.chap .plist{margin:0;padding:0 12px;border-top:1px solid var(--line)}
+.plist .row1{display:flex;gap:9px}
+.plist .num{font-family:var(--serif);color:var(--muted);width:20px;flex:none;text-align:right;padding-top:1px}
+.loose{margin-top:6px}
+.field{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
+.field:first-child{border-top:0}
+.field>span:first-child{min-width:0}
+.field label{display:block}
+.field small,.switch small{display:block;font-size:12.5px;color:var(--muted);font-weight:400}
+select.sel{font:inherit;font-size:15px;border:1px solid #d5ccb6;border-radius:9px;padding:8px;background:#fff;max-width:100%;min-width:0;min-height:40px}
+input.num{width:74px!important;padding:8px 10px!important;text-align:right;font-size:16px}
+.count{background:#f6f1e6;border-radius:11px;padding:11px 13px;font-size:14px;margin-top:12px}
+.count b{font-weight:600}
+.bar{height:8px;border-radius:4px;background:#e3dccb;overflow:hidden;margin:7px 0 4px}
+.bar>div{height:100%;background:var(--ok);border-radius:4px}
+.bar>div.hot{background:var(--accent)}
+/* paragraphs of an audio page */
+.para{border-top:1px solid var(--line);padding:12px 0}
+.para:first-child{border-top:0}
+.para .tx{font-family:var(--serif);font-size:15.5px;line-height:1.5;white-space:pre-line;overflow-wrap:anywhere}
+.para.h .tx{font-weight:600;font-size:17px}
+.para.skip .tx{color:#7d7b73;text-decoration:line-through;text-decoration-color:#c9c0aa}
+.para .pc{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;align-items:center}
+.para .pc .sel{flex:1 1 100%}
+.para .pc .sel.lang{flex:0 1 132px;margin-right:auto}
+.field.tall{display:block}.field.tall .sel{width:100%;margin-top:6px}
+.para .gap{display:flex;align-items:center;gap:5px;font-size:13px;color:var(--muted)}
+.para .gapline{margin-top:9px;font-size:12.5px;color:#7a3e10;background:var(--accent-soft);border-radius:8px;padding:5px 10px;text-align:center}
+.vrow{display:flex;align-items:center;gap:8px;border-top:1px solid var(--line);padding:8px 0}
+.vrow:first-child{border-top:0}
+.vrow .vn{flex:1;min-width:0;overflow-wrap:anywhere}
+.vrow .vn small{display:block;color:var(--muted);font-size:12.5px}
+.vrow.off .vn{opacity:.5}
+.star{font-size:19px;line-height:1;color:#a59d88}.star.on{color:var(--accent)}
+.vgroup{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:600;margin:14px 0 2px}
+.chk{display:flex;gap:10px;align-items:flex-start;border-top:1px solid var(--line);padding:10px 0;cursor:pointer}
+.chk:first-of-type{border-top:0}
+.chk input{width:20px;height:20px;accent-color:var(--accent);flex:none;margin-top:1px}
+.langs>.lang{border-top:1px solid var(--line);padding:12px 0}
+.langs>.lang:first-child{border-top:0;padding-top:0}
+.pron{display:grid;grid-template-columns:1fr 1fr auto;gap:6px;margin-top:8px}
+.pron input{min-width:0}
+.sticky{position:sticky;bottom:0;background:var(--card);padding:10px 0 calc(4px + env(safe-area-inset-bottom));margin-top:6px}
+/* settings open one at a time */
+details.set{padding:0}
+details.set>summary{list-style:none;cursor:pointer;padding:15px 16px;font-weight:600;display:flex;justify-content:space-between;align-items:center;gap:10px}
+details.set>summary::-webkit-details-marker{display:none}
+details.set>summary::after{content:"";width:8px;height:8px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(45deg) translateY(-2px);flex:none}
+details.set[open]>summary::after{transform:rotate(-135deg) translateY(-2px)}
+details.set>summary small{font-weight:400;color:var(--muted);font-size:13px;margin-left:auto}
+details.set>div{padding:0 16px 16px}
+.sheet .pick.danger b{color:var(--err)}
 </style>
 </head>
 <body>
@@ -181,8 +277,8 @@ a{color:var(--accent)}
     <div class="who" id="who"></div>
   </div>
   <nav class="tabs hidden" id="tabs">
-    <button data-tab="send" class="on">Send</button>
-    <button data-tab="history">History</button>
+    <button data-tab="pages" class="on">Pages</button>
+    <button data-tab="books">Books</button>
     <button data-tab="settings">Settings</button>
   </nav>
 </header>
@@ -191,14 +287,14 @@ a{color:var(--accent)}
   <!-- signed out -->
   <section id="v-signin" class="signin hidden">
     <img src="/icon.svg" width="72" height="72" alt="" style="border-radius:18px">
-    <h1>Send it to your Kindle</h1>
-    <p class="hint" style="font-size:14px;margin-bottom:20px">Links, pasted text and documents, tidied up for reading.</p>
+    <h1>Read it or hear it, away from the screen</h1>
+    <p class="hint" style="font-size:14px;margin-bottom:20px">Links, pasted text and documents, tidied up for your Kindle or your ears.</p>
     <button class="btn primary" id="signin">Sign in with Google</button>
     <div id="signin-msg"></div>
   </section>
 
-  <!-- send -->
-  <section id="v-send" class="hidden">
+  <!-- pages: bring something in, and everything saved -->
+  <section id="v-pages" class="hidden">
     <div id="setup-nudge" class="msg info hidden">Add your Kindle address and sending email details in <a href="#" data-goto="settings">Settings</a> before sending.</div>
     <div id="target" class="target hidden"><span>Adding pages to <b id="target-name"></b></span><button class="btn small" id="target-done">Done</button></div>
     <div class="card">
@@ -235,15 +331,19 @@ a{color:var(--accent)}
         <select id="ai-cmd" disabled></select>
       </div>
       <div class="actions three">
-        <button class="btn" id="preview">Preview</button>
+        <button class="btn" id="preview">Edit</button>
         <button class="btn" id="quick-book">Add to book</button>
-        <button class="btn primary" id="quick">Send now</button>
+        <button class="btn primary" id="quick">Send</button>
+      </div>
+      <div class="actions two">
+        <button class="btn ghost" id="quick-save">Save for later</button>
+        <button class="btn ghost" id="quick-audio">Quick audio</button>
       </div>
     </div>
     <div id="send-msg"></div>
 
     <div class="card hidden" id="pv">
-      <h2>Preview</h2>
+      <h2>Edit</h2>
       <label class="f" for="pv-title">Title</label>
       <input type="text" id="pv-title">
       <div id="pv-author-wrap">
@@ -262,9 +362,11 @@ a{color:var(--accent)}
         <p class="edhint" id="ed-hint"></p>
       </div>
       <div class="kindle" id="pv-kindle"><iframe id="pv-frame" sandbox="allow-same-origin" referrerpolicy="no-referrer" title="Preview"></iframe><div class="bar"></div></div>
-      <div class="actions" id="pv-new-actions">
-        <button class="btn" id="pv-book">Add to book</button>
+      <div class="actions grid" id="pv-new-actions">
         <button class="btn accent" id="pv-send">Send to Kindle</button>
+        <button class="btn" id="pv-book">Add to book</button>
+        <button class="btn" id="pv-keep">Save for later</button>
+        <button class="btn" id="pv-audio">Quick audio</button>
       </div>
       <div class="actions hidden" id="pv-page-actions">
         <button class="btn" id="pv-cancel">Cancel</button>
@@ -272,9 +374,20 @@ a{color:var(--accent)}
       </div>
     </div>
 
-    <div class="card" id="books-card">
-      <div class="row" style="justify-content:space-between"><h2 style="margin:0">Books</h2><button class="btn small ghost" id="book-new">+ New book</button></div>
+    <div id="queue"></div>
+    <div class="card">
+      <div class="hrow"><h2>Saved pages <span id="p-n"></span></h2>
+        <div class="btns"><div class="mini hidden" id="p-filter"><button data-pf="all">All</button><button data-pf="new">Not sent</button></div><button class="btn small ghost hidden" id="p-clear">Clear sent</button></div></div>
+      <ul class="plist" id="plist"><li class="hint">Loading…</li></ul>
+    </div>
+  </section>
+
+  <!-- books -->
+  <section id="v-books" class="hidden">
+    <div class="card">
+      <div class="hrow"><h2>Books</h2><button class="btn small" id="book-new">+ New book</button></div>
       <ul class="books" id="books"></ul>
+      <div id="books-msg"></div>
     </div>
   </section>
 
@@ -290,11 +403,11 @@ a{color:var(--accent)}
           <select id="ch-ai-cmd" disabled></select>
         </div>
         <button class="btn accent wide" data-ch="kindle">Send to Kindle</button>
-        <button class="btn wide" data-ch="inbox">Save to Inbox <span id="ch-inbox-n"></span></button>
+        <button class="btn wide" data-ch="inbox">Save to Pages <span id="ch-inbox-n"></span></button>
         <div class="ch-label" id="ch-books-label">Add to a book</div>
         <div id="ch-books"></div>
         <button class="btn ghost wide" data-ch="new">+ New book</button>
-        <button class="btn ghost wide" data-ch="preview">Preview and tidy it first</button>
+        <button class="btn ghost wide" data-ch="preview">Edit it first</button>
       </div>
       <div id="ch-msg"></div>
     </div>
@@ -302,53 +415,70 @@ a{color:var(--accent)}
 
   <!-- one book -->
   <section id="v-book" class="hidden">
-    <button class="back" id="book-back">‹ Back</button>
+    <button class="back" id="book-back">‹ Books</button>
     <div id="book-main">
       <div class="card bookhead">
-        <h1 id="bk-title"></h1>
+        <div class="hrow"><h1 id="bk-title"></h1><button class="btn small ghost icon" id="bk-menu" aria-label="More options for this book">⋯</button></div>
         <div class="meta" id="bk-meta"></div>
-        <div class="actions">
-          <button class="btn small ghost" id="bk-rename">Rename</button>
-          <button class="btn small ghost" id="bk-delete">Delete book</button>
-        </div>
-        <div class="bookbm" id="bk-bm"><span>Bookmarklet for this book:</span><a class="bmlink alt off" data-bm="thisbook" href="#">+ Book</a><button class="btn small ghost" data-copybm="thisbook">Copy</button></div>
+        <div class="typeseg" id="bk-type" role="group" aria-label="What this book is for"><button data-type="text">Text</button><button data-type="audio">Audio</button></div>
       </div>
       <div class="card">
-        <div class="row" style="justify-content:space-between"><h2 style="margin:0">Pages</h2><button class="btn small ghost" id="bk-add">+ Add pages</button></div>
-        <ul class="pages" id="bk-pages"></ul>
+        <div class="hrow"><h2>Pages</h2><div class="btns"><button class="btn small ghost" id="bk-chapter">+ Chapter</button><button class="btn small" id="bk-add">+ Pages</button></div></div>
+        <div id="bk-pages"></div>
       </div>
-      <div class="card">
-        <p class="hint" style="margin-top:0">Sent as one book. The first page is a contents page; tap a title on it to jump there.</p>
+      <!-- text books -->
+      <div class="card" id="bk-text">
+        <h2>Send as text</h2>
+        <label class="switch"><span>Contents page<small>The first page lists everything; tap a title to jump to it</small></span><input type="checkbox" id="bk-contents"><span class="tg"></span></label>
         <label class="switch"><span>Include pictures</span><input type="checkbox" id="bk-img"><span class="tg"></span></label>
         <button class="btn accent wide" id="bk-send" style="margin-top:12px">Send book to Kindle</button>
-        <div id="bk-msg"></div>
       </div>
+      <!-- audio books -->
+      <div class="card hidden" id="bk-audio">
+        <h2>Make as audio</h2>
+        <div class="seg" id="bk-source" style="margin:4px 0 2px"><button data-source="phone">Phone</button><button data-source="cloud">Cloud</button><button data-source="mixed">Mixed</button></div>
+        <p class="hint" id="bk-source-hint" style="margin-bottom:6px"></p>
+        <div class="field tall"><label for="bk-voice">Voice<small>For the whole book, unless a chapter, page or paragraph has its own</small></label><select class="sel" id="bk-voice"></select></div>
+        <div class="field"><span>Gap between paragraphs<small>In seconds</small></span><input type="text" inputmode="decimal" class="num" id="bk-gap"></div>
+        <label class="switch"><span>Read titles aloud</span><input type="checkbox" id="bk-titles"><span class="tg"></span></label>
+        <label class="switch"><span>One file for each chapter<small>Otherwise it’s one file, with a marker at every page</small></span><input type="checkbox" id="bk-split"><span class="tg"></span></label>
+        <div class="count" id="bk-count"></div>
+        <button class="btn accent wide" id="bk-make" style="margin-top:12px">Make and download</button>
+        <div id="bk-progress"></div>
+      </div>
+      <div id="bk-msg"></div>
     </div>
     <div id="book-editor"></div>
   </section>
 
-  <div class="modal hidden" id="modal"><div class="sheet" id="sheet"></div></div>
-
-  <!-- history -->
-  <section id="v-history" class="hidden">
-    <div class="card">
-      <div class="row" style="justify-content:space-between"><h2 style="margin:0">Sent</h2><div class="row"><button class="btn small ghost" id="hist-refresh">Refresh</button><button class="btn small ghost" id="hist-clear">Clear all</button></div></div>
-      <p class="hint" style="margin:6px 0 0">Articles and books you send are kept so you can open them again. Deleting one here removes the kept copy for good.</p>
-      <ul class="hist" id="hist"></ul>
+  <!-- one page of an audio book, paragraph by paragraph -->
+  <section id="v-apage" class="hidden">
+    <button class="back" id="ap-back">‹ Back to the book</button>
+    <div id="ap-main">
+      <div class="card bookhead">
+        <h1 id="ap-title"></h1>
+        <div class="meta" id="ap-meta"></div>
+        <div class="field tall" style="border:0;padding-bottom:4px"><label for="ap-voice">Voice for this page</label><select class="sel" id="ap-voice"></select></div>
+        <div class="field tall" style="border:0;padding-top:4px"><label for="ap-lang">Language</label><select class="sel" id="ap-lang"></select></div>
+        <div class="actions two"><button class="btn ghost" id="ap-text">Edit text</button></div>
+        <div id="ap-msg"></div>
+      </div>
+      <div class="card" id="ap-paras"></div>
     </div>
+    <div id="apage-editor"></div>
   </section>
+
+  <div class="modal hidden" id="modal"><div class="sheet" id="sheet"></div></div>
 
   <!-- settings -->
   <section id="v-settings" class="hidden">
-    <div class="card">
-      <h2>Your Kindle</h2>
+    <details class="card set"><summary>Your Kindle</summary><div>
       <label class="f" for="s-kindle">Send to Kindle email address</label>
       <input type="email" id="s-kindle" placeholder="yourname_abc123@kindle.com" autocapitalize="off">
       <p class="hint">Find it on Amazon: Account → Content Library → Devices → your Kindle. Or in the Kindle's own settings under Your Account.</p>
       <label class="switch"><span>Include pictures by default</span><input type="checkbox" id="s-img" checked><span class="tg"></span></label>
-    </div>
-    <div class="card">
-      <h2>Send from</h2>
+    </div></details>
+    <details class="card set"><summary>Sending email</summary><div>
       <label class="f" for="s-gmail">Email address (Gmail or GMX)</label>
       <input type="email" id="s-gmail" placeholder="you@gmx.com" autocapitalize="off">
       <label class="f" for="s-pass" id="s-pass-label">Password</label>
@@ -383,10 +513,31 @@ a{color:var(--accent)}
         <button class="btn ghost" id="s-test-k">Send test book</button>
       </div>
       <div id="s-msg"></div>
-    </div>
-    <div class="card">
-      <h2>AI with Gemini (optional)</h2>
-      <p class="hint" style="margin-top:0">Lets you tick <b>✨ Use AI</b> on the Send page (or use ✨ Gemini in the preview) to run a command on a page before it goes anywhere. It only happens when you choose it; ordinary sending never uses Gemini. The built-in <b>Tidy</b> command strips leftover clutter and mends broken paragraphs without rewriting anything.</p>
+    </div></details>
+    <details class="card set" id="set-voices"><summary>Voices and languages</summary><div>
+      <div id="s-voices-msg"></div>
+      <div class="langs" id="s-langs"><p class="hint">Loading…</p></div>
+      <div class="field"><span>Add a language</span><select class="sel" id="s-lang-add"></select></div>
+      <div class="field tall"><label for="s-quick">Quick audio voice<small>English, read by your phone</small></label><select class="sel" id="s-quick"></select></div>
+    </div></details>
+    <details class="card set" id="set-usage"><summary>Allowance and spending <small id="s-usage-sum"></small></summary><div>
+      <div id="s-usage"></div>
+      <div class="field" style="margin-top:8px"><span>Most to spend in a month<small>£0 means StuSend never goes past the free allowance</small></span><span style="display:flex;align-items:center;gap:5px;flex:none">£<input type="text" inputmode="decimal" class="num" id="s-limit"></span></div>
+      <p class="hint">This is StuSend’s own count of what it has asked Google to read. Costs are rough, as Google charges in dollars. The month starts and ends on US Pacific time, as Google’s does.</p>
+    </div></details>
+    <details class="card set" id="set-pron"><summary>Pronunciation</summary><div>
+      <p class="hint" style="margin-top:0">When a voice gets a name or place wrong, spell it the way it sounds. Only the audio changes; the text stays as it is.</p>
+      <div id="s-pron"></div>
+      <button class="btn small ghost" id="s-pron-add" style="margin-top:10px">+ Add a word</button>
+    </div></details>
+    <details class="card set" id="set-app"><summary>Android app <small id="s-app-sum"></small></summary><div id="s-app"></div></details>
+    <details class="card set" id="set-trash"><summary>Deleted pages and books</summary><div>
+      <p class="hint" style="margin-top:0">Anything you delete is kept for a week, in case you want it back.</p>
+      <button class="btn small ghost" id="s-trash-show">Restore deleted pages</button>
+      <div id="s-trash"></div>
+    </div></details>
+    <details class="card set"><summary>AI with Gemini</summary><div>
+      <p class="hint" style="margin-top:0">Lets you tick <b>✨ Use AI</b> on the Pages tab (or use ✨ Gemini while editing) to run a command on a page before it goes anywhere. It only happens when you choose it; ordinary sending never uses Gemini. The built-in <b>Tidy</b> command strips leftover clutter and mends broken paragraphs without rewriting anything.</p>
       <label class="f" for="s-gemini">Gemini API key</label>
       <input type="password" id="s-gemini" placeholder="AIza… or AQ.…" autocomplete="off" autocapitalize="off">
       <p class="hint" id="s-gemini-state"></p>
@@ -402,31 +553,30 @@ a{color:var(--accent)}
       <div id="s-gemini-msg"></div>
       <div id="s-feats-wrap">
         <label class="f" style="margin-top:16px">Your AI commands</label>
-        <p class="hint" style="margin-top:0">Your own instructions for Gemini. Pick one with “✨ Use AI” on the Send page, or from ✨ Gemini in the preview. For example, a vocabulary list for French and Italian articles.</p>
+        <p class="hint" style="margin-top:0">Your own instructions for Gemini. Pick one with “✨ Use AI” on the Pages tab, or from ✨ Gemini while editing. For example, a vocabulary list for French and Italian articles.</p>
         <ul class="feats" id="s-feats"></ul>
         <button class="btn small ghost" id="s-feat-add">+ Add AI command</button>
       </div>
-    </div>
-    <div class="card">
-      <h2>Bookmarklets</h2>
+    </div></details>
+    <details class="card set" id="set-bm"><summary>Bookmarklets</summary><div>
       <p class="hint" style="margin-top:0">Tap one while you're reading a page and it goes where you choose. They send the page exactly as your browser shows it, so sites that block StuSend can't get in the way, and articles you're logged in to work too.</p>
       <p class="hint"><b>On a computer:</b> drag a button to your bookmarks bar (Ctrl+Shift+B or ⌘+Shift+B shows the bar). <b>On a phone:</b> tap Copy, make any bookmark, then edit it and paste over its address.</p>
-      <div class="bmrow"><div class="bmtxt"><b>Send with StuSend</b><span>The one to use. Opens a small window asking where it should go: Kindle, Inbox, one of your books, or preview first.</span></div>
+      <div class="bmrow"><div class="bmtxt"><b>Send with StuSend</b><span>The one to use. Opens a small window asking where it should go: Kindle, Pages, one of your books, or edit it first.</span></div>
         <a class="bmlink" data-bm="choose" href="#">Send with StuSend</a><button class="btn small ghost" data-copybm="choose">Copy</button></div>
       <details class="more"><summary>One-click bookmarklets (skip the question)</summary>
       <div class="bmrow"><div class="bmtxt"><b>Straight to Kindle</b><span>Sends it; a small tab confirms and closes itself.</span></div>
         <a class="bmlink off" data-bm="kindle" href="#">→ Kindle</a><button class="btn small ghost" data-copybm="kindle">Copy</button></div>
-      <div class="bmrow"><div class="bmtxt"><b>Save to Inbox</b><span>Waits in your Inbox (top of the Books list) until you send it or move it to a book.</span></div>
-        <a class="bmlink alt off" data-bm="inbox" href="#">→ Inbox</a><button class="btn small ghost" data-copybm="inbox">Copy</button></div>
+      <div class="bmrow"><div class="bmtxt"><b>Save to Pages</b><span>Waits in your saved pages until you send it or add it to a book.</span></div>
+        <a class="bmlink alt off" data-bm="inbox" href="#">→ Pages</a><button class="btn small ghost" data-copybm="inbox">Copy</button></div>
       <div class="bmrow"><div class="bmtxt"><b>Add to a book</b><span>Goes straight into the book you pick here: <select id="bm-book-sel"></select></span></div>
         <a class="bmlink alt off" data-bm="book" href="#">→ Book</a><button class="btn small ghost" data-copybm="book">Copy</button></div>
-      <div class="bmrow"><div class="bmtxt"><b>Preview first</b><span>Opens StuSend with the page so you can tidy it, then choose.</span></div>
-        <a class="bmlink alt" data-bm="preview" href="#">Preview first</a><button class="btn small ghost" data-copybm="preview">Copy</button></div>
+      <div class="bmrow"><div class="bmtxt"><b>Edit first</b><span>Opens StuSend with the page so you can tidy it, then choose.</span></div>
+        <a class="bmlink alt" data-bm="preview" href="#">Edit first</a><button class="btn small ghost" data-copybm="preview">Copy</button></div>
       </details>
       <p class="hint"><b>Android Chrome:</b> name the bookmark something short like <i>kindle</i>; on an article, type that in the address bar and tap the bookmark when it's suggested. <b>iPhone:</b> works from Safari's bookmarks.</p>
-      <p class="hint">The one-click Kindle, Inbox and book bookmarklets carry a personal key so they work without signing in. If one ever ends up somewhere it shouldn't, <a href="#" id="bm-regen">replace them</a> and the old ones stop working.</p>
+      <p class="hint">The one-click Kindle, Pages and book bookmarklets carry a personal key so they work without signing in. If one ever ends up somewhere it shouldn't, <a href="#" id="bm-regen">replace them</a> and the old ones stop working.</p>
       <p class="hint">Android: add StuSend to your home screen (browser menu → Install app) and it also shows up in the Share menu.</p>
-    </div>
+    </div></details>
     <div class="card">
       <button class="btn ghost wide" id="signout">Sign out</button>
     </div>
@@ -448,24 +598,29 @@ const call = (name, data, timeout = 200000) => Fn.httpsCallable(fns, FN + name, 
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;'}[c]));
 const errText = e => (e && e.message || String(e)).replace(/^(FirebaseError|functions\/[\w-]+):?\s*/i, '');
+// some problems come with a link that fixes them
+const errHtml = e => esc(errText(e)) + (e && e.details && e.details.enable ? ` <a href="${esc(e.details.enable)}" target="_blank" rel="noopener">Switch it on</a>, then try again.` : '');
 const show = (el, cls, html) => { $(el).innerHTML = html ? `<div class="msg ${cls}">${html}</div>` : ''; };
 const busy = (btn, on, label) => { if (on){ btn.dataset.l = btn.innerHTML; btn.innerHTML = `<span class="spin"></span>${label || btn.textContent}`; btn.disabled = true; } else { btn.innerHTML = btn.dataset.l || btn.innerHTML; btn.disabled = false; } };
 const mb = n => n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
 
 let SETTINGS = null, SRC = 'url', FILE = null, PREP = null, PREP_REQ = null;
-let BOOKS = [], BOOK = null, TARGET = null;            // books list, the open book {book, pages}, book we're adding pages to
+let BOOKS = [], PAGES = [], JOBS = [], BOOK = null, TARGET = null;   // books, saved pages, audio in the queue, the open book {book, pages}, the book we're adding pages to
 let EDIT = {mode:'new'};                               // editor context: {mode:'new'} or {mode:'page', bookId, pageId}
 
 /* ---------- views ---------- */
+const TAB_OF = {pages:'pages', books:'books', book:'books', apage:'books', settings:'settings'};
+let VIEW = null;
 function view(v){
-  if (v !== 'book' && typeof closePageEditor === 'function') closePageEditor();
-  for (const s of ['signin', 'send', 'choose', 'book', 'history', 'settings']) $('v-' + s).classList.toggle('hidden', s !== v);
+  if (EDIT.mode === 'page' && EDIT.main && !['book', 'apage'].includes(v)) closePageEditor();
+  for (const s of ['signin', 'pages', 'choose', 'books', 'book', 'apage', 'settings']) $('v-' + s).classList.toggle('hidden', s !== v);
   if (v !== 'choose') document.body.classList.remove('choosing');
-  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === (v === 'book' ? 'send' : v)));
-  if (v === 'history') loadHistory();
+  document.querySelectorAll('#tabs button').forEach(b => { const on = b.dataset.tab === TAB_OF[v]; b.classList.toggle('on', on); on ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'); });
+  if (v === 'settings') loadAudio(VIEW !== 'settings').then(renderAudioSettings).catch(e => { $('s-langs').innerHTML = `<p class="hint">${errHtml(e)}</p>`; });
+  VIEW = v;
   window.scrollTo(0, 0);
 }
-document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => view(b.dataset.tab));
+document.querySelectorAll('#tabs button').forEach(b => b.onclick = async () => { if (arrangeTimer) settle(); if (apTimer) settleAP(); view(b.dataset.tab); if (b.dataset.tab !== 'settings') loadHome(); });
 document.addEventListener('click', e => { const g = e.target.closest('[data-goto]'); if (g){ e.preventDefault(); view(g.dataset.goto); } });
 
 function setSrc(s){
@@ -491,15 +646,18 @@ Au.onAuthStateChanged(auth, async u => {
   $('tabs').classList.toggle('hidden', !u);
   $('who').textContent = u ? u.email : '';
   if (!u) return view('signin');
-  view('send');
-  loadBooks(); loadKey();
+  view('pages');
+  loadHome(); loadKey();
   try { SETTINGS = await call('getSettings'); fillSettings(); }
   catch(e){ show('send-msg', 'err', esc(errText(e))); }
   handleIncoming();
 });
+// come back to the page after being elsewhere (the Android app, say) and see what's changed
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && auth.currentUser && ['pages', 'books'].includes(VIEW) && EDIT.mode === 'new') loadHome(); });
 
 /* ---------- incoming links (share target, bookmarklets) ---------- */
 function handleIncoming(){
+  if (location.hash === '#app'){ history.replaceState(null, '', location.pathname); return openSetting('set-app'); }
   const q = new URLSearchParams(location.search);
   if (![...q.keys()].length) return;
   const fromText = (q.get('text') || '').match(/https?:\/\/\S+/);
@@ -611,8 +769,12 @@ function renderPreview(){
   $('pv-meta').innerHTML = chips.map(c => `<span class="chip">${c}</span>`).join('');
   $('pv-tools').classList.toggle('hidden', isFile);
   $('ed-gemini').classList.toggle('hidden', isFile || !(SETTINGS && SETTINGS.hasGeminiKey));
-  $('pv-new-actions').classList.toggle('hidden', EDIT.mode !== 'new');
+  // a new page, or one from the Pages tab, can go anywhere; a page inside a book is just saved
+  const loose = EDIT.mode === 'new' || EDIT.bookId === 'inbox';
+  $('pv-new-actions').classList.toggle('hidden', !loose);
   $('pv-page-actions').classList.toggle('hidden', EDIT.mode === 'new');
+  $('pv-keep').classList.toggle('hidden', EDIT.mode !== 'new' || isFile);
+  $('pv-audio').classList.toggle('hidden', isFile);
   $('pv-book').classList.toggle('hidden', isFile);
   if (TARGET && EDIT.mode === 'new') $('pv-book').textContent = 'Add to ' + shortTitle(TARGET.title);
   else $('pv-book').textContent = 'Add to book';
@@ -655,7 +817,7 @@ function setMode(m, sync = true){
   MODE = m;
   $('ed-text').classList.toggle('on', m === 'text');
   $('ed-cut').classList.toggle('on', m === 'cut');
-  $('ed-hint').textContent = m ? HINTS[m] : (PREP && PREP.kind !== 'file' ? 'Use ✎ to fix the text or ✂ to tap away clutter before sending.' : '');
+  $('ed-hint').textContent = m ? HINTS[m] : (PREP && PREP.kind !== 'file' ? 'Use ✎ to fix the text or ✂ to tap away clutter before it goes anywhere.' : '');
   const d = fdoc(), b = fbody();
   if (!d || !b) return;
   b.contentEditable = m === 'text' ? 'true' : 'false';
@@ -802,7 +964,7 @@ async function runGemini(feature){
       $('ed-hint').innerHTML = `${name} added ${r.wordsAdded.toLocaleString('en-GB')} words at the ${r.placement}. ↶ Undo takes it out.`;
       const d = fdoc(); if (d && r.placement === 'end') d.scrollingElement.scrollTop = d.scrollingElement.scrollHeight;
     }
-  } catch(e){ $('ed-hint').textContent = ''; show('send-msg', 'err', esc(errText(e))); $('send-msg').scrollIntoView({block:'center'}); if (EDIT.mode === 'page') show('bk-msg', 'err', esc(errText(e))); }
+  } catch(e){ $('ed-hint').textContent = ''; show('send-msg', 'err', esc(errText(e))); $('send-msg').scrollIntoView({block:'center'}); if (EDIT.mode === 'page') $('ed-hint').textContent = errText(e); }
   busy(btn, false);
 }
 $('ed-undo').onclick = () => {
@@ -815,6 +977,7 @@ async function doPreview(given, thenSend){
   show('send-msg');
   let req = given;
   if (!req){ try { req = request(); } catch(e){ return show('send-msg', 'err', esc(e.message)); } }
+  if (EDIT.mode === 'page') closePageEditor();
   const b = $('preview'); busy(b, true, req.ai ? `${aiName(req.ai)}…` : req.captureId ? 'Reading the page…' : SRC === 'url' ? 'Fetching…' : 'Reading…');
   try {
     PREP = await call('prepare', req, 200000);
@@ -827,22 +990,25 @@ async function doPreview(given, thenSend){
   if (thenSend === 'send' && PREP) $('pv-send').click();
   if (thenSend === 'book' && PREP) $('pv-book').click();
 }
-$('preview').onclick = () => doPreview();
+$('preview').onclick = () => { if (EDIT.mode === 'page') closePageEditor(); doPreview(); };
 
-/* ---------- send ---------- */
+/* ---------- send, save, Quick audio: from the import box and from the editor ---------- */
 async function doSend(payload, btn){
   show('send-msg');
-  if (needsSetup()) { view('send'); return; }
+  if (needsSetup()) { view('pages'); return; }
   busy(btn, true, payload.ai ? `${aiName(payload.ai)}, then sending…` : 'Sending…');
   try {
-    const r = await call('send', payload, 320000);
+    let r;
+    if (EDIT.mode === 'page' && payload.prepared){ await saveEdits(); r = await call('books', {action:'sendPage', bookId:EDIT.bookId, pageId:EDIT.pageId, includeImages:payload.includeImages}, 320000); }
+    else r = await call('send', payload, 320000);
     const bits = [mb(r.bytes)];
-    if (r.images) bits.push(`${r.images} picture${r.images > 1 ? 's' : ''}`);
+    if (r.images) bits.push(plural(r.images, 'picture'));
     if (r.imagesFailed) bits.push(`${r.imagesFailed} couldn't be fetched`);
+    doneWith();
     show('send-msg', 'ok', `<b>Sent “${esc(r.title)}”</b><br>${bits.join(' · ')}. It should appear on your Kindle in a few minutes.`);
     $('send-msg').scrollIntoView({behavior:'smooth', block:'center'});
-  } catch(e){ show('send-msg', 'err', esc(errText(e))); }
-  busy(btn, false);
+  } catch(e){ show('send-msg', 'err', errHtml(e)); $('send-msg').scrollIntoView({block:'center'}); }
+  busy(btn, false); loadHome();
 }
 function preparedFromEditor(){
   syncEdits();
@@ -856,8 +1022,26 @@ $('pv-send').onclick = () => {
   setMode(null);
   doSend({prepared:preparedFromEditor(), includeImages:$('pv-img').checked}, $('pv-send'));
 };
-$('pv-book').onclick = () => { if (PREP && PREP.kind !== 'file'){ setMode(null); addToBook({prepared:preparedFromEditor()}, $('pv-book')); } };
-$('quick-book').onclick = () => { let req; try { req = request(); } catch(e){ return show('send-msg', 'err', esc(e.message)); } addToBook(req, $('quick-book')); };
+$('pv-book').onclick = async () => {
+  if (!PREP || PREP.kind === 'file') return;
+  setMode(null);
+  if (EDIT.mode === 'new') return addToBook({prepared:preparedFromEditor()}, $('pv-book'));
+  // already saved in Pages: save the edits, then move it
+  const where = await pickBook(); if (!where) return;
+  const b = $('pv-book'); busy(b, true, 'Adding…');
+  try { await saveEdits(); const r = await call('books', Object.assign({action:'movePages', bookId:'inbox', pageIds:[EDIT.pageId]}, where.bookId ? {toBookId:where.bookId} : where)); busy(b, false); doneWith(); loadHome(); toast(`Added to “${r.book.title}”.`, {text:'Open the book', go:() => openBook(r.book.id)}); }
+  catch(e){ busy(b, false); show('send-msg', 'err', errHtml(e)); }
+};
+$('pv-keep').onclick = () => { if (PREP && PREP.kind !== 'file'){ setMode(null); keepPage({prepared:preparedFromEditor()}, $('pv-keep')); } };
+$('pv-audio').onclick = () => { if (PREP && PREP.kind !== 'file'){ setMode(null); keepPage({prepared:preparedFromEditor()}, $('pv-audio'), id => quickAudio(id)); } };
+const asked = () => { try { return request(); } catch(e){ show('send-msg', 'err', esc(e.message)); return null; } };
+// what's in the box, or what's already open in the editor
+const importing = fn => () => { if (PREP && EDIT.mode === 'new' && PREP.kind !== 'file'){ setMode(null); return fn({prepared:preparedFromEditor()}); } if (EDIT.mode === 'page') closePageEditor(); const r = asked(); if (r) fn(r); };
+$('quick').onclick = importing(r => doSend(r, $('quick')));
+$('quick-book').onclick = importing(r => addToBook(r, $('quick-book')));
+$('quick-save').onclick = importing(r => keepPage(r, $('quick-save')));
+$('quick-audio').onclick = importing(r => keepPage(r, $('quick-audio'), id => quickAudio(id)));
+const quickSend = () => $('quick').click();
 
 /* ---------- the chooser window ---------- */
 let CH = null;   // {captureId, art (promise → prepared article)}
@@ -881,9 +1065,8 @@ function openChooser(captureId){
 }
 function renderChooserBooks(){
   if (!$('ch-books')) return;
-  const inbox = BOOKS.find(b => b.inbox);
-  $('ch-inbox-n').textContent = inbox && inbox.pageCount ? `${inbox.pageCount} waiting` : '';
-  const real = BOOKS.filter(b => !b.inbox);
+  $('ch-inbox-n').textContent = PAGES.length ? `${PAGES.length} there` : '';
+  const real = BOOKS;
   $('ch-books-label').classList.toggle('hidden', !real.length);
   $('ch-books').innerHTML = real.map(b => `<button class="btn wide" data-ch="book" data-id="${b.id}">${esc(b.title)} <span>${b.pageCount} page${b.pageCount === 1 ? '' : 's'}</span></button>`).join('');
 }
@@ -907,7 +1090,7 @@ $('v-choose').addEventListener('click', async e => {
       } catch(err){ busy(btn, false); return show('ch-msg', 'err', esc(errText(err))); }
       busy(btn, false);
     }
-    view('send'); setSrc('url'); PREP = a; PREP_REQ = {captureId:CH.captureId};
+    view('pages'); setSrc('url'); PREP = a; PREP_REQ = {captureId:CH.captureId};
     $('pv-img').checked = !SETTINGS || SETTINGS.defaultImages !== false;
     renderPreview();
     return;
@@ -916,11 +1099,7 @@ $('v-choose').addEventListener('click', async e => {
   let where = null;
   if (kind === 'inbox') where = {bookId:'inbox'};
   if (kind === 'book') where = {bookId:btn.dataset.id};
-  if (kind === 'new'){
-    const name = await ask({title:'Name the new book', input:true, value:'', ok:'Create', html:'<p class="hint" style="margin-top:0">Leave it blank for today’s date.</p>'});
-    if (name === null) return;
-    where = {newTitle:name};
-  }
+  if (kind === 'new'){ where = await nameBook(); if (!where) return; }
   busy(btn, true, kind === 'kindle' ? 'Sending…' : 'Adding…');
   try {
     const a = await CH.art;
@@ -946,14 +1125,18 @@ $('v-choose').addEventListener('click', async e => {
       r = await call('books', Object.assign({action:'addPage', prepared, force:true}, where), 150000);
     }
     busy(btn, false);
-    loadBooks();
-    chooserDone(r.book.inbox ? 'Saved to your Inbox' : `Added to “${esc(r.book.title)}”`, r.book.inbox ? `${r.book.pageCount} waiting there now.` : `${r.book.pageCount} page${r.book.pageCount === 1 ? '' : 's'} so far.`);
+    loadHome();
+    chooserDone(r.book.inbox ? 'Saved to your Pages' : `Added to “${esc(r.book.title)}”`, r.book.inbox ? `“${esc(a.title)}” is waiting there.` : `${r.book.pageCount} page${r.book.pageCount === 1 ? '' : 's'} so far.`);
   } catch(err){ busy(btn, false); show('ch-msg', 'err', esc(errText(err))); }
 });
 
-/* ---------- books ---------- */
+/* ---------- saved pages ---------- */
 const shortTitle = t => { t = String(t || ''); return t.length > 22 ? '“' + t.slice(0, 20) + '…”' : '“' + t + '”'; };
 const mins = w => `${Math.max(1, Math.round((w || 0) / 230))} min`;
+const plural = (n, w) => `${n.toLocaleString('en-GB')} ${w}${n === 1 ? '' : 's'}`;
+const day = t => new Date(t).toLocaleDateString('en-GB', {day:'numeric', month:'short'});
+const LANG_NAMES = {fr:'French', it:'Italian', es:'Spanish', de:'German', pt:'Portuguese', nl:'Dutch', sv:'Swedish', da:'Danish', no:'Norwegian', nb:'Norwegian', fi:'Finnish', pl:'Polish', cs:'Czech', tr:'Turkish', el:'Greek', ja:'Japanese'};
+const keep = {get:(k, d) => { try { return JSON.parse(localStorage.getItem('ss-' + k)) ?? d; } catch { return d; } }, set:(k, v) => { try { localStorage.setItem('ss-' + k, JSON.stringify(v)); } catch {} }};   // small conveniences only
 
 // a small bottom sheet: ask({title, html, input, value, ok, danger}) → value/true, or null if cancelled
 function ask({title, html = '', input = false, value = '', ok = 'OK', danger = false, cancel = 'Cancel'}){
@@ -961,6 +1144,7 @@ function ask({title, html = '', input = false, value = '', ok = 'OK', danger = f
     $('sheet').innerHTML = `<h3>${esc(title)}</h3>${html}${input ? `<input type="text" id="ask-in" value="${esc(value)}">` : ''}
       <div class="actions"><button class="btn ghost" id="ask-no">${esc(cancel)}</button>${ok ? `<button class="btn ${danger ? 'accent' : 'primary'}" id="ask-ok">${esc(ok)}</button>` : ''}</div>`;
     $('modal').classList.remove('hidden');
+    $('sheet').scrollTop = 0;
     const done = v => { $('modal').classList.add('hidden'); resolve(v); };
     $('ask-no').onclick = () => done(null);
     $('modal').onclick = e => { if (e.target === $('modal')) done(null); };
@@ -969,40 +1153,190 @@ function ask({title, html = '', input = false, value = '', ok = 'OK', danger = f
     if (input){ const i = $('ask-in'); i.focus(); i.select(); i.onkeydown = e => { if (e.key === 'Enter') $('ask-ok').click(); }; }
   });
 }
+// a sheet of choices: [[key, label, small print, danger]] → key or null
+const menu = (title, items, html = '') => ask({title, ok:null, html:html + items.filter(Boolean).map(([k, label, sub, danger]) => `<button class="pick${danger ? ' danger' : ''}" data-pick="${esc(k)}"><b>${esc(label)}</b>${sub ? `<span>${esc(sub)}</span>` : ''}</button>`).join('')});
 
-async function loadBooks(){
-  try { BOOKS = await call('books', {action:'list'}); } catch(e){ BOOKS = []; }
-  renderBooks(); renderBookmarklets(); renderChooserBooks();
+let homeLoad = null;
+async function loadHome(){
+  if (homeLoad) return homeLoad;
+  homeLoad = call('books', {action:'home'}, 300000).then(h => { BOOKS = h.books; PAGES = h.pages; JOBS = h.jobs; }).catch(e => { $('plist').innerHTML = `<li class="hint">${errHtml(e)}</li>`; throw e; }).finally(() => { homeLoad = null; });
+  try { await homeLoad; } catch { return; }
+  renderPages(); renderBooks(); renderQueue(); renderBookmarklets(); renderChooserBooks();
 }
+const waiting = () => JOBS.filter(j => j.status !== 'done');
+const jobFor = test => JOBS.find(j => j.status !== 'done' && test(j));
+const jobTag = j => !j ? '' : j.status === 'failed' ? `<span class="tag err">Couldn’t make the audio: ${esc(j.error || 'try again')}</span>` : `<span class="tag wait">${j.status === 'making' ? 'Your phone is making the audio' : 'Waiting for your phone'}</span>`;
+
+function renderPages(){
+  const sent = PAGES.filter(p => p.sentAt), filter = keep.get('pfilter', 'all');
+  $('p-n').textContent = PAGES.length ? `· ${PAGES.length}` : '';
+  $('p-filter').classList.toggle('hidden', !sent.length);
+  $('p-clear').classList.toggle('hidden', !sent.length);
+  document.querySelectorAll('[data-pf]').forEach(b => b.classList.toggle('on', b.dataset.pf === filter));
+  const list = filter === 'new' ? PAGES.filter(p => !p.sentAt) : PAGES;
+  $('plist').innerHTML = list.length ? list.map(p => {
+    const lang = LANG_NAMES[String(p.lang || '').slice(0, 2).toLowerCase()];
+    const tags = [p.sentAt ? `<span class="tag ok">Sent ${day(p.sentAt)}</span>` : '', p.madeAt ? `<span class="tag ok">Audio ${day(p.madeAt)}</span>` : '', p.sendError && !p.sentAt ? `<span class="tag err">Not sent: ${esc(p.sendError)}</span>` : '', jobTag(jobFor(j => j.kind === 'quick' && j.pageId === p.id))].join('');
+    return `<li data-p="${p.id}"><div class="pt" ${p.stub ? '' : 'data-act="edit"'}>${esc(p.title)}</div>
+      <div class="ps">${esc([p.siteName || p.author, lang, p.words ? mins(p.words) : null, p.stub ? `${String(p.format || 'file').toUpperCase()}, sent as it was and not kept` : null].filter(Boolean).join(' · '))}</div>
+      ${tags ? `<div class="tags">${tags}</div>` : ''}
+      <div class="pctl">${p.stub ? '' : `<button class="btn" data-act="send">Send</button><button class="btn ghost" data-act="audio">Quick audio</button><button class="btn ghost" data-act="book">Add to book</button>`}<button class="btn ghost icon" data-act="more" aria-label="More options for this page">⋯</button></div></li>`;
+  }).join('') : `<li class="hint">${PAGES.length ? 'Everything here has been sent.' : 'Nothing saved yet. Bring something in above, then send it, save it for later or add it to a book.'}</li>`;
+}
+document.querySelectorAll('[data-pf]').forEach(b => b.onclick = () => { keep.set('pfilter', b.dataset.pf); renderPages(); });
+$('p-clear').onclick = async () => {
+  const ids = PAGES.filter(p => p.sentAt).map(p => p.id);
+  if (!await ask({title:'Clear sent pages?', html:`<p class="hint" style="margin-top:0">${plural(ids.length, 'sent page')} will leave this list. They’re already on your Kindle, and you can restore them from Settings for a week.</p>`, ok:'Clear them'})) return;
+  PAGES = PAGES.filter(p => !p.sentAt); renderPages();
+  try { await call('books', {action:'deletePage', bookId:'inbox', pageIds:ids}); } catch(e){ show('send-msg', 'err', errHtml(e)); loadHome(); }
+};
+$('plist').addEventListener('click', async e => {
+  const b = e.target.closest('[data-act]'), li = e.target.closest('[data-p]'); if (!b || !li) return;
+  const p = PAGES.find(x => x.id === li.dataset.p), isBtn = b.classList.contains('btn'); if (!p) return;
+  let act = b.dataset.act;
+  if (act === 'more') act = await menu(p.title, [!p.stub && ['edit', 'Edit'], !p.stub && ['rename', 'Rename'], !p.stub && ['abook', 'Make an audio book from it', 'Choose voices, languages and gaps'], p.sourceUrl && ['link', 'Open the original'], ['del', 'Delete', 'You can restore it for a week', true]]);
+  if (!act) return;
+  show('send-msg');
+  try {
+    if (act === 'link') return void window.open(p.sourceUrl, '_blank', 'noopener');
+    if (act === 'rename'){ const t = await ask({title:'Rename page', input:true, value:p.title, ok:'Save'}); if (!t) return; p.title = t; renderPages(); await call('books', {action:'updatePage', bookId:'inbox', pageId:p.id, title:t}); return; }
+    if (act === 'del'){ PAGES = PAGES.filter(x => x !== p); renderPages(); await call('books', {action:'deletePage', bookId:'inbox', pageId:p.id}); return; }
+    if (act === 'abook') return audioBookFrom(p.id, p.title);
+    if (act === 'audio') return quickAudio(p.id, isBtn ? b : null);
+    if (act === 'send'){
+      if (needsSetup()) return window.scrollTo(0, 0);
+      busy(b, true, 'Sending…');
+      const r = await call('books', {action:'sendPage', bookId:'inbox', pageId:p.id}, 320000);
+      p.sentAt = Date.now(); p.sendError = null; renderPages();
+      return toast(`Sent “${r.title}”. It should reach your Kindle in a few minutes.`);
+    }
+    if (act === 'book'){
+      const where = await pickBook(); if (!where) return;
+      busy(b, true, 'Adding…');
+      const r = await call('books', Object.assign({action:'movePages', bookId:'inbox', pageIds:[p.id]}, where.bookId ? {toBookId:where.bookId} : where), 150000);
+      PAGES = PAGES.filter(x => x !== p); renderPages(); loadHome();
+      return toast(`Added to “${r.book.title}”.`, {text:'Open the book', go:() => openBook(r.book.id)});
+    }
+    if (act === 'edit'){
+      if (isBtn) busy(b, true, '');
+      const page = await call('books', {action:'getPage', bookId:'inbox', pageId:p.id});
+      if (isBtn) busy(b, false);
+      openPageEditor('inbox', page, null);
+    }
+  } catch(err){ if (isBtn) busy(b, false); show('send-msg', 'err', errHtml(err)); $('send-msg').scrollIntoView({block:'center'}); loadHome(); }
+});
+
+// a short message at the foot of the screen
+let toastTimer;
+function toast(text, link){
+  let t = $('toast'); if (!t){ t = document.createElement('div'); t.id = 'toast'; t.setAttribute('role', 'status'); document.body.appendChild(t); }
+  t.innerHTML = `<span>${esc(text)}</span>${link ? `<button>${esc(link.text)}</button>` : ''}`;
+  if (link) t.querySelector('button').onclick = () => { t.classList.remove('on'); link.go(); };
+  t.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('on'), link ? 7000 : 4500);
+}
+
+/* ---------- Quick audio and the queue for the phone ---------- */
+const APK = 'https://github.com/stuartjamesbailey-ship-it/stusend/releases/latest/download/StuSend-Audio.apk';
+const onAndroid = /Android/i.test(navigator.userAgent);
+const appLink = path => `intent://${path}#Intent;scheme=stusend;package=com.stusend.audio;S.browser_fallback_url=${encodeURIComponent(location.origin + '/#app')};end`;
+function renderQueue(){
+  const w = waiting();
+  $('queue').innerHTML = w.length ? `<div class="queue"><b>${w.some(j => j.status === 'making') ? 'Your phone is making audio' : `${plural(w.length, 'thing')} waiting for your phone to make`}</b>
+    <ul>${w.map(j => `<li><span>${esc(j.title)}${j.status === 'failed' ? ` <small>(didn’t work: ${esc(j.error || '')})</small>` : ''}</span><button class="btn small" data-cancel="${j.id}">Cancel</button></li>`).join('')}</ul>
+    ${onAndroid ? `<div class="btns" style="margin-top:6px"><a class="btn small" style="text-decoration:none" href="${esc(appLink('make'))}">Open StuSend Audio</a></div>` : '<p style="margin:6px 0 0">Open StuSend Audio on your phone to make them.</p>'}</div>` : '';
+}
+document.addEventListener('click', async e => {
+  const c = e.target.closest('[data-cancel]'); if (!c) return;
+  JOBS = JOBS.filter(j => j.id !== c.dataset.cancel); renderQueue(); renderPages();
+  await call('audio', {action:'cancel', id:c.dataset.cancel}).catch(() => {});
+  if (BOOK) refreshCount();
+});
+// after something has been queued: how to get it made
+async function queued(r, title){
+  JOBS = [r.job, ...JOBS.filter(j => j.id !== r.job.id && !(j.kind === r.job.kind && j.bookId === r.job.bookId && j.pageId === r.job.pageId))];
+  renderQueue(); renderPages();
+  if (!r.connected){
+    const go = await ask({title:'Waiting for your phone', html:`<p class="hint" style="margin-top:0">“${esc(title)}” is in the queue. Your phone’s voice needs the StuSend Audio app, which isn’t set up yet.</p>`, ok:'Set it up', cancel:'Later'});
+    if (go) openSetting('set-app');
+  } else if (onAndroid) location.href = appLink('make');
+  else toast('In the queue. Open StuSend Audio on your phone to make it.');
+}
+async function quickAudio(pageId, btn){
+  if (btn) busy(btn, true, 'Adding…');
+  try {
+    const r = await call('audio', {action:'queue', kind:'quick', pageId});
+    if (btn) busy(btn, false);
+    if (r.notEnglish){
+      const pick = await menu(`This looks like ${r.language}`, [['abook', 'Make an audio book instead', `It can use a ${r.language} voice`], ['force', 'Read it in the English voice anyway']], '<p class="hint" style="margin-top:0">Quick audio only reads English.</p>');
+      if (pick === 'abook') return audioBookFrom(pageId, r.title);
+      if (pick === 'force') return queued(await call('audio', {action:'queue', kind:'quick', pageId, force:true}), r.title);
+      return;
+    }
+    return queued(r, r.job.title);
+  } catch(e){ if (btn) busy(btn, false); show('send-msg', 'err', errHtml(e)); $('send-msg').scrollIntoView({block:'center'}); }
+}
+// a one-page audio book, where the voices and gaps can be chosen
+async function audioBookFrom(pageId, title){
+  try { const r = await call('books', {action:'movePages', bookId:'inbox', pageIds:[pageId], newTitle:title, newType:'audio'}); await loadHome(); openBook(r.book.id); }
+  catch(e){ show('send-msg', 'err', errHtml(e)); }
+}
+
+/* ---------- books ---------- */
 function renderBooks(){
   $('books').innerHTML = BOOKS.length ? BOOKS.map(b => `<li data-book="${b.id}">
-    <span class="spine${b.inbox ? ' inbox' : ''}"></span>
-    <div style="min-width:0"><div class="bt" data-open="${b.id}">${esc(b.title)}</div>
-      <div class="bs">${b.pageCount} page${b.pageCount === 1 ? '' : 's'}${b.words ? ' · ' + mins(b.words) : ''}${b.lastSentAt ? ' · sent ' + new Date(b.lastSentAt).toLocaleDateString('en-GB', {day:'numeric', month:'short'}) : ''}</div></div>
-    <div class="bbtn"><button class="btn small ghost" data-open="${b.id}">${b.inbox ? 'Open' : 'Edit'}</button></div>
-  </li>`).join('') : '<li class="hint">No books yet. Use “Add to book” on anything to start one, or save pages to your Inbox with the bookmarklet.</li>';
+    <span class="spine${b.type === 'audio' ? ' audio' : ''}"></span>
+    <div style="min-width:0;flex:1"><div class="bt" data-open="${b.id}">${esc(b.title)}</div>
+      <div class="bs">${[b.type === 'audio' ? 'Audio' : 'Text', plural(b.pageCount, 'page'), b.words ? (b.type === 'audio' ? listenTime(b.words * 6 / 900 * 60) : mins(b.words)) : null, b.type === 'audio' ? (b.lastMadeAt ? 'made ' + day(b.lastMadeAt) : null) : (b.lastSentAt ? 'sent ' + day(b.lastSentAt) : null)].filter(Boolean).join(' · ')}</div>${jobFor(j => j.kind === 'book' && j.bookId === b.id) ? `<div class="tags">${jobTag(jobFor(j => j.kind === 'book' && j.bookId === b.id))}</div>` : ''}</div>
+    <div class="bbtn"><button class="btn small ghost" data-open="${b.id}">Edit</button><button class="btn small ghost icon" data-bmenu="${b.id}" aria-label="More options for this book">⋯</button></div>
+  </li>`).join('') : '<li class="hint">No books yet. Start one here, or use “Add to book” on any page.</li>';
 }
-$('books').addEventListener('click', e => { const o = e.target.closest('[data-open]'); if (o) openBook(o.dataset.open); });
-$('book-new').onclick = async () => {
-  const title = await ask({title:'New book', input:true, value:'', ok:'Create', html:'<p class="hint" style="margin-top:0">Leave it blank for today’s date.</p>'});
-  if (title === null) return;
-  try { const b = await call('books', {action:'create', title:title || ''}); await loadBooks(); openBook(b.id); }
-  catch(e){ show('send-msg', 'err', esc(errText(e))); }
-};
+const listenTime = sec => { const m = Math.max(1, Math.round(sec / 60)); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} hr${m % 60 ? ` ${m % 60} min` : ''}`; };
+$('books').addEventListener('click', e => { const o = e.target.closest('[data-open]'), m = e.target.closest('[data-bmenu]'); if (m) bookMenu(BOOKS.find(b => b.id === m.dataset.bmenu)); else if (o) openBook(o.dataset.open); });
 
-// choose which book, or make a new one; returns {bookId} or {newTitle}, or null
+// name (and kind) for a new book → {newTitle, newType} or null
+async function nameBook(title = '', type = null){
+  const p = ask({title:'New book', ok:'Create', html:`<label class="f" for="nb-t">Name</label><input type="text" id="nb-t" value="${esc(title)}" placeholder="Leave blank for today’s date">
+    <div class="typeseg" id="nb-k"><button type="button" data-k="text" class="${type === 'audio' ? '' : 'on'}">Text</button><button type="button" data-k="audio" class="${type === 'audio' ? 'on' : ''}">Audio</button></div>`});
+  $('nb-k').onclick = e => { const b = e.target.closest('[data-k]'); if (b) $('nb-k').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); };
+  $('nb-t').focus();
+  if (!await p) return null;
+  return {newTitle:$('nb-t').value.trim(), newType:$('nb-k').querySelector('.on').dataset.k};
+}
+$('book-new').onclick = async () => {
+  const n = await nameBook(); if (!n) return;
+  try { const b = await call('books', {action:'create', title:n.newTitle, type:n.newType}); await loadHome(); openBook(b.id); }
+  catch(e){ show('books-msg', 'err', errHtml(e)); }
+};
+async function bookMenu(b){
+  if (!b) return;
+  const other = b.type === 'audio' ? 'text' : 'audio', inside = BOOK && BOOK.book.id === b.id && !$('v-book').classList.contains('hidden'), msg = inside ? 'bk-msg' : 'books-msg';
+  const act = await menu(b.title, [['rename', 'Rename'], ['dup', 'Duplicate'], ['conv', `Duplicate as ${other === 'audio' ? 'an audio' : 'a text'} book`, 'The copy can be changed without touching this one'], ['bm', 'Bookmarklet for this book', 'Adds pages to it as you browse'], ['del', 'Delete', 'You can restore it for a week', true]]);
+  try {
+    if (act === 'rename'){
+      const t = await ask({title:'Rename book', input:true, value:b.title, ok:'Save'}); if (!t) return;
+      const r = await call('books', {action:'rename', bookId:b.id, title:t}); if (inside){ BOOK.book = r; renderBook(); } if (TARGET && TARGET.id === b.id) setTarget({id:b.id, title:t}); loadHome();
+    } else if (act === 'dup' || act === 'conv'){
+      toast('Copying…');
+      const r = await call('books', {action:'duplicate', bookId:b.id, type:act === 'conv' ? other : undefined}, 300000);
+      await loadHome(); toast(`Made “${r.title}”.`, inside && act === 'dup' ? null : {text:'Open it', go:() => openBook(r.id)}); if (inside && act === 'conv') openBook(r.id);
+    } else if (act === 'bm'){
+      const href = KEY && bookmarklet({key:KEY, dest:'book:' + b.id});
+      await ask({title:'Bookmarklet', ok:null, cancel:'Close', html:`<p class="hint" style="margin-top:0">On a computer, drag this to your bookmarks bar. On a phone, copy it, then edit any bookmark and paste it over the address.</p><p><a class="bmlink" href="${esc(href || '#')}">+ ${esc(b.title.slice(0, 18))}</a> <button class="btn small ghost" id="bm-one">Copy</button></p>`});
+    } else if (act === 'del'){
+      if (!await ask({title:'Delete this book?', html:`<p class="hint" style="margin-top:0">“${esc(b.title)}” and its ${plural(b.pageCount, 'page')} will be deleted. You can restore it from Settings for a week.</p>`, ok:'Delete', danger:true})) return;
+      await call('books', {action:'delete', bookId:b.id}); if (TARGET && TARGET.id === b.id) setTarget(null); if (inside){ BOOK = null; view('books'); } loadHome();
+    }
+  } catch(e){ show(msg, 'err', errHtml(e)); }
+}
+document.addEventListener('click', async e => { if (e.target.id !== 'bm-one') return; const a = $('sheet').querySelector('.bmlink'); try { await navigator.clipboard.writeText(a.getAttribute('href')); e.target.textContent = 'Copied'; } catch { e.target.textContent = 'Copy failed'; } });
+
+// choose which book, or make a new one; returns {bookId} or {newTitle, newType}, or null
 async function pickBook(){
   if (TARGET) return {bookId:TARGET.id};
-  const inbox = BOOKS.find(b => b.inbox);
-  const list = `<button class="pick" data-pick="inbox"><b>Inbox</b><span>${inbox ? `${inbox.pageCount} waiting` : 'Somewhere to keep things until you decide'}</span></button>` +
-    BOOKS.filter(b => !b.inbox).map(b => `<button class="pick" data-pick="${b.id}"><b>${esc(b.title)}</b><span>${b.pageCount} page${b.pageCount === 1 ? '' : 's'}</span></button>`).join('');
-  const pick = await ask({title:'Add it where?', html:list + `<button class="pick" data-pick="__new"><b>+ New book</b><span>Starts a new one with this page</span></button>`, ok:null});
+  const pick = BOOKS.length ? await menu('Add it to which book?', [...BOOKS.map(b => [b.id, b.title, `${b.type === 'audio' ? 'Audio' : 'Text'} · ${plural(b.pageCount, 'page')}`]), ['__new', '+ New book', 'Starts a new one with this page']]) : '__new';
   if (!pick) return null;
-  if (pick !== '__new') return {bookId:pick};
-  const name = await ask({title:'Name the new book', input:true, value:'', ok:'Create', html:'<p class="hint" style="margin-top:0">Leave it blank for today’s date.</p>'});
-  return name === null ? null : {newTitle:name};
+  return pick === '__new' ? nameBook() : {bookId:pick};
 }
-
 async function addToBook(payload, btn){
   show('send-msg');
   const where = await pickBook(); if (!where) return;
@@ -1011,122 +1345,196 @@ async function addToBook(payload, btn){
     let r = await call('books', Object.assign({action:'addPage'}, payload, where), 250000);
     if (r.duplicate){
       busy(btn, false);
-      const again = await ask({title:'Already in this book', html:`<p class="hint" style="margin-top:0">“${esc(r.title)}” is already in it. Add it again?</p>`, ok:'Add again'});
-      if (!again) return;
+      if (!await ask({title:'Already in this book', html:`<p class="hint" style="margin-top:0">“${esc(r.title)}” is already in it. Add it again?</p>`, ok:'Add again'})) return;
       busy(btn, true, 'Adding…');
       r = await call('books', Object.assign({action:'addPage', force:true}, payload, where), 250000);
     }
-    await loadBooks();
-    const b = r.book;
-    show('send-msg', 'ok', `<b>Added to “${esc(b.title)}”</b><br>${b.pageCount} page${b.pageCount === 1 ? '' : 's'} so far. <a href="#" data-openbook="${b.id}">Open the book</a>`);
-    if (TARGET && TARGET.id === b.id) TARGET.title = b.title;
-  } catch(e){ show('send-msg', 'err', esc(errText(e))); }
+    loadHome(); doneWith();
+    toast(`Added to “${r.book.title}”: ${plural(r.book.pageCount, 'page')} now.`, {text:'Open the book', go:() => openBook(r.book.id)});
+  } catch(e){ show('send-msg', 'err', errHtml(e)); }
   busy(btn, false);
 }
-document.addEventListener('click', e => { const o = e.target.closest('[data-openbook]'); if (o){ e.preventDefault(); openBook(o.dataset.openbook); } });
-
-// adding pages to a particular book from the main screen
+// adding pages to a particular book from the Pages tab
 function setTarget(t){
   TARGET = t;
   $('target').classList.toggle('hidden', !t);
   if (t) $('target-name').textContent = t.title;
-  $('quick-book').textContent = t ? 'Add to book' : 'Add to book';
   if (PREP && EDIT.mode === 'new') $('pv-book').textContent = t ? 'Add to ' + shortTitle(t.title) : 'Add to book';
 }
 $('target-done').onclick = () => { const id = TARGET && TARGET.id; setTarget(null); if (id) openBook(id); };
 
+/* ---------- inside a book ---------- */
 async function openBook(id){
   closePageEditor();
+  if (MAKING && MAKING.bookId !== id) MAKING = null;
   view('book');
-  $('bk-title').textContent = (BOOKS.find(b => b.id === id) || {}).title || 'Loading…';
-  $('bk-pages').innerHTML = '<li class="hint"><span class="spin"></span>Loading…</li>';
-  show('bk-msg');
-  $('bk-img').checked = !SETTINGS || SETTINGS.defaultImages !== false;
-  try { BOOK = await call('books', {action:'pages', bookId:id}); renderBook(); }
-  catch(e){ $('bk-pages').innerHTML = `<li class="e">${esc(errText(e))}</li>`; }
+  const known = BOOKS.find(b => b.id === id);
+  BOOK = null;
+  $('bk-title').textContent = known ? known.title : 'Loading…'; $('bk-meta').innerHTML = '';
+  $('bk-pages').innerHTML = '<p class="hint"><span class="spin"></span>Loading…</p>';
+  show('bk-msg'); if (!MAKING) $('bk-progress').innerHTML = '';
+  ['bk-text', 'bk-audio'].forEach(x => $(x).classList.add('hidden'));
+  try { const b = await call('books', {action:'open', bookId:id}); BOOK = b; COUNT = null; renderBook(); if (b.book.type === 'audio'){ await loadAudio(); renderAudioOptions(); refreshCount(true); } }
+  catch(e){ $('bk-pages').innerHTML = `<p class="hint">${errHtml(e)}</p>`; }
 }
+const groups = () => { const {book, pages} = BOOK, ids = new Set(book.chapters.map(c => c.id)); return [{id:null, title:null, pages:pages.filter(p => !ids.has(p.chapterId))}, ...book.chapters.map(c => ({id:c.id, title:c.title, voice:c.voice, pages:pages.filter(p => p.chapterId === c.id)}))]; };
+const isAudio = () => BOOK && BOOK.book.type === 'audio';
+const sizeOf = list => { if (!isAudio()) { const w = list.reduce((a, p) => a + (p.words || 0), 0); return w ? mins(w) : null; } const s = COUNT ? list.reduce((a, p) => a + ((COUNT.pages[p.id] || {}).seconds || 0), 0) : 0; return s ? listenTime(s) : null; };
+const charsOf = list => isAudio() && COUNT ? list.reduce((a, p) => a + ((COUNT.pages[p.id] || {}).chars || 0), 0) : 0;
 function renderBook(){
-  const {book, pages} = BOOK;
-  const words = pages.reduce((a, p) => a + (p.words || 0), 0);
+  const {book, pages} = BOOK, audio = isAudio(), shut = new Set(keep.get('shut-' + book.id, []));
   $('bk-title').textContent = book.title;
-  $('bk-meta').innerHTML = [`${pages.length} page${pages.length === 1 ? '' : 's'}`, words ? `${words.toLocaleString('en-GB')} words` : null, words ? `about ${mins(words)}` : null,
-    book.lastSentAt ? 'last sent ' + new Date(book.lastSentAt).toLocaleDateString('en-GB', {day:'numeric', month:'short'}) : null].filter(Boolean).map(c => `<span class="chip">${c}</span>`).join('');
-  $('bk-pages').innerHTML = pages.length ? pages.map((p, i) => `<li>
-    <span class="num">${i + 1}</span>
-    <div style="min-width:0;flex:1"><div class="pt">${esc(p.title)}</div>
-      <div class="ps">${esc([p.siteName || p.author, p.words ? mins(p.words) : null].filter(Boolean).join(' · '))}</div>
-      <div class="pctl">
-        <button class="btn ghost" data-pg="up" data-i="${i}" ${i === 0 ? 'disabled' : ''} title="Move up">↑</button>
-        <button class="btn ghost" data-pg="down" data-i="${i}" ${i === pages.length - 1 ? 'disabled' : ''} title="Move down">↓</button>
-        ${book.inbox ? `<button class="btn ghost" data-pg="send" data-i="${i}">Send</button><button class="btn ghost" data-pg="move" data-i="${i}">Move to book</button>` : ''}
-        <button class="btn ghost" data-pg="rename" data-i="${i}">Rename</button>
-        <button class="btn ghost" data-pg="edit" data-i="${i}">Edit</button>
-        <button class="btn ghost" data-pg="del" data-i="${i}">Delete</button>
-      </div></div></li>`).join('') : '<li class="hint">No pages yet. Tap “+ Add pages”.</li>';
+  const words = pages.reduce((a, p) => a + (p.words || 0), 0);
+  $('bk-meta').innerHTML = [plural(pages.length, 'page'), book.chapters.length ? plural(book.chapters.length, 'chapter') : null, ...(audio ? [COUNT ? `about ${listenTime(COUNT.total.seconds)}` : null, COUNT ? `${COUNT.total.chars.toLocaleString('en-GB')} characters` : null, book.lastMadeAt ? 'made ' + day(book.lastMadeAt) : null]
+    : [words ? `${words.toLocaleString('en-GB')} words` : null, words ? `about ${mins(words)}` : null, book.lastSentAt ? 'sent ' + day(book.lastSentAt) : null])].filter(Boolean).map(c => `<span class="chip">${c}</span>`).join('');
+  document.querySelectorAll('#bk-type button').forEach(b => { b.classList.toggle('on', b.dataset.type === book.type); b.setAttribute('aria-pressed', b.dataset.type === book.type); });
+  let n = 0;
+  const gs = groups(), last = gs.length - 1;
+  const row = (p, g, gi, i) => { n++; const c = charsOf([p]); return `<li data-page="${p.id}"><div class="row1"><span class="num">${n}</span><div style="min-width:0;flex:1"><div class="pt" data-pg="edit">${esc(p.title)}</div>
+      <div class="ps">${esc([p.siteName || p.author, sizeOf([p]), c ? `${c.toLocaleString('en-GB')} chars` : null, audio && p.voice ? voiceLabel(p.voice) : null].filter(Boolean).join(' · '))}</div>
+      <div class="pctl"><button class="btn ghost icon" data-pg="up" ${gi === 0 && i === 0 ? 'disabled' : ''} aria-label="Move up">↑</button><button class="btn ghost icon" data-pg="down" ${gi === last && i === g.pages.length - 1 ? 'disabled' : ''} aria-label="Move down">↓</button>
+        <button class="btn" data-pg="edit">${audio ? 'Voices' : 'Edit'}</button><button class="btn ghost icon" data-pg="more" aria-label="More options for this page">⋯</button></div></div></div></li>`; };
+  $('bk-pages').innerHTML = (!pages.length && !book.chapters.length ? '<p class="hint">No pages yet. Tap “+ Pages” to add some of your saved pages, or bring in something new.</p>' : '') + gs.map((g, gi) => {
+    if (g.id === null) return g.pages.length ? `<ul class="plist loose">${g.pages.map((p, i) => row(p, g, gi, i)).join('')}</ul>` : '';
+    const chars = charsOf(g.pages);
+    return `<div class="chap${shut.has(g.id) ? ' shut' : ''}" data-ch-id="${g.id}"><div class="ch"><button class="tog" data-chact="fold" aria-expanded="${!shut.has(g.id)}"><i>▾</i><span style="min-width:0"><b>${esc(g.title)}</b><span class="ps">${[plural(g.pages.length, 'page'), sizeOf(g.pages), chars ? `${chars.toLocaleString('en-GB')} chars` : null, audio && g.voice ? voiceLabel(g.voice) : null].filter(Boolean).map(esc).join(' · ')}</span></span></button>
+      <button class="btn ghost icon small" data-chact="up" ${gi === 1 ? 'disabled' : ''} aria-label="Move chapter up">↑</button><button class="btn ghost icon small" data-chact="down" ${gi === last ? 'disabled' : ''} aria-label="Move chapter down">↓</button><button class="btn ghost icon small" data-chact="more" aria-label="More options for this chapter">⋯</button></div>
+      <ul class="plist">${g.pages.length ? g.pages.map((p, i) => row(p, g, gi, i)).join('') : '<li class="hint">Empty. Move pages here with their ⋯ menu.</li>'}</ul></div>`;
+  }).join('');
+  $('bk-text').classList.toggle('hidden', audio); $('bk-audio').classList.toggle('hidden', !audio);
+  $('bk-contents').checked = book.contents; $('bk-img').checked = book.includeImages != null ? book.includeImages : (!SETTINGS || SETTINGS.defaultImages !== false);
   $('bk-send').disabled = !pages.length;
-  $('bk-rename').classList.toggle('hidden', !!book.inbox);
-  $('bk-delete').textContent = book.inbox ? 'Empty Inbox' : 'Delete book';
-  $('bk-send').textContent = book.inbox ? 'Send everything as one book' : 'Send book to Kindle';
-  $('bk-bm').classList.toggle('hidden', !!book.inbox);
-  renderBookmarklets();
-  const inList = BOOKS.find(b => b.id === book.id);
-  if (inList){ inList.title = book.title; inList.pageCount = pages.length; inList.words = words; renderBooks(); }
 }
-let reorderTimer;
-$('bk-pages').addEventListener('click', async e => {
-  const btn = e.target.closest('[data-pg]'); if (!btn) return;
-  const i = +btn.dataset.i, pages = BOOK.pages, p = pages[i], bookId = BOOK.book.id;
-  const act = btn.dataset.pg;
-  try {
-    if (act === 'up' || act === 'down'){
-      const j = act === 'up' ? i - 1 : i + 1;
-      [pages[i], pages[j]] = [pages[j], pages[i]];
-      renderBook();
-      clearTimeout(reorderTimer);
-      reorderTimer = setTimeout(() => call('books', {action:'reorder', bookId, ids:BOOK.pages.map(x => x.id)}).catch(err => show('bk-msg', 'err', esc(errText(err)))), 700);
-    } else if (act === 'rename'){
-      const t = await ask({title:'Rename page', input:true, value:p.title, ok:'Save'});
-      if (!t) return;
-      p.title = t; renderBook();
-      await call('books', {action:'updatePage', bookId, pageId:p.id, title:t});
-    } else if (act === 'del'){
-      const ok = await ask({title:'Delete this page?', html:`<p class="hint" style="margin-top:0">“${esc(p.title)}” will be taken out of the book.</p>`, ok:'Delete', danger:true});
-      if (!ok) return;
-      pages.splice(i, 1); renderBook();
-      await call('books', {action:'deletePage', bookId, pageId:p.id});
-      loadBooks();
-    } else if (act === 'send'){
-      if (needsSetup()) return show('bk-msg', 'err', 'Add your Kindle and email details in Settings first.');
-      busy(btn, true, '');
-      const r = await call('books', {action:'sendPage', bookId, pageId:p.id}, 200000);
-      busy(btn, false);
-      const ok = await ask({title:'Sent to your Kindle', html:`<p class="hint" style="margin-top:0">“${esc(r.title)}” should arrive in a few minutes. Take it out of the Inbox?</p>`, ok:'Take it out', cancel:'Keep it'});
-      if (ok){ pages.splice(i, 1); renderBook(); await call('books', {action:'deletePage', bookId, pageId:p.id}); loadBooks(); }
-    } else if (act === 'move'){
-      const real = BOOKS.filter(b => !b.inbox);
-      const pick = await ask({title:'Move to which book?', html:real.map(b => `<button class="pick" data-pick="${b.id}"><b>${esc(b.title)}</b><span>${b.pageCount} page${b.pageCount === 1 ? '' : 's'}</span></button>`).join('') +
-        `<button class="pick" data-pick="__new"><b>+ New book</b><span>Starts a new one with this page</span></button>`, ok:null});
-      if (!pick) return;
-      let where = {toBookId:pick};
-      if (pick === '__new'){ const name = await ask({title:'Name the new book', input:true, value:'', ok:'Create', html:'<p class="hint" style="margin-top:0">Leave it blank for today’s date.</p>'}); if (name === null) return; where = {newTitle:name}; }
-      const r = await call('books', Object.assign({action:'movePage', bookId, pageId:p.id}, where));
-      pages.splice(i, 1); renderBook(); await loadBooks();
-      show('bk-msg', 'ok', `Moved to “${esc(r.book.title)}”. <a href="#" data-openbook="${r.book.id}">Open it</a>`);
-    } else if (act === 'edit'){
-      busy(btn, true, '');
-      const page = await call('books', {action:'getPage', bookId, pageId:p.id});
-      busy(btn, false);
-      openPageEditor(bookId, page);
-    }
-  } catch(err){ show('bk-msg', 'err', esc(errText(err))); }
-});
+$('bk-menu').onclick = () => BOOK && bookMenu(BOOK.book);
+$('book-back').onclick = () => { closePageEditor(); view('books'); loadHome(); };
 
-// edit a saved page with the same editor as the preview
-function openPageEditor(bookId, page){
-  EDIT = {mode:'page', bookId, pageId:page.id};
+// put the pages back into chapter order, show it, and save it a moment later
+let arrangeTimer = null, arrangeGo = null, arranging = Promise.resolve();
+function arranged(now){
+  BOOK.pages = groups().flatMap(g => g.pages.map(p => (p.chapterId = g.id, p)));
+  renderBook();
+  clearTimeout(arrangeTimer);
+  const id = BOOK.book.id, body = {action:'arrange', bookId:id, chapters:BOOK.book.chapters, pages:BOOK.pages.map(p => ({id:p.id, chapterId:p.chapterId || null}))};
+  const go = () => { arrangeTimer = null; return arranging = call('books', body).then(() => { if (isAudio()) refreshCount(); }).catch(e => show('bk-msg', 'err', errHtml(e))); };
+  arrangeGo = go;
+  if (now) return go();
+  arrangeTimer = setTimeout(go, 700);
+}
+const settle = async () => { if (arrangeTimer){ clearTimeout(arrangeTimer); await arrangeGo(); } await arranging; };
+function shift(p, dir){
+  const gs = groups(), gi = gs.findIndex(g => g.pages.includes(p)), g = gs[gi], i = g.pages.indexOf(p), j = i + dir;
+  if (j >= 0 && j < g.pages.length) [g.pages[i], g.pages[j]] = [g.pages[j], g.pages[i]];
+  else { const to = gs[gi + dir]; if (!to) return; g.pages.splice(i, 1); dir < 0 ? to.pages.push(p) : to.pages.unshift(p); }
+  gs.forEach(x => x.pages.forEach(q => q.chapterId = x.id));
+  BOOK.pages = gs.flatMap(x => x.pages);
+  arranged();
+}
+const newId = () => 'c' + Math.random().toString(36).slice(2, 9);
+$('bk-chapter').onclick = async () => {
+  const loose = groups()[0].pages;
+  const p = ask({title:'New chapter', ok:'Add', html:`<label class="f" for="nc-t">Name</label><input type="text" id="nc-t" placeholder="e.g. Getting there">${loose.length ? `<label class="f">Pages to put in it</label>${loose.map(x => `<label class="chk"><input type="checkbox" value="${x.id}"><span>${esc(x.title)}</span></label>`).join('')}` : ''}`});
+  $('nc-t').focus();
+  if (!await p) return;
+  const c = {id:newId(), title:$('nc-t').value.trim() || `Chapter ${BOOK.book.chapters.length + 1}`, voice:null}, ids = [...$('sheet').querySelectorAll('.chk input:checked')].map(x => x.value);
+  BOOK.book.chapters.push(c); BOOK.pages.forEach(x => { if (ids.includes(x.id)) x.chapterId = c.id; });
+  arranged();
+};
+$('bk-add').onclick = async () => {
+  const fresh = PAGES.filter(p => !p.stub), ch = BOOK.book.chapters;
+  const pick = ask({title:'Add pages', ok:fresh.length ? 'Add' : null, html:`<button class="pick add" data-pick="__import"><b>Bring in something new</b><span>A link, some text or a file</span></button>
+    ${ch.length ? `<div class="field" style="border:0"><span>Put them in</span><select class="sel" id="ad-ch"><option value="">No chapter</option>${ch.map(c => `<option value="${c.id}">${esc(c.title)}</option>`).join('')}</select></div>` : ''}
+    ${fresh.length ? `<label class="f">From your saved pages</label>${fresh.map(x => `<label class="chk"><input type="checkbox" value="${x.id}"><span>${esc(x.title)}<br><span class="ps">${esc([x.siteName, x.words ? mins(x.words) : null].filter(Boolean).join(' · '))}</span></span></label>`).join('')}` : '<p class="hint">You have no saved pages at the moment.</p>'}`});
+  const r = await pick; if (!r) return;
+  if (r === '__import'){ await settle(); setTarget({id:BOOK.book.id, title:BOOK.book.title}); return view('pages'); }
+  const ids = [...$('sheet').querySelectorAll('.chk input:checked')].map(x => x.value); if (!ids.length) return;
+  const to = $('ad-ch') ? $('ad-ch').value : '';
+  const b = $('bk-add'); busy(b, true, 'Adding…');
+  try { await settle(); await call('books', {action:'movePages', bookId:'inbox', pageIds:ids, toBookId:BOOK.book.id, chapterId:to || undefined}, 200000); await reopen(); loadHome(); }
+  catch(e){ show('bk-msg', 'err', errHtml(e)); }
+  busy(b, false);
+};
+async function reopen(){ const b = await call('books', {action:'open', bookId:BOOK.book.id}); BOOK = b; renderBook(); if (isAudio()) refreshCount(); }
+
+$('bk-pages').addEventListener('click', async e => {
+  const cb = e.target.closest('[data-chact]'), pb = e.target.closest('[data-pg]');
+  try {
+    if (cb) await chapterAct(cb.closest('[data-ch-id]').dataset.chId, cb.dataset.chact);
+    else if (pb) await pageAct(BOOK.pages.find(p => p.id === pb.closest('[data-page]').dataset.page), pb.dataset.pg, pb);
+  } catch(err){ show('bk-msg', 'err', errHtml(err)); $('bk-msg').scrollIntoView({block:'center'}); }
+});
+async function chapterAct(id, act){
+  const {book} = BOOK, chs = book.chapters, i = chs.findIndex(c => c.id === id), c = chs[i];
+  if (act === 'fold'){ const k = 'shut-' + book.id, s = new Set(keep.get(k, [])); s.has(id) ? s.delete(id) : s.add(id); keep.set(k, [...s]); return renderBook(); }
+  if (act === 'up' || act === 'down'){ const j = i + (act === 'up' ? -1 : 1); if (!chs[j]) return; [chs[i], chs[j]] = [chs[j], chs[i]]; return arranged(); }
+  act = await menu(c.title, [['rename', 'Rename'], isAudio() && ['voice', 'Voice for this chapter', c.voice ? voiceLabel(c.voice) : 'Same as the book'], ['ungroup', 'Remove chapter', 'Its pages stay in the book'], ['del', 'Delete chapter and its pages', 'The pages can be restored for a week', true]]);
+  if (act === 'rename'){ const t = await ask({title:'Rename chapter', input:true, value:c.title, ok:'Save'}); if (t){ c.title = t; arranged(); } }
+  if (act === 'voice'){ const v = await pickVoice({title:'Voice for this chapter', source:book.audio.source, none:'Same as the book'}); if (v !== undefined){ c.voice = v; arranged(); } }
+  if (act === 'ungroup'){ BOOK.pages.forEach(p => { if (p.chapterId === id) p.chapterId = null; }); chs.splice(i, 1); arranged(); }
+  if (act === 'del'){
+    const mine = BOOK.pages.filter(p => p.chapterId === id);
+    if (mine.length && !await ask({title:'Delete this chapter?', html:`<p class="hint" style="margin-top:0">“${esc(c.title)}” and its ${plural(mine.length, 'page')} will be deleted. The pages can be restored from Settings for a week.</p>`, ok:'Delete', danger:true})) return;
+    chs.splice(i, 1); BOOK.pages = BOOK.pages.filter(p => p.chapterId !== id); await arranged(true);
+    if (mine.length) await call('books', {action:'deletePage', bookId:book.id, pageIds:mine.map(p => p.id)});
+  }
+}
+async function pageAct(p, act, btn){
+  const {book} = BOOK;
+  if (act === 'up' || act === 'down') return shift(p, act === 'up' ? -1 : 1);
+  if (act === 'more') act = await menu(p.title, [isAudio() ? ['edit', 'Voices and gaps'] : null, ['text', 'Edit text'], ['rename', 'Rename'], book.chapters.length && ['chapter', 'Move to a chapter'], ['out', 'Remove page', 'Puts it back in your saved pages'], ['del', 'Delete page', 'You can restore it for a week', true]]);
+  if (!act) return;
+  if (act === 'edit' && isAudio()){ await settle(); return openAudioPage(p.id); }
+  if (act === 'edit' || act === 'text'){
+    if (btn.classList.contains('btn')) busy(btn, true, '');
+    try { const page = await call('books', {action:'getPage', bookId:book.id, pageId:p.id}); openPageEditor(book.id, page, $('book-editor'), $('book-main')); }
+    finally { if (btn.classList.contains('btn')) busy(btn, false); }
+    return;
+  }
+  if (act === 'rename'){ const t = await ask({title:'Rename page', input:true, value:p.title, ok:'Save'}); if (!t) return; p.title = t; renderBook(); await call('books', {action:'updatePage', bookId:book.id, pageId:p.id, title:t}); }
+  if (act === 'chapter'){ const c = await menu('Move to which chapter?', [...book.chapters.filter(x => x.id !== p.chapterId).map(x => [x.id, x.title]), p.chapterId && ['__none', 'No chapter', 'Goes at the start of the book']]); if (!c) return; BOOK.pages = [...BOOK.pages.filter(x => x !== p), p]; p.chapterId = c === '__none' ? null : c; arranged(); }
+  if (act === 'out' || act === 'del'){
+    BOOK.pages = BOOK.pages.filter(x => x !== p); renderBook(); await settle();
+    await call('books', act === 'out' ? {action:'movePages', bookId:book.id, pageIds:[p.id], toBookId:'inbox'} : {action:'deletePage', bookId:book.id, pageId:p.id});
+    toast(act === 'out' ? 'Back in your saved pages.' : 'Deleted. You can restore it from Settings for a week.');
+    loadHome(); if (isAudio()) refreshCount();
+  }
+}
+
+/* ---------- the book's options ---------- */
+async function setBook(change){
+  try { const b = await call('books', Object.assign({action:'set', bookId:BOOK.book.id}, change)); if (BOOK && BOOK.book.id === b.id) BOOK.book = Object.assign(b, {chapters:BOOK.book.chapters}); return b; }
+  catch(e){ show('bk-msg', 'err', errHtml(e)); }
+}
+document.querySelectorAll('#bk-type button').forEach(b => b.onclick = async () => {
+  if (!BOOK || BOOK.book.type === b.dataset.type) return;
+  BOOK.book.type = b.dataset.type; COUNT = null; renderBook(); show('bk-msg');
+  await setBook({type:b.dataset.type});
+  if (isAudio()){ await loadAudio(); renderAudioOptions(); refreshCount(true); }
+});
+$('bk-contents').onchange = () => { BOOK.book.contents = $('bk-contents').checked; setBook({contents:BOOK.book.contents}); };
+$('bk-img').onchange = () => { BOOK.book.includeImages = $('bk-img').checked; setBook({includeImages:BOOK.book.includeImages}); };
+$('bk-send').onclick = async () => {
+  show('bk-msg');
+  if (needsSetup()) return show('bk-msg', 'err', 'Add your Kindle and email details in Settings first.');
+  const btn = $('bk-send'); busy(btn, true, 'Making the book…');
+  try {
+    await settle();
+    const r = await call('books', {action:'send', bookId:BOOK.book.id, includeImages:$('bk-img').checked}, 320000);
+    const bits = [plural(r.pages, 'page'), mb(r.bytes)];
+    if (r.images) bits.push(plural(r.images, 'picture'));
+    if (r.imagesFailed) bits.push(`${r.imagesFailed} couldn't be fetched`);
+    show('bk-msg', 'ok', `<b>Sent “${esc(r.title)}”</b><br>${bits.join(' · ')}. It should appear on your Kindle in a few minutes.`);
+    BOOK.book.lastSentAt = Date.now(); renderBook(); loadHome();
+  } catch(e){ show('bk-msg', 'err', errHtml(e)); }
+  busy(btn, false);
+};
+
+/* ---------- editing a saved page's text, with the same editor as a new one ----------
+   bookId 'inbox' is the Pages tab, which edits in place; a book lends its own space (host) and hides the rest (main). */
+function openPageEditor(bookId, page, host, main, back){
+  EDIT = {mode:'page', bookId, pageId:page.id, main, back};
   PREP = page; PREP_REQ = null;
-  $('book-main').classList.add('hidden');
-  $('book-editor').appendChild($('pv'));
+  if (main) main.classList.add('hidden');
+  if (host) host.appendChild($('pv')); else $('send-msg').after($('pv'));
   $('pv-img').checked = true;
   renderPreview();
   $('pv').querySelector('h2').textContent = 'Edit page';
@@ -1134,125 +1542,462 @@ function openPageEditor(bookId, page){
 function closePageEditor(){
   if (EDIT.mode !== 'page') return;
   setMode(null);
+  const {main} = EDIT;
   EDIT = {mode:'new'}; PREP = null;
   $('pv').classList.add('hidden');
-  $('pv').querySelector('h2').textContent = 'Preview';
+  $('pv').querySelector('h2').textContent = 'Edit';
   $('send-msg').after($('pv'));
-  $('book-main').classList.remove('hidden');
+  if (main) main.classList.remove('hidden');
 }
-$('pv-cancel').onclick = () => { closePageEditor(); window.scrollTo(0, 0); };
+// finished with whatever was being imported or edited on the Pages tab
+function doneWith(){
+  if (EDIT.mode === 'page') return closePageEditor();
+  PREP = null; PREP_REQ = null; $('pv').classList.add('hidden');
+  $('url').value = ''; $('text').value = ''; $('text-title').value = '';
+  FILE = null; $('file').value = ''; $('drop').classList.remove('has'); $('drop-name').textContent = 'Choose a file'; $('drop-sub').textContent = 'PDF, Word (.docx), EPUB, text, Markdown or HTML · up to 15 MB';
+}
+async function saveEdits(){
+  setMode(null); syncEdits();
+  const r = await call('books', {action:'updatePage', bookId:EDIT.bookId, pageId:EDIT.pageId, title:$('pv-title').value.trim() || PREP.title, author:$('pv-author').value.trim(), html:PREP.html});
+  const list = EDIT.bookId === 'inbox' ? PAGES : BOOK ? BOOK.pages : [], i = list.findIndex(x => x.id === r.id); if (i >= 0) list[i] = r;
+  return r;
+}
+$('pv-cancel').onclick = () => { const {back} = EDIT; closePageEditor(); window.scrollTo(0, 0); if (back) back(false); };
 $('pv-save').onclick = async () => {
   if (EDIT.mode !== 'page') return;
-  setMode(null); syncEdits();
-  const btn = $('pv-save'); busy(btn, true, 'Saving…');
+  const btn = $('pv-save'), {bookId, back} = EDIT; busy(btn, true, 'Saving…');
   try {
-    const r = await call('books', {action:'updatePage', bookId:EDIT.bookId, pageId:EDIT.pageId, title:$('pv-title').value.trim() || PREP.title, author:$('pv-author').value.trim(), html:PREP.html});
-    const i = BOOK.pages.findIndex(x => x.id === r.id); if (i >= 0) BOOK.pages[i] = r;
-    busy(btn, false);
-    closePageEditor(); renderBook(); window.scrollTo(0, 0);
-    show('bk-msg', 'ok', 'Page saved.');
-  } catch(e){ busy(btn, false); show('bk-msg', 'err', esc(errText(e))); $('bk-msg').scrollIntoView({block:'center'}); }
+    await saveEdits(); busy(btn, false); closePageEditor(); window.scrollTo(0, 0);
+    if (bookId === 'inbox') renderPages(); else { renderBook(); if (isAudio()) refreshCount(); }
+    toast('Page saved.'); if (back) back(true);
+  } catch(e){ busy(btn, false); const m = bookId === 'inbox' ? 'send-msg' : 'bk-msg'; show(m, 'err', errHtml(e)); $('ed-hint').innerHTML = errHtml(e); }
 };
-
-$('book-back').onclick = () => { closePageEditor(); view('send'); };
-$('bk-add').onclick = () => { setTarget({id:BOOK.book.id, title:BOOK.book.title}); view('send'); };
-$('bk-rename').onclick = async () => {
-  const t = await ask({title:'Rename book', input:true, value:BOOK.book.title, ok:'Save'});
-  if (!t) return;
-  try { BOOK.book = await call('books', {action:'rename', bookId:BOOK.book.id, title:t}); renderBook(); if (TARGET && TARGET.id === BOOK.book.id) setTarget({id:BOOK.book.id, title:t}); }
-  catch(e){ show('bk-msg', 'err', esc(errText(e))); }
-};
-async function deleteBook(id, title){
-  const ok = id === 'inbox'
-    ? await ask({title:'Empty the Inbox?', html:'<p class="hint" style="margin-top:0">Everything in it will be deleted. Anything already sent stays on your Kindle.</p>', ok:'Empty it', danger:true})
-    : await ask({title:'Delete this book?', html:`<p class="hint" style="margin-top:0">“${esc(title)}” and all its pages will be deleted. Anything already sent stays on your Kindle.</p>`, ok:'Delete', danger:true});
-  if (!ok) return false;
-  await call('books', {action:'delete', bookId:id});
-  if (TARGET && TARGET.id === id) setTarget(null);
-  await loadBooks();
-  return true;
-}
-$('bk-delete').onclick = async () => {
-  try { if (await deleteBook(BOOK.book.id, BOOK.book.title)) view('send'); }
-  catch(e){ show('bk-msg', 'err', esc(errText(e))); }
-};
-$('bk-send').onclick = async () => {
-  show('bk-msg');
-  if (needsSetup()) return show('bk-msg', 'err', 'Add your Kindle and email details in Settings first.');
-  const btn = $('bk-send'); busy(btn, true, 'Making the book…');
-  try {
-    const r = await call('books', {action:'send', bookId:BOOK.book.id, includeImages:$('bk-img').checked}, 320000);
-    const bits = [`${r.pages} page${r.pages > 1 ? 's' : ''}`, mb(r.bytes)];
-    if (r.images) bits.push(`${r.images} picture${r.images > 1 ? 's' : ''}`);
-    if (r.imagesFailed) bits.push(`${r.imagesFailed} couldn't be fetched`);
-    show('bk-msg', 'ok', `<b>Sent “${esc(r.title)}”</b><br>${bits.join(' · ')}. It should appear on your Kindle in a few minutes.
-      <div class="actions"><button class="btn small ghost" id="bk-keep">Keep the book</button><button class="btn small ghost" id="bk-clear">Delete it now</button></div>`);
-    $('bk-keep').onclick = () => show('bk-msg', 'ok', `<b>Sent “${esc(r.title)}”</b><br>${bits.join(' · ')}.`);
-    $('bk-clear').onclick = async () => { try { await call('books', {action:'delete', bookId:BOOK.book.id}); if (TARGET && TARGET.id === BOOK.book.id) setTarget(null); await loadBooks(); view('send'); } catch(e){ show('bk-msg', 'err', esc(errText(e))); } };
-    BOOK.book.lastSentAt = Date.now(); renderBook(); loadBooks();
-  } catch(e){ show('bk-msg', 'err', esc(errText(e))); }
-  busy(btn, false);
-};
-async function quickSend(){
-  let req; try { req = request(); } catch(e){ return show('send-msg', 'err', esc(e.message)); }
-  doSend(req, $('quick'));
-}
-$('quick').onclick = quickSend;
-
-/* ---------- history ---------- */
-let HIST = [];
-async function loadHistory(){
-  $('hist').innerHTML = '<li class="hint"><span class="spin"></span>Loading…</li>';
-  try { HIST = await call('history', {action:'list'}); renderHistory(); }
-  catch(e){ $('hist').innerHTML = `<li class="e">${esc(errText(e))}</li>`; }
-}
-function renderHistory(){
-  if (!HIST.length){ $('hist').innerHTML = '<li class="hint">Nothing sent yet.</li>'; return; }
-  $('hist').innerHTML = HIST.map(h => {
-    const when = h.at ? new Date(h.at).toLocaleString('en-GB', {day:'numeric', month:'short', hour:'2-digit', minute:'2-digit'}) : '';
-    const src = /^https?:/.test(h.source || '') ? `<a href="${esc(h.source)}" target="_blank" rel="noopener">${esc(h.source.replace(/^https?:\/\/(www\.)?/, '').slice(0, 60))}</a>` : esc(h.source || '');
-    const extra = h.status === 'sent' ? [h.format && h.format.toUpperCase(), h.bytes && mb(h.bytes), h.images ? `${h.images} pics` : null].filter(Boolean).join(' · ') : '';
-    const btns = [];
-    if (h.kept === 'article') btns.push(`<button class="btn small ghost" data-h="open" data-id="${h.id}">Open</button>`);
-    else if (h.kept === 'book') btns.push(`<button class="btn small ghost" data-h="rebook" data-id="${h.id}">Make book again</button>`);
-    else if (/^https?:/.test(h.source || '')) btns.push(`<button class="btn small ghost" data-h="again" data-id="${h.id}">Again</button>`);
-    btns.push(`<button class="btn small ghost" data-h="del" data-id="${h.id}" title="Delete">Delete</button>`);
-    return `<li><span class="ic ${h.status}">${h.status === 'sent' ? '✓' : '!'}</span><div style="min-width:0;flex:1"><div class="t">${esc(h.title)}</div><div class="s">${when}${extra ? ' · ' + extra : ''}</div><div class="s">${src}</div>${h.error ? `<div class="e">${esc(h.error)}</div>` : ''}</div><div class="again">${btns.join('')}</div></li>`;
-  }).join('');
-}
-$('hist-refresh').onclick = loadHistory;
-$('hist-clear').onclick = async () => {
-  const ok = await ask({title:'Clear all history?', html:'<p class="hint" style="margin-top:0">Every entry and every kept copy will be deleted for good. Your books and anything on your Kindle aren’t affected.</p>', ok:'Clear it', danger:true});
-  if (!ok) return;
-  try { await call('history', {action:'clear'}); HIST = []; renderHistory(); } catch(e){ $('hist').insertAdjacentHTML('afterbegin', `<li class="e">${esc(errText(e))}</li>`); }
-};
-$('hist').addEventListener('click', async e => {
-  const b = e.target.closest('[data-h]'); if (!b) return;
-  if (e.target.closest('a')) return;
-  const h = HIST.find(x => x.id === b.dataset.id); if (!h) return;
-  try {
-    if (b.dataset.h === 'again'){ view('send'); setSrc('url'); $('url').value = h.source; doPreview(); }
-    else if (b.dataset.h === 'open'){
-      busy(b, true, '');
-      const art = await call('history', {action:'get', id:h.id});
-      busy(b, false);
-      view('send'); setSrc(art.sourceUrl ? 'url' : 'text'); if (art.sourceUrl) $('url').value = art.sourceUrl;
-      PREP = art; PREP_REQ = null;
-      $('pv-img').checked = !SETTINGS || SETTINGS.defaultImages !== false;
-      renderPreview();
-    } else if (b.dataset.h === 'rebook'){
-      busy(b, true, '');
-      const book = await call('history', {action:'rebook', id:h.id});
-      busy(b, false);
-      await loadBooks(); openBook(book.id);
-    } else if (b.dataset.h === 'del'){
-      const ok = await ask({title:'Delete this entry?', html:`<p class="hint" style="margin-top:0">“${esc(h.title)}”${h.kept ? ' and its kept copy' : ''} will be deleted for good.</p>`, ok:'Delete', danger:true});
-      if (!ok) return;
-      await call('history', {action:'delete', id:h.id});
-      HIST = HIST.filter(x => x.id !== h.id); renderHistory();
+/* Make sure what's on screen is a saved page, and say which one. A page that came from the same link is asked about first. */
+async function savedPage(payload){
+  if (EDIT.mode === 'page'){ await saveEdits(); return EDIT.pageId; }
+  let r = await call('books', Object.assign({action:'addPage', bookId:'inbox'}, payload), 250000);
+  if (r.duplicate){
+    const pick = await menu('Already in your saved pages', [['new', 'Replace it with this version'], ['both', 'Keep both'], ['old', 'Use the one that’s there']], `<p class="hint" style="margin-top:0">“${esc(r.title)}” came from the same link.</p>`);
+    if (!pick) return null;
+    if (pick === 'old') return r.pageId;
+    if (pick === 'both') r = await call('books', Object.assign({action:'addPage', bookId:'inbox', force:true}, payload), 250000);
+    else {
+      const a = payload.prepared || await call('prepare', payload, 200000);
+      await call('books', {action:'updatePage', bookId:'inbox', pageId:r.pageId, title:a.title, author:a.author || '', html:a.html});
     }
-  } catch(err){ busy(b, false); $('hist').insertAdjacentHTML('afterbegin', `<li class="e">${esc(errText(err))}</li>`); }
+  }
+  return r.pageId;
+}
+async function keepPage(payload, btn, then){
+  show('send-msg'); busy(btn, true, payload.ai ? `${aiName(payload.ai)}…` : 'Saving…');
+  try {
+    const id = await savedPage(payload); busy(btn, false);
+    if (!id) return;
+    doneWith(); await loadHome();
+    if (then) return then(id);
+    toast('Saved in your pages.');
+  } catch(e){ busy(btn, false); show('send-msg', 'err', errHtml(e)); $('send-msg').scrollIntoView({block:'center'}); }
+}
+
+/* ---------- voices ----------
+   A voice is "phone:<name>" or "cloud:<name>". AUDIO holds the audio settings, the phone's voices (as the Android app reported them) and the allowance. */
+let AUDIO = null, CLOUD = null, cloudErr = null, COUNT = null, MAKING = null, audioLoad = null;
+async function loadAudio(fresh){
+  if (AUDIO && !fresh) return AUDIO;
+  audioLoad = audioLoad || call('audio', {action:'settings'}).finally(() => { audioLoad = null; });
+  AUDIO = await audioLoad;
+  if (!CLOUD) loadCloudVoices();
+  return AUDIO;
+}
+let cloudLoad = null;
+function loadCloudVoices(again){
+  if (CLOUD && !again) return Promise.resolve(CLOUD);
+  cloudLoad = cloudLoad || call('audio', {action:'voices'}).then(v => { CLOUD = v; cloudErr = null; }).catch(e => { cloudErr = e; }).finally(() => { cloudLoad = null; if (AUDIO){ renderAudioSettings(); if (BOOK && isAudio()) renderAudioOptions(); } });
+  return cloudLoad;
+}
+const vEngine = r => String(r || '').split(':')[0], vName = r => String(r || '').slice(String(r || '').indexOf(':') + 1);
+const langCode = l => { l = String(l || '').slice(0, 2).toLowerCase(); return l === 'nb' ? 'no' : l; };
+const allVoices = () => [...(AUDIO.phoneVoices || []).map(v => ({ref:'phone:' + v.name, locale:v.locale, network:v.network, tier:'phone'})), ...(CLOUD || []).map(v => ({ref:'cloud:' + v.name, locale:v.locale, gender:v.gender, tier:v.tier, label:v.label}))];
+function voiceLabel(ref){
+  if (!ref) return '';
+  const own = AUDIO && (AUDIO.settings.names || []).find(n => n.v === ref); if (own) return own.name;
+  const n = vName(ref);
+  if (vEngine(ref) === 'cloud'){ const v = (CLOUD || []).find(x => x.name === n), m = /^[a-z]{2,3}-[A-Z]{2}-(.+?)-([^-]+)$/.exec(n); return v ? v.label : m ? m[2] : n; }
+  if (!n) return 'Phone’s own voice';
+  const m = /-x-([a-z0-9]+)/i.exec(n); return `Phone ${m ? m[1].toUpperCase() : n}`;
+}
+const voiceNote = v => [v.tier === 'phone' ? (v.network ? 'needs the internet' : 'works offline') : ({hd:'Natural', neural:'Neural', basic:'Basic'})[v.tier], v.gender, v.locale].filter(Boolean).join(' · ');
+const isStar = r => AUDIO.settings.starred.includes(r);
+// the phone's voices and Google's natural ones show unless you hide them; the older cloud voices are hidden unless you show them
+const isShown = v => AUDIO.settings.shown.includes(v.ref) || (!AUDIO.settings.hidden.includes(v.ref) && (v.tier === 'phone' || v.tier === 'hd'));
+const fits = (source, ref) => source === 'mixed' || vEngine(ref) === source;
+const langName = c => (AUDIO.langs[c] || {}).name || c;
+const langSet = c => AUDIO.settings.languages.find(l => l.code === c);
+function defaultRef(source, code){ const l = langSet(code); if (!l) return null; return source === 'cloud' ? l.cloud || `cloud:${l.locale}-Chirp3-HD-Kore` : l.phone || 'phone:'; }
+
+// the choices in a voice drop-down: what it falls back to, "Don't read this", your bookmarked voices, whatever's chosen now, then More
+function voiceOptions({source, value, none, code, skip}){
+  const langs = code ? [code] : AUDIO.settings.languages.map(l => l.code), here = v => langs.includes(langCode(v.locale)) && fits(source, v.ref);
+  const stars = allVoices().filter(v => here(v) && isStar(v.ref));
+  const opt = r => `<option value="${esc(r)}" ${r === value ? 'selected' : ''}>${esc(voiceLabel(r))}${source === 'mixed' ? (vEngine(r) === 'cloud' ? ' (cloud)' : ' (phone)') : ''}</option>`;
+  const extra = value && value !== '__skip' && !stars.some(v => v.ref === value) ? opt(value) : '';
+  return `<option value="" ${value ? '' : 'selected'}>${esc(none)}</option>${skip ? `<option value="__skip" ${value === '__skip' ? 'selected' : ''}>Don’t read this</option>` : ''}${extra}` +
+    (code ? (stars.length ? `<optgroup label="Bookmarked">${stars.map(v => opt(v.ref)).join('')}</optgroup>` : '') : langs.map(c => { const s = stars.filter(v => langCode(v.locale) === c); return s.length ? `<optgroup label="${esc(langName(c))}">${s.map(v => opt(v.ref)).join('')}</optgroup>` : ''; }).join('')) +
+    `<option value="__more">More voices…</option>`;
+}
+/* The full list, to choose one voice from → a ref, null for "none", or undefined if cancelled */
+async function pickVoice({title, source, code, none}){
+  await loadAudio(); if (source !== 'phone') await loadCloudVoices();
+  const langs = AUDIO.settings.languages.filter(l => !code || l.code === code);
+  const body = langs.map(l => {
+    const list = allVoices().filter(v => langCode(v.locale) === l.code && fits(source, v.ref) && (isStar(v.ref) || (isShown(v) && (v.locale === l.locale || v.tier === 'phone'))));
+    list.sort((a, b) => isStar(b.ref) - isStar(a.ref) || (a.locale === l.locale ? 0 : 1) - (b.locale === l.locale ? 0 : 1));
+    return `<div class="vgroup">${esc(langName(l.code))}</div>` + (list.map(v => `<div class="vrow"><span class="vn">${isStar(v.ref) ? '★ ' : ''}${esc(voiceLabel(v.ref))}<small>${esc(voiceNote(v))}</small></span>${v.tier !== 'phone' ? `<button class="btn small ghost icon" type="button" data-hear="${esc(v.ref)}" aria-label="Play a sample">▶</button>` : ''}<button class="btn small" type="button" data-pick="${esc(v.ref)}">Use</button></div>`).join('') || `<p class="hint">${source === 'phone' ? 'No phone voices yet. They appear here once the Android app is connected.' : 'None shown. You can show more in Settings.'}</p>`);
+  }).join('');
+  const r = await ask({title, ok:null, html:(none ? `<button class="pick" type="button" data-pick="__none"><b>${esc(none)}</b></button>` : '') + (source !== 'phone' && cloudErr ? `<div class="msg err">${errHtml(cloudErr)}</div>` : '') + body});
+  return !r ? undefined : r === '__none' ? null : r;
+}
+
+// play a cloud voice (this uses a few characters of the allowance)
+const SAMPLES = {en:'Good evening. The last train to Rugby leaves at ten past nine.', fr:'Bonsoir. Le dernier train part à neuf heures dix.', it:'Buonasera. L’ultimo treno parte alle nove e dieci.', es:'Buenas tardes. El último tren sale a las nueve y diez.', de:'Guten Abend. Der letzte Zug fährt um zehn nach neun.', pt:'Boa noite. O último comboio parte às nove e dez.', nl:'Goedenavond. De laatste trein vertrekt om tien over negen.'};
+let player = null;
+const samples = new Map();
+async function hear(ref, text, speed, btn){
+  if (player && !player.paused){ player.pause(); if (player.btn === btn){ btn.textContent = '▶'; return; } if (player.btn) player.btn.textContent = '▶'; }
+  const k = [ref, text, speed].join('|');
+  btn.innerHTML = '<span class="spin" style="margin:0"></span>';
+  try {
+    if (!samples.has(k)){ const r = await call('audio', {action:'speak', items:[{name:vName(ref), text, speed}]}, 100000); samples.set(k, URL.createObjectURL(new Blob([b64(r.mp3)], {type:'audio/mpeg'}))); }
+    player = new Audio(samples.get(k)); player.btn = btn; btn.textContent = '■';
+    player.onended = () => { btn.textContent = '▶'; };
+    await player.play();
+  } catch(e){ btn.textContent = '▶'; toast(errText(e)); }
+}
+document.addEventListener('click', e => { const b = e.target.closest('[data-hear]'); if (!b) return; const ref = b.dataset.hear, c = langCode(vName(ref)); hear(ref, SAMPLES[c] || SAMPLES.en, (langSet(c) || {}).speed || 1, b); });
+const b64 = s => { const bin = atob(s), out = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i); return out; };
+
+/* ---------- an audio book's options ---------- */
+const SOURCE_HINTS = {phone:'Your phone’s own voices: free, with no limit. The StuSend Audio app makes the file.', cloud:'Google’s voices, made here and downloaded. They use your monthly allowance.', mixed:'Your phone’s voices, with cloud voices wherever you choose one. The StuSend Audio app makes the file.'};
+const num = v => { const n = parseFloat(String(v).replace(',', '.')); return Number.isFinite(n) ? n : null; };
+function renderAudioOptions(){
+  if (!BOOK || !isAudio() || !AUDIO) return;
+  const a = BOOK.book.audio;
+  document.querySelectorAll('#bk-source button').forEach(b => { b.classList.toggle('on', b.dataset.source === a.source); b.setAttribute('aria-pressed', b.dataset.source === a.source); });
+  $('bk-source-hint').textContent = SOURCE_HINTS[a.source];
+  $('bk-voice').innerHTML = voiceOptions({source:a.source, value:a.voice && fits(a.source, a.voice) ? a.voice : null, none:'Your defaults'});
+  if (document.activeElement !== $('bk-gap')) $('bk-gap').value = a.gap;
+  $('bk-titles').checked = a.titles; $('bk-split').checked = a.split;
+  renderCount();
+}
+function renderCount(){
+  const a = BOOK.book.audio, cloud = a.source === 'cloud', job = jobFor(j => j.kind === 'book' && j.bookId === BOOK.book.id);
+  $('bk-make').textContent = cloud ? 'Make and download' : job ? 'Queue it again' : 'Make on my phone';
+  $('bk-make').disabled = !BOOK.pages.length || !!MAKING;
+  if (!COUNT){ $('bk-count').innerHTML = BOOK.pages.length ? '<span class="spin"></span>Counting…' : 'Nothing to read yet.'; return; }
+  const t = COUNT.total, c = COUNT.cost, free = freeLeft(COUNT.usage, t.cloud), f = n => n.toLocaleString('en-GB');
+  $('bk-count').innerHTML = `<b>About ${listenTime(t.seconds)}</b> · ${f(t.chars)} characters${t.cloudChars ? `<br>${t.phone ? `${f(t.phone)} by your phone, free<br>` : ''}${f(t.cloudChars)} by cloud voices. ` + (c.over > 0
+    ? (AUDIO.settings.limit > 0 ? `<b>That’s ${f(c.over)} more than your free allowance, so it would cost about ${gbp(c.extra)}.</b>` : `<b>That’s ${f(c.over)} more than your free allowance.</b>`) : `Free, with ${f(free)} left this month.`) : t.chars ? '<br>Free, as your phone does the reading.' : ''}${job ? `<div class="tags">${jobTag(job)}</div>` : ''}`;
+}
+const gbp = n => n > 0 && n < .01 ? '1p' : n < 1 ? `${Math.max(1, Math.round(n * 100))}p` : '£' + n.toFixed(2);
+// what's left of the allowance for the kinds of voice this uses
+const freeLeft = (u, cloud) => Math.min(...(Object.keys(cloud).length ? Object.keys(cloud) : ['hd']).map(t => Math.max(0, u.tiers[t].free - u.used[t])));
+let countTimer = null, countRun = 0;
+function refreshCount(now){
+  clearTimeout(countTimer);
+  countTimer = setTimeout(async () => {
+    if (!BOOK || !isAudio()) return;
+    const id = BOOK.book.id, run = ++countRun;
+    if (!BOOK.pages.length){ COUNT = null; return renderCount(); }
+    try { const c = await call('audio', {action:'count', bookId:id}); if (run !== countRun || !BOOK || BOOK.book.id !== id) return; COUNT = c; AUDIO.usage = c.usage; renderBook(); renderAudioOptions(); }
+    catch(e){ if (run === countRun) $('bk-count').innerHTML = errHtml(e); }
+  }, now ? 0 : 500);
+}
+async function setAudio(change){ Object.assign(BOOK.book.audio, change); renderAudioOptions(); await setBook({audio:change}); refreshCount(true); }
+document.querySelectorAll('#bk-source button').forEach(b => b.onclick = () => setAudio({source:b.dataset.source}));
+$('bk-titles').onchange = () => setAudio({titles:$('bk-titles').checked});
+$('bk-split').onchange = () => setAudio({split:$('bk-split').checked});
+$('bk-gap').onchange = () => setAudio({gap:Math.min(30, Math.max(0, num($('bk-gap').value) ?? .6))});
+$('bk-voice').onchange = async () => {
+  let v = $('bk-voice').value || null;
+  if (v === '__more'){ v = await pickVoice({title:'Voice for the book', source:BOOK.book.audio.source, none:'Your defaults'}); if (v === undefined) return renderAudioOptions(); }
+  setAudio({voice:v});
+};
+
+/* ---------- making a cloud audio book, here in the browser ----------
+   The book is asked for in small pieces, which are joined into one MP3 with chapter markers. Pieces are remembered on this device
+   for a week, so trying again after a hiccup, or after changing one page, doesn't use the allowance twice for the same words.   */
+const cache = {
+  open:() => new Promise((ok, no) => { const r = indexedDB.open('stusend-audio', 1); r.onupgradeneeded = () => r.result.createObjectStore('parts'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); }),
+  async run(mode, fn){ try { const d = await cache.open(); return await new Promise((ok, no) => { const t = d.transaction('parts', mode), q = fn(t.objectStore('parts')); t.oncomplete = () => { ok(q && q.result); d.close(); }; t.onerror = () => { no(t.error); d.close(); }; }); } catch { return undefined; } },
+  get:k => cache.run('readonly', s => s.get(k)),
+  put:(k, v) => cache.run('readwrite', s => s.put(v, k)),
+  tidy:() => cache.run('readwrite', s => { s.openCursor().onsuccess = e => { const c = e.target.result; if (c){ if (c.value.at < Date.now() - 7 * 86400e3) c.delete(); c.continue(); } }; })
+};
+const keyOf = async items => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(items))))].map(b => b.toString(16).padStart(2, '0')).join('');
+const fileName = n => (n || 'Audio').replace(/[\\/:*?"<>|#%&{}$!'@+`=]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 90) || 'Audio';
+function save(blob, name){ const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); return a.href; }
+
+$('bk-make').onclick = async () => {
+  show('bk-msg'); await settle();
+  const book = BOOK.book;
+  if (book.audio.source !== 'cloud'){
+    // the phone does this one
+    const b = $('bk-make'); busy(b, true, 'Adding…');
+    try {
+      const c = await call('audio', {action:'count', bookId:book.id}); COUNT = c;
+      const paidOk = await costOk(c); if (paidOk === null){ busy(b, false); return renderCount(); }
+      const r = await call('audio', {action:'queue', kind:'book', bookId:book.id, paidOk}); busy(b, false);
+      await queued(r, book.title); if (BOOK) renderCount();
+    } catch(e){ busy(b, false); show('bk-msg', 'err', errHtml(e)); }
+    return;
+  }
+  makeHere(book);
+};
+// true if it will cost money and that's been agreed, false if it's free, null if it can't or shouldn't go ahead
+async function costOk(c){
+  if (!(c.cost.over > 0)) return false;
+  const f = n => n.toLocaleString('en-GB'), limit = AUDIO.settings.limit;
+  if (!(limit > 0) || c.cost.month > limit + .0049){
+    const go = await ask({title:'That’s past your limit', html:`<p class="hint" style="margin-top:0">This needs ${f(c.total.cloudChars)} cloud characters, which is ${f(c.cost.over)} more than you have free this month. ${limit > 0 ? `It would take this month to about ${gbp(c.cost.month)}, and your limit is ${gbp(limit)}.` : 'StuSend is set never to spend anything.'}</p><p class="hint">You could use your phone’s voices for some of it, use one of the basic cloud voices, wait until next month, or change the limit.</p>`, ok:'Change the limit', cancel:'Not now'});
+    if (go) openSetting('set-usage');
+    return null;
+  }
+  return await ask({title:`This will cost about ${gbp(c.cost.extra)}`, html:`<p class="hint" style="margin-top:0">It’s ${f(c.cost.over)} characters past this month’s free allowance. Google will charge the card on your account. That would make about ${gbp(c.cost.month)} this month; your limit is ${gbp(limit)}.</p>`, ok:`Spend about ${gbp(c.cost.extra)}`}) ? true : null;
+}
+async function makeHere(book){
+  const btn = $('bk-make'), job = MAKING = {bookId:book.id, stop:false};
+  btn.disabled = true;
+  const say = (done, total, text) => { if (!BOOK || BOOK.book.id !== book.id) return; $('bk-progress').innerHTML = `<div class="count"><div class="hrow"><span>${esc(text)}</span><button class="btn small ghost" id="mk-stop">Stop</button></div><div class="bar"><div style="width:${total ? Math.round(done / total * 100) : 0}%"></div></div><span class="hint">Keep this page open until it’s finished.</span></div>`; $('mk-stop').onclick = () => { job.stop = true; $('mk-stop').textContent = 'Stopping…'; }; };
+  let wake = null; const stay = async () => { try { wake = await navigator.wakeLock.request('screen'); } catch {} };
+  const back = () => { if (document.visibilityState === 'visible') stay(); };
+  const warn = e => { e.preventDefault(); e.returnValue = ''; };
+  document.addEventListener('visibilitychange', back); window.addEventListener('beforeunload', warn); stay(); cache.tidy();
+  try {
+    say(0, 1, 'Getting ready…');
+    const [{id3, requests, msOf}, c, s] = await Promise.all([import('/mp3.js'), call('audio', {action:'count', bookId:book.id}), call('audio', {action:'script', bookId:book.id}, 200000)]);
+    // anything already made on this device doesn't need asking for again
+    const files = s.files.map(f => ({f, reqs:requests(f.items).map(r => ({...r, items:r.items.map(({name, text, speed, gap}) => ({name, text, speed, gap}))}))}));
+    let need = 0; const all = files.flatMap(x => x.reqs);
+    for (const r of all){ r.key = await keyOf(r.items); r.part = await cache.get(r.key); r.n = r.items.reduce((a, i) => a + i.text.length, 0); if (!r.part) need += r.n; }
+    let paidOk = false;
+    if (need && c.cost.over > 0 && need > freeLeft(c.usage, c.total.cloud)){ paidOk = await costOk(c); if (paidOk === null) throw new Error('__stop'); }
+    const total = all.reduce((a, r) => a + r.n, 0); let done = all.filter(r => r.part).reduce((a, r) => a + r.n, 0);
+    say(done, total, `Reading “${book.title}”…`);
+    const todo = all.filter(r => !r.part);
+    await Promise.all([0, 1].map(async () => {
+      while (todo.length && !job.stop && !job.err){
+        const r = todo.shift();
+        try { const a = await call('audio', {action:'speak', items:r.items, paidOk}, 280000); r.part = {blob:new Blob([b64(a.mp3)]), starts:a.starts, at:Date.now()}; await cache.put(r.key, r.part); done += r.n; say(done, total, `Reading “${book.title}”…`); }
+        catch(e){ job.err = job.err || e; }
+      }
+    }));
+    if (job.err) throw job.err;
+    if (job.stop) throw new Error('__stop');
+    say(1, 1, 'Putting it together…');
+    const out = [];
+    for (const {f, reqs} of files){
+      const starts = []; let ms = 0;
+      for (const r of reqs){ r.part.starts.forEach((t, i) => { starts[r.first + i] = ms + t; }); ms += msOf(r.part.blob.size); }
+      const tag = id3({title:f.title, album:book.title, chapters:f.marks.map(m => ({title:m.title, start:starts[m.at] || 0})), ms});
+      const name = fileName(f.name) + '.mp3', blob = new Blob([tag, ...reqs.map(r => r.part.blob)], {type:'audio/mpeg'});
+      out.push({name, size:blob.size, ms, url:save(blob, name)});
+      if (files.length > 1) await new Promise(ok => setTimeout(ok, 600));
+    }
+    $('bk-progress').innerHTML = `<div class="msg ok"><b>${out.length > 1 ? `${out.length} files downloaded` : 'Downloaded'}</b><br>${out.map(o => `<a href="${o.url}" download="${esc(o.name)}">${esc(o.name)}</a> · ${listenTime(o.ms / 1000)}, ${mb(o.size)}`).join('<br>')}<br><span class="hint">Tap a name to download it again. In Pocket Casts, add it from Profile, then Files.</span></div>`;
+    const b = await call('audio', {action:'made', bookId:book.id}); if (BOOK && BOOK.book.id === b.id) BOOK.book.lastMadeAt = b.lastMadeAt; loadHome();
+  } catch(e){
+    if (BOOK && BOOK.book.id === book.id) $('bk-progress').innerHTML = e.message === '__stop' ? (job.stop ? '<p class="hint">Stopped. What was already read is kept on this device for a week, so it won’t be counted twice.</p>' : '') : `<div class="msg err">${errHtml(e)}<br>What was already read is kept on this device, so trying again carries on from there.</div>`;
+  }
+  document.removeEventListener('visibilitychange', back); window.removeEventListener('beforeunload', warn); try { if (wake) await wake.release(); } catch {}
+  MAKING = null; if (BOOK && isAudio()){ btn.disabled = false; refreshCount(true); }
+}
+
+/* ---------- one page of an audio book ---------- */
+let AP = null, apTimer = null, apSaving = Promise.resolve();
+async function openAudioPage(id){
+  view('apage'); show('ap-msg');
+  const p = BOOK.pages.find(x => x.id === id);
+  $('ap-title').textContent = p ? p.title : ''; $('ap-meta').innerHTML = ''; $('ap-paras').innerHTML = '<p class="hint"><span class="spin"></span>Loading…</p>';
+  try { await loadAudio(); AP = await call('audio', {action:'page', bookId:BOOK.book.id, pageId:id}); renderAudioPage(); }
+  catch(e){ $('ap-paras').innerHTML = `<p class="hint">${errHtml(e)}</p>`; }
+}
+const FROM = {page:'Same as the page', chapter:'Same as the chapter', book:'Same as the book', default:'Your default'};
+const apNone = x => `${x.from === 'paragraph' ? 'Same as the rest' : FROM[x.from] || 'Your default'}${x.mark.voice ? '' : `: ${voiceLabel(x.voice)}`}`;
+const apValue = x => x.skip ? '__skip' : x.mark.voice || null;
+function apMeta(){
+  const read = AP.paras.filter(x => !x.skip), n = read.reduce((a, x) => a + x.chars, 0), cl = read.filter(x => vEngine(x.voice) === 'cloud').reduce((a, x) => a + x.chars, 0), sec = read.reduce((a, x) => a + x.chars / 15 / (x.speed || 1) + (x.gap ?? AP.gap), 0);
+  $('ap-meta').innerHTML = [plural(AP.paras.length, 'paragraph'), `${n.toLocaleString('en-GB')} characters`, cl && cl !== n ? `${cl.toLocaleString('en-GB')} by cloud voices` : null, `about ${listenTime(sec)}`].filter(Boolean).map(c => `<span class="chip">${c}</span>`).join('');
+}
+function renderAudioPage(){
+  $('ap-title').textContent = AP.title;
+  $('ap-voice').innerHTML = voiceOptions({source:AP.source, value:AP.voice && fits(AP.source, AP.voice) ? AP.voice : null, none:'Same as the chapter or book'});
+  $('ap-lang').innerHTML = `<option value="">Spot it for each paragraph</option>` + AUDIO.settings.languages.map(l => `<option value="${l.code}" ${AP.lang === l.code ? 'selected' : ''}>All ${esc(langName(l.code))}</option>`).join('');
+  $('ap-paras').innerHTML = AP.paras.map((x, i) => `<div class="para" data-i="${i}">${paraHtml(x)}</div>`).join('') || '<p class="hint">There are no words on this page.</p>';
+  AP.paras.forEach((x, i) => paraClass(i));
+  apMeta();
+}
+const paraClass = i => { const el = $('ap-paras').querySelector(`[data-i="${i}"]`), x = AP.paras[i]; if (el) el.className = `para ${x.k}${x.skip ? ' skip' : ''}`; };
+const paraHtml = x => `<div class="tx">${esc(x.t)}</div><div class="pc">
+  <select class="sel" data-pv aria-label="Voice for this paragraph">${voiceOptions({source:AP.source, value:apValue(x), none:apNone(x), code:x.lang, skip:true})}</select>
+  ${AUDIO.settings.languages.length > 1 ? `<select class="sel lang" data-pl aria-label="Language of this paragraph"><option value="">${esc(x.mark.lang ? 'Spot it' : langName(x.lang))}</option>${AUDIO.settings.languages.map(l => `<option value="${l.code}" ${x.mark.lang === l.code ? 'selected' : ''}>${esc(langName(l.code))}${x.mark.lang === l.code ? ' (set)' : ''}</option>`).join('')}</select>` : ''}
+  ${vEngine(x.voice) === 'cloud' && !x.skip ? '<button class="btn small ghost icon" data-ph aria-label="Hear this paragraph">▶</button>' : ''}
+  ${x.mark.gap == null ? '<button class="btn small ghost" data-pgap>+ Gap</button>' : ''}</div>
+  ${x.mark.gap != null ? `<div class="gapline"><span class="gap" style="justify-content:center">Gap of <input type="text" inputmode="decimal" class="num" data-pgv value="${x.mark.gap}" aria-label="Gap in seconds"> seconds <button class="btn small ghost" data-pgx aria-label="Remove the gap">✕</button></span></div>` : ''}`;
+function redrawPara(i){ const el = $('ap-paras').querySelector(`[data-i="${i}"]`); if (el && !el.contains(document.activeElement)) el.innerHTML = paraHtml(AP.paras[i]); paraClass(i); }
+function saveAP(){
+  clearTimeout(apTimer);
+  const page = AP, go = () => { apTimer = null; const body = {action:'setPage', bookId:BOOK.book.id, pageId:page.id, voice:page.voice, lang:page.lang, marks:page.paras.map(x => ({i:x.i, h:x.h, ...x.mark}))};
+    return apSaving = apSaving.then(() => call('audio', body)).then(r => { if (AP !== page || apTimer) return; const was = AP.paras; AP = r; r.paras.forEach((x, i) => { if (JSON.stringify(x) !== JSON.stringify(was[i])) redrawPara(i); }); apMeta(); }).catch(e => show('ap-msg', 'err', errHtml(e))); };
+  apTimer = setTimeout(go, 500); saveAP.go = go;
+}
+const settleAP = async () => { if (apTimer){ clearTimeout(apTimer); await saveAP.go(); } await apSaving; };
+$('ap-paras').addEventListener('change', async e => {
+  const el = e.target.closest('[data-i]'); if (!el) return; const i = +el.dataset.i, x = AP.paras[i];
+  if (e.target.matches('[data-pv]')){
+    let v = e.target.value; e.target.blur();
+    if (v === '__more'){ v = await pickVoice({title:'Voice for this paragraph', source:AP.source, code:x.lang, none:'Same as the rest'}); if (v === undefined) return redrawPara(i); }
+    if (v === '__skip'){ x.mark.skip = true; x.skip = true; }
+    else { x.skip = false; if (x.k === 'cap') x.mark.skip = false; else delete x.mark.skip; if (v){ x.mark.voice = v; x.voice = v; } else delete x.mark.voice; }
+  } else if (e.target.matches('[data-pl]')){ const v = e.target.value; e.target.blur(); if (v){ x.mark.lang = v; x.lang = v; } else delete x.mark.lang; }
+  else if (e.target.matches('[data-pgv]')){ x.mark.gap = Math.min(60, Math.max(0, num(e.target.value) ?? 2)); e.target.value = x.mark.gap; }
+  else return;
+  paraClass(i); saveAP();
 });
+$('ap-paras').addEventListener('click', e => {
+  const el = e.target.closest('[data-i]'); if (!el) return; const i = +el.dataset.i, x = AP.paras[i];
+  if (e.target.closest('[data-pgap]')){ x.mark.gap = 3; el.innerHTML = paraHtml(x); const g = el.querySelector('[data-pgv]'); g.focus(); g.select(); saveAP(); }
+  else if (e.target.closest('[data-pgx]')){ delete x.mark.gap; el.innerHTML = paraHtml(x); saveAP(); }
+  else if (e.target.closest('[data-ph]')) hear(x.voice, x.t, x.speed, e.target.closest('[data-ph]'));
+});
+$('ap-voice').onchange = async () => { let v = $('ap-voice').value || null; if (v === '__more'){ v = await pickVoice({title:'Voice for this page', source:AP.source, none:'Same as the chapter or book'}); if (v === undefined) return renderAudioPage(); } AP.voice = v; $('ap-voice').innerHTML = voiceOptions({source:AP.source, value:v, none:'Same as the chapter or book'}); saveAP(); };
+$('ap-lang').onchange = () => { AP.lang = $('ap-lang').value || null; saveAP(); };
+$('ap-back').onclick = async () => { closePageEditor(); view('book'); await settleAP(); reopen().then(renderAudioOptions).catch(e => show('bk-msg', 'err', errHtml(e))); };
+$('ap-text').onclick = async () => {
+  const b = $('ap-text'), id = AP.id; busy(b, true, 'Opening…');
+  try { await settleAP(); const page = await call('books', {action:'getPage', bookId:BOOK.book.id, pageId:id}); openPageEditor(BOOK.book.id, page, $('apage-editor'), $('ap-main'), saved => { if (saved) openAudioPage(id); }); }
+  catch(e){ show('ap-msg', 'err', errHtml(e)); }
+  busy(b, false);
+};
+
+/* ---------- audio settings ---------- */
+let asTimer = null;
+function saveAudioSettings(now){
+  clearTimeout(asTimer);
+  asTimer = setTimeout(async () => { try { const r = await call('audio', {action:'saveSettings', settings:AUDIO.settings}); AUDIO.settings = r.settings; } catch(e){ show('s-voices-msg', 'err', errHtml(e)); } }, now ? 0 : 600);
+}
+const SPEEDS = [.6, .7, .8, .9, 1, 1.1, 1.2, 1.3, 1.5];
+function renderAudioSettings(){
+  if (!AUDIO) return;
+  const S = AUDIO.settings, L = AUDIO.langs;
+  $('s-langs').innerHTML = (cloudErr ? `<div class="msg err">${errHtml(cloudErr)}</div>` : '') + (AUDIO.phoneVoices.length ? '' : '<p class="hint" style="margin-top:0">Your phone’s voices will appear here once the Android app is connected.</p>') + S.languages.map(l => {
+    const alts = [L[l.code].locale, ...L[l.code].alt], speeds = [...new Set([...SPEEDS, l.speed])].sort((a, b) => a - b);
+    return `<div class="lang" data-lang="${l.code}"><div class="hrow"><b>${esc(langName(l.code))}</b><div class="btns"><button class="btn small ghost" data-l="voices">All voices</button>${l.code === 'en' ? '' : '<button class="btn small ghost" data-l="remove">Remove</button>'}</div></div>
+      ${alts.length > 1 ? `<div class="field" style="border:0;padding-bottom:4px"><span>Accent</span><select class="sel" data-ls="locale">${alts.map(a => `<option value="${a}" ${a === l.locale ? 'selected' : ''}>${esc(accent(a))}</option>`).join('')}</select></div>` : ''}
+      <div class="field" style="border:0;padding:6px 0 4px"><span>Speed</span><select class="sel" data-ls="speed">${speeds.map(x => `<option value="${x}" ${x === l.speed ? 'selected' : ''}>${x === 1 ? 'Normal' : x + '×'}</option>`).join('')}</select></div>
+      <div class="field" style="border:0;padding:6px 0 4px"><span>Phone voice</span><select class="sel" data-ls="phone" style="max-width:62%">${voiceOptions({source:'phone', value:l.phone, none:'Your phone’s choice', code:l.code})}</select></div>
+      <div class="field" style="border:0;padding:6px 0 0"><span>Cloud voice</span><select class="sel" data-ls="cloud" style="max-width:62%">${voiceOptions({source:'cloud', value:l.cloud, none:'Kore', code:l.code})}</select></div></div>`;
+  }).join('');
+  $('s-lang-add').innerHTML = '<option value="">Choose…</option>' + Object.entries(L).filter(([c]) => !langSet(c)).map(([c, x]) => `<option value="${c}">${esc(x.name)}</option>`).join('');
+  $('s-quick').innerHTML = voiceOptions({source:'phone', value:S.quickVoice, none:'Your English default', code:'en'});
+  if (document.activeElement !== $('s-limit')) $('s-limit').value = S.limit;
+  renderUsage(); renderPron(); renderApp();
+}
+const accent = l => ({'en-GB':'British', 'en-US':'American', 'en-AU':'Australian', 'en-IN':'Indian', 'fr-FR':'France', 'fr-CA':'Canada', 'es-ES':'Spain', 'es-US':'United States', 'pt-PT':'Portugal', 'pt-BR':'Brazil', 'nl-NL':'Netherlands', 'nl-BE':'Belgium'})[l] || l;
+$('s-langs').addEventListener('change', async e => {
+  const el = e.target.closest('[data-lang]'), k = e.target.dataset.ls; if (!el || !k) return;
+  const l = langSet(el.dataset.lang); let v = e.target.value || null;
+  if (v === '__more'){ v = await pickVoice({title:`${langName(l.code)} ${k} voice`, source:k, code:l.code, none:k === 'phone' ? 'Your phone’s choice' : 'Kore'}); if (v === undefined) return renderAudioSettings(); }
+  l[k] = k === 'speed' ? Number(v) : v;
+  if (k === 'locale' && l.cloud && !vName(l.cloud).startsWith(v)) l.cloud = null;
+  renderAudioSettings(); saveAudioSettings();
+});
+$('s-langs').addEventListener('click', async e => {
+  const b = e.target.closest('[data-l]'); if (!b) return; const code = b.closest('[data-lang]').dataset.lang;
+  if (b.dataset.l === 'remove'){ if (!await ask({title:`Remove ${langName(code)}?`, html:`<p class="hint" style="margin-top:0">StuSend will stop looking for ${esc(langName(code))} in your audio books.</p>`, ok:'Remove'})) return; AUDIO.settings.languages = AUDIO.settings.languages.filter(l => l.code !== code); renderAudioSettings(); saveAudioSettings(); }
+  else voiceSheet(code);
+});
+$('s-lang-add').onchange = () => { const c = $('s-lang-add').value; if (!c) return; AUDIO.settings.languages.push({code:c, locale:AUDIO.langs[c].locale, speed:1, phone:null, cloud:null}); renderAudioSettings(); saveAudioSettings(); };
+$('s-quick').onchange = async () => { let v = $('s-quick').value || null; if (v === '__more'){ v = await pickVoice({title:'Quick audio voice', source:'phone', code:'en', none:'Your English default'}); if (v === undefined) return renderAudioSettings(); } AUDIO.settings.quickVoice = v; renderAudioSettings(); saveAudioSettings(); };
+// every voice for one language: bookmark, show or hide, rename, listen
+async function voiceSheet(code){
+  await loadCloudVoices();
+  const S = AUDIO.settings, l = langSet(code);
+  const flip = (list, r, on) => { const i = list.indexOf(r); if (on && i < 0) list.push(r); if (!on && i >= 0) list.splice(i, 1); };
+  const draw = () => {
+    const mine = allVoices().filter(v => langCode(v.locale) === code && (v.tier === 'phone' || v.locale === l.locale));
+    const group = (t, name, list) => list.length ? `<div class="hrow" style="margin-top:14px"><span class="vgroup" style="margin:0">${esc(name)}</span><button class="btn small ghost" type="button" data-all="${t}">${list.some(isShown) ? 'Hide all' : 'Show all'}</button></div>` + list.map(v => `<div class="vrow${isShown(v) ? '' : ' off'}" data-v="${esc(v.ref)}"><button class="btn small ghost icon star${isStar(v.ref) ? ' on' : ''}" type="button" data-va="star" aria-label="Bookmark" aria-pressed="${isStar(v.ref)}">${isStar(v.ref) ? '★' : '☆'}</button><span class="vn">${esc(voiceLabel(v.ref))}<small>${esc(v.tier === 'phone' ? voiceNote(v) : v.gender || '')}</small></span>${v.tier !== 'phone' ? `<button class="btn small ghost icon" type="button" data-hear="${esc(v.ref)}" aria-label="Play a sample">▶</button>` : ''}<button class="btn small ghost" type="button" data-va="name">Rename</button><button class="btn small ghost" type="button" data-va="show">${isShown(v) ? 'Hide' : 'Show'}</button></div>`).join('') : '';
+    return (cloudErr ? `<div class="msg err">${errHtml(cloudErr)}</div>` : '') + '<p class="hint" style="margin-top:0">Bookmarked voices come first when you choose one. Hidden voices never appear.</p>' +
+      group('phone', 'On your phone', mine.filter(v => v.tier === 'phone')) + group('hd', 'Cloud: natural', mine.filter(v => v.tier === 'hd')) + group('neural', 'Cloud: neural (older)', mine.filter(v => v.tier === 'neural')) + group('basic', 'Cloud: basic (older)', mine.filter(v => v.tier === 'basic'));
+  };
+  const p = ask({title:`${langName(code)} voices`, html:'<div id="vs"></div>', ok:null, cancel:'Done'}); $('vs').innerHTML = draw();
+  $('vs').onclick = e => {
+    const all = e.target.closest('[data-all]'), a = e.target.closest('[data-va]');
+    if (all){ const t = all.dataset.all, list = allVoices().filter(v => langCode(v.locale) === code && v.tier === t && (t === 'phone' || v.locale === l.locale)), on = !list.some(isShown); list.forEach(v => { flip(S.hidden, v.ref, !on); flip(S.shown, v.ref, on && t !== 'phone' && t !== 'hd'); }); }
+    else if (a){
+      const r = a.closest('[data-v]').dataset.v, v = allVoices().find(x => x.ref === r);
+      if (a.dataset.va === 'star'){ flip(S.starred, r, !isStar(r)); if (isStar(r) && !isShown(v)){ flip(S.hidden, r, false); if (!isShown(v)) flip(S.shown, r, true); } }
+      if (a.dataset.va === 'show'){ const on = !isShown(v); flip(S.hidden, r, !on); flip(S.shown, r, on && v.tier !== 'phone' && v.tier !== 'hd'); if (!on) flip(S.starred, r, false); }
+      if (a.dataset.va === 'name'){ const n = prompt('A name for this voice (leave blank to go back to its own)', voiceLabel(r)); if (n === null) return; S.names = (S.names || []).filter(x => x.v !== r); if (n.trim()) S.names.push({v:r, name:n.trim().slice(0, 40)}); }
+    } else return;
+    const y = $('sheet').scrollTop; $('vs').innerHTML = draw(); $('sheet').scrollTop = y; saveAudioSettings();
+  };
+  await p; renderAudioSettings();
+}
+
+/* ---------- allowance and spending ---------- */
+function renderUsage(){
+  const u = AUDIO.usage, f = n => n.toLocaleString('en-GB');
+  $('s-usage-sum').textContent = u.spent > 0 ? `about ${gbp(u.spent)}` : 'free so far';
+  $('s-usage').innerHTML = `<p class="hint" style="margin-top:0">This month (${new Date(u.month + '-15').toLocaleDateString('en-GB', {month:'long', year:'numeric'})}). Your phone’s voices are always free and aren’t counted.</p>` + Object.entries(u.tiers).map(([t, x]) => { const n = u.used[t], pc = Math.min(100, n / x.free * 100); return `<div class="field" style="display:block"><div class="hrow"><b>${esc(x.name)}</b><span class="ps">${f(n)} of ${f(x.free)}</span></div><div class="bar"><div class="${pc > 85 ? 'hot' : ''}" style="width:${n ? Math.max(1, pc) : 0}%"></div></div><span class="ps">${n < x.free ? `About ${listenTime((x.free - n) / 15)} of listening left` : `${f(n - x.free)} characters past the free allowance`}</span></div>`; }).join('') +
+    `<div class="field"><span>Spent past the allowance</span><b>${u.spent > 0 ? 'about ' + gbp(u.spent) : '£0'}</b></div>`;
+}
+$('s-limit').onchange = () => { const n = Math.min(100, Math.max(0, num(String($('s-limit').value).replace('£', '')) ?? 0)); $('s-limit').value = n; AUDIO.settings.limit = n; saveAudioSettings(true); toast(n ? `StuSend will ask first, and stop at £${n} a month.` : 'StuSend won’t go past the free allowance.'); };
+
+/* ---------- pronunciation ---------- */
+function renderPron(){
+  const list = AUDIO.settings.pron; if ($('s-pron').contains(document.activeElement)) return;
+  $('s-pron').innerHTML = list.map((p, i) => `<div class="pron" data-pi="${i}"><input type="text" data-pf2="from" value="${esc(p.from)}" placeholder="Written" aria-label="As it’s written"><input type="text" data-pf2="to" value="${esc(p.to)}" placeholder="Sounds like" aria-label="How it should sound"><button class="btn small ghost icon" data-pdel aria-label="Remove">✕</button></div>`).join('');
+}
+$('s-pron-add').onclick = () => { AUDIO.settings.pron.push({from:'', to:'', lang:null}); renderPron(); const i = $('s-pron').querySelectorAll('[data-pf2=from]'); i[i.length - 1].focus(); };
+$('s-pron').addEventListener('input', e => { const r = e.target.closest('[data-pi]'); if (!r) return; AUDIO.settings.pron[+r.dataset.pi][e.target.dataset.pf2] = e.target.value; clearTimeout(asTimer); asTimer = setTimeout(() => call('audio', {action:'saveSettings', settings:AUDIO.settings}).catch(() => {}), 900); });
+$('s-pron').addEventListener('click', e => { if (!e.target.closest('[data-pdel]')) return; AUDIO.settings.pron.splice(+e.target.closest('[data-pi]').dataset.pi, 1); renderPron(); saveAudioSettings(); });
+
+/* ---------- the Android app ---------- */
+function renderApp(){
+  const a = AUDIO.app;
+  $('s-app-sum').textContent = a ? `connected: ${a.device}` : 'not connected';
+  $('s-app').innerHTML = (a ? `<p class="hint" style="margin-top:0"><b>${esc(a.device)}</b> is connected${a.voices ? `, with ${plural(a.voices, 'voice')} to choose from` : ''}.${a.seenAt ? ` Last opened ${new Date(a.seenAt).toLocaleString('en-GB', {day:'numeric', month:'short', hour:'2-digit', minute:'2-digit'})}.` : ''}</p>` :
+    '<p class="hint" style="margin-top:0">StuSend Audio is a small app that makes audio with your phone’s own voices. You choose everything here; the app does the reading and saves the file to your phone.</p>') +
+    `<ol class="steps hint"><li><a href="${APK}">Download StuSend Audio</a> on your phone and open the file to install it. Android will ask you to allow this, as it doesn’t come from the Play Store.</li><li>Come back here on your phone and tap <b>${a ? 'Connect again' : 'Connect'}</b>.</li></ol>
+    <div class="btns"><button class="btn primary" id="s-app-pair">${a ? 'Connect again' : 'Connect'}</button>${a ? '<button class="btn ghost" id="s-app-off">Disconnect</button>' : ''}</div><div id="s-app-msg"></div>`;
+  $('s-app-pair').onclick = async () => {
+    const b = $('s-app-pair'); busy(b, true, 'Connecting…');
+    try {
+      const r = await call('audio', {action:'pair'}); busy(b, false);
+      const code = r.code.replace(/(.{4})/, '$1 ');
+      show('s-app-msg', 'info', `${onAndroid ? `<a class="btn small" style="text-decoration:none;display:inline-block;margin-bottom:8px" href="${esc(appLink('connect?code=' + r.code))}">Open the app and connect</a><br>Or open` : 'Open'} StuSend Audio on your phone and type this code: <b style="font-size:19px;letter-spacing:.06em">${code}</b><br>It works once, within ${r.minutes} minutes.`);
+      watchApp();
+    } catch(e){ busy(b, false); show('s-app-msg', 'err', errHtml(e)); }
+  };
+  if (a) $('s-app-off').onclick = async () => { if (!await ask({title:'Disconnect the app?', html:'<p class="hint" style="margin-top:0">It won’t be able to collect anything from StuSend until you connect it again.</p>', ok:'Disconnect'})) return; await call('audio', {action:'unpair'}); await loadAudio(true); renderAudioSettings(); };
+}
+// after showing a code, look now and then for the app having connected
+let watching = null;
+function watchApp(){ clearInterval(watching); let n = 0; const was = AUDIO.app && AUDIO.app.seenAt; watching = setInterval(async () => { if (++n > 60) return clearInterval(watching); if (document.visibilityState !== 'visible') return; const s = await call('audio', {action:'settings'}).catch(() => null); if (s && s.app && s.app.seenAt !== was && s.app.voices){ clearInterval(watching); AUDIO = Object.assign(s, {settings:AUDIO.settings}); renderAudioSettings(); toast(`Connected to ${s.app.device}.`); } }, 5000); }
+
+/* ---------- deleted things ---------- */
+async function loadTrash(){
+  $('s-trash').innerHTML = '<p class="hint"><span class="spin"></span>Looking…</p>';
+  try {
+    const list = await call('books', {action:'trash'});
+    $('s-trash').innerHTML = list.length ? list.map(t => `<div class="vrow"><span class="vn">${esc(t.title)}<small>${t.kind === 'book' ? `Book, ${plural(t.pageCount, 'page')}` : 'Page'} · deleted ${day(t.deletedAt)}, goes for good on ${day(t.deletedAt + 7 * 86400e3)}</small></span><button class="btn small" data-back="${t.kind}:${t.id}">Restore</button></div>`).join('') : '<p class="hint">Nothing deleted in the last week.</p>';
+  } catch(e){ $('s-trash').innerHTML = `<p class="hint">${errHtml(e)}</p>`; }
+}
+$('s-trash-show').onclick = loadTrash;
+$('s-trash').addEventListener('click', async e => { const b = e.target.closest('[data-back]'); if (!b) return; const [kind, id] = b.dataset.back.split(':'); busy(b, true, ''); try { const r = await call('books', {action:'restore', kind, id}); toast(`Restored to ${r.where}.`); await Promise.all([loadTrash(), loadHome()]); } catch(err){ busy(b, false); toast(errText(err)); } });
+
+// open one section of Settings
+function openSetting(id){ view('settings'); const d = $(id); d.open = true; setTimeout(() => d.scrollIntoView({behavior:'smooth', block:'start'}), 60); }
 
 /* ---------- settings ---------- */
 function fillSettings(){
@@ -1302,7 +2047,7 @@ $('s-gemini-save').onclick = async () => {
   const key = $('s-gemini').value.trim();
   if (!key) return show('s-gemini-msg', 'err', 'Paste the key first.');
   const b = $('s-gemini-save'); busy(b, true, 'Saving…'); show('s-gemini-msg');
-  try { await call('saveSettings', Object.assign(settingsNow(), {geminiKey:key})); SETTINGS = await call('getSettings'); fillSettings(); show('s-gemini-msg', 'ok', 'Saved. “✨ Use AI” now appears on the Send page.'); }
+  try { await call('saveSettings', Object.assign(settingsNow(), {geminiKey:key})); SETTINGS = await call('getSettings'); fillSettings(); show('s-gemini-msg', 'ok', 'Saved. “✨ Use AI” now appears on the Pages tab.'); }
   catch(e){ show('s-gemini-msg', 'err', esc(errText(e))); }
   busy(b, false);
 };
@@ -1320,7 +2065,7 @@ for (const [id, toKindle] of [['s-test', false], ['s-test-k', true]]){
 }
 const ORIGIN = location.origin;
 // The bookmarklets post the page as your browser has it (pictures already loaded, logins included) to /capture.
-// fields: {send:'0'} opens the app with a preview; {key, dest:'kindle'|'inbox'|'book:<id>'} goes straight there.
+// fields: {send:'0'} opens the app with a preview; {key, dest:'kindle'|'inbox'|'book:<id>'} goes straight there ('inbox' is the Pages tab).
 const bookmarklet = (fields, popup) => {
   const pairs = Object.entries(fields).map(([k, v]) => `['${k}','${String(v).replace(/[^\w:-]/g, '')}']`).join(',');
   // the "asks where" one opens a small window (a new tab on phones) and posts the page into it
@@ -1335,11 +2080,10 @@ function bmFor(kind){
   if (kind === 'kindle') return bookmarklet({key:KEY, dest:'kindle'});
   if (kind === 'inbox') return bookmarklet({key:KEY, dest:'inbox'});
   if (kind === 'book'){ const id = $('bm-book-sel').value; return id ? bookmarklet({key:KEY, dest:'book:' + id}) : null; }
-  if (kind === 'thisbook') return BOOK && !BOOK.book.inbox ? bookmarklet({key:KEY, dest:'book:' + BOOK.book.id}) : null;
 }
 function renderBookmarklets(){
   const sel = $('bm-book-sel'), was = sel.value;
-  const real = BOOKS.filter(b => !b.inbox);
+  const real = BOOKS;
   sel.innerHTML = real.length ? real.map(b => `<option value="${b.id}">${esc(b.title)}</option>`).join('') : '<option value="">(make a book first)</option>';
   if (real.some(b => b.id === was)) sel.value = was;
   const bookName = (real.find(b => b.id === sel.value) || {}).title;
@@ -1348,7 +2092,6 @@ function renderBookmarklets(){
     a.classList.toggle('off', !href);
     a.href = href || '#';
     if (a.dataset.bm === 'book') a.textContent = bookName ? '+ ' + (bookName.length > 18 ? bookName.slice(0, 17) + '…' : bookName) : '→ Book';
-    if (a.dataset.bm === 'thisbook' && BOOK) a.textContent = '+ ' + (BOOK.book.title.length > 18 ? BOOK.book.title.slice(0, 17) + '…' : BOOK.book.title);
   });
 }
 $('bm-book-sel').onchange = renderBookmarklets;
@@ -1358,14 +2101,14 @@ async function loadKey(regenerate){
 }
 $('bm-regen').onclick = async e => {
   e.preventDefault();
-  const ok = await ask({title:'Replace your bookmarklets?', html:'<p class="hint" style="margin-top:0">Your current Kindle, Inbox and book bookmarklets will stop working, and you\'ll need to add the new ones. “Preview first” isn\'t affected.</p>', ok:'Replace'});
+  const ok = await ask({title:'Replace your bookmarklets?', html:'<p class="hint" style="margin-top:0">Your current Kindle, Pages and book bookmarklets will stop working, and you\'ll need to add the new ones. “Edit first” isn\'t affected.</p>', ok:'Replace'});
   if (!ok) return;
   await loadKey(true);
-  show('s-msg', 'ok', 'New bookmarklets are ready below. Replace the old ones in your browser.');
+  toast('New bookmarklets are ready. Replace the old ones in your browser.');
 };
 // Clicking them here would just capture StuSend itself; they're for dragging (or copying).
 document.addEventListener('click', e => {
-  const a = e.target.closest('a[data-bm]'); if (!a) return;
+  const a = e.target.closest('a.bmlink'); if (!a) return;
   e.preventDefault();
   const t = a.textContent; a.textContent = 'Drag me to your bookmarks bar'; setTimeout(() => a.textContent = t, 1800);
 });

@@ -36,6 +36,10 @@ a{color:inherit}
 .ss-toc li{margin:0 0 .9em;text-align:left}
 .ss-toc li a{text-decoration:none;font-weight:bold}
 .ss-toc .ss-meta{margin-top:.15em}
+.ss-toc ol ol{margin:.6em 0 0}
+.ss-toc ol ol li{margin:0 0 .6em}
+.ss-toc ol ol a{font-weight:normal}
+.ss-part{text-align:center;margin-top:35%}
 `.trim();
 
 const quiet = () => { const vc = new VirtualConsole(); vc.on('error', () => {}); return vc; };
@@ -98,7 +102,7 @@ ${inner}
 /**
  * Build an EPUB from one or more pages.
  * @param {object} book {title, author, lang, includeImages, contents (add a clickable contents page first), split (split a single page at its headings),
- *                       pages:[{title, author, siteName, published, sourceUrl, html, words}]}
+ *                       pages:[{title, author, siteName, published, sourceUrl, html, words, chapter (name of the chapter it's in, if any)}]}
  * @returns {Promise<{buffer:Buffer, images:number, imagesFailed:number, chapters:number}>}
  */
 async function buildBook(book){
@@ -138,9 +142,14 @@ async function buildBook(book){
     });
   }
 
-  // one or more chapters per page, each starting with the page's own title block
-  const files = [];
+  // one or more files per page, each starting with the page's own title block; a named chapter starts with a page of its own
+  const files = [], partKey = p => p.chapter ? p.chapterId || p.chapter : null;
   pages.forEach((p, i) => {
+    if (p.chapter && (i === 0 || partKey(pages[i - 1]) !== partKey(p))){
+      const n = files.length + 1, part = doc.createElement('div'); part.setAttribute('class', 'ss-part');
+      part.innerHTML = `<h1>${esc(p.chapter)}</h1>`;
+      files.push({id:`c${n}`, href:`text/ch${String(n).padStart(3, '0')}.xhtml`, title:p.chapter, part:partKey(p), nodes:[part]});
+    }
     const wrap = body.querySelector(`[data-ss-page="${i}"]`);
     const ptitle = (p.title || `Page ${i + 1}`).trim();
     const metaBits = [p.author && p.siteName && p.author !== p.siteName ? `${p.author} · ${p.siteName}` : (p.author || p.siteName), p.published ? fmtDate(p.published) : null].filter(Boolean);
@@ -164,18 +173,28 @@ async function buildBook(book){
     zip.file('OEBPS/' + f.href, xhtml(lang, f.title, inner));
   }
 
+  // chapters with their pages inside them, for the contents page and the Kindle's own menu
+  const tree = []; let inPart = null;
+  for (const f of files){
+    if (f.part){ inPart = {f, kids:[]}; tree.push(inPart); }
+    else if (inPart && partKey(pages[f.page]) === inPart.f.part) inPart.kids.push({f, kids:[]});
+    else { inPart = null; tree.push({f, kids:[]}); }
+  }
+  const list = (nodes, li) => nodes.map(n => li(n.f, n.kids.length ? `\n<ol>\n${list(n.kids, li)}\n</ol>` : '')).join('\n');
+
   // clickable contents page as the first page of a book
   let tocFile = null;
   if (book.contents){
     tocFile = {id:'contents', href:'text/contents.xhtml', title:'Contents'};
-    const items = files.filter(f => f.first).map(f => {
-      const p = pages[f.page];
-      const meta = [p.siteName || p.author, p.words ? `${Math.max(1, Math.round(p.words / 230))} min` : null].filter(Boolean).join(' · ');
-      return `<li><a href="${f.href.replace('text/', '')}">${esc(f.title)}</a>${meta ? `<p class="ss-meta">${esc(meta)}</p>` : ''}</li>`;
-    }).join('\n');
+    const firsts = nodes => nodes.filter(n => n.f.part || n.f.first).map(n => ({f:n.f, kids:firsts(n.kids)}));
+    const items = list(firsts(tree), (f, inner) => {
+      const p = f.part ? null : pages[f.page];
+      const meta = p ? [p.siteName || p.author, p.words ? `${Math.max(1, Math.round(p.words / 230))} min` : null].filter(Boolean).join(' · ') : '';
+      return `<li><a href="${f.href.replace('text/', '')}">${esc(f.title)}</a>${meta ? `<p class="ss-meta">${esc(meta)}</p>` : ''}${inner}</li>`;
+    });
     const totalWords = pages.reduce((a, p) => a + (p.words || 0), 0);
     zip.file('OEBPS/' + tocFile.href, xhtml(lang, 'Contents', `<div class="ss-toc"><h1>${esc(title)}</h1>
-<p class="ss-meta">${pages.length} piece${pages.length > 1 ? 's' : ''}${totalWords ? ` · about ${Math.max(1, Math.round(totalWords / 230))} min reading` : ''} · ${esc(fmtDate(new Date().toISOString()))}</p>
+<p class="ss-meta">${pages.length} page${pages.length > 1 ? 's' : ''}${totalWords ? ` · about ${Math.max(1, Math.round(totalWords / 230))} min reading` : ''} · ${esc(fmtDate(new Date().toISOString()))}</p>
 <hr class="ss-rule"/>
 <ol>
 ${items}
@@ -183,6 +202,7 @@ ${items}
   }
 
   const spine = tocFile ? [tocFile, ...files] : files;
+  const navPoints = nodes => nodes.map(({f, kids}) => { const n = spine.indexOf(f) + 1; return `<navPoint id="np${n}" playOrder="${n}"><navLabel><text>${esc(f.title)}</text></navLabel><content src="${f.href}"/>${kids.length ? '\n' + navPoints(kids) + '\n' : ''}</navPoint>`; }).join('\n');
   zip.file('OEBPS/style.css', CSS);
   zip.file('OEBPS/nav.xhtml', `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE html>
@@ -190,17 +210,17 @@ ${items}
 <head><meta charset="UTF-8"/><title>Contents</title></head>
 <body>
 <nav epub:type="toc" id="toc"><h1>Contents</h1><ol>
-${spine.map(f => `<li><a href="${f.href}">${esc(f.title)}</a></li>`).join('\n')}
+${list([...(tocFile ? [{f:tocFile, kids:[]}] : []), ...tree], (f, inner) => `<li><a href="${f.href}">${esc(f.title)}</a>${inner}</li>`)}
 </ol></nav>
 <nav epub:type="landmarks" hidden=""><ol>${tocFile ? `<li><a epub:type="toc" href="${tocFile.href}">Contents</a></li>` : ''}<li><a epub:type="bodymatter" href="${files[0].href}">Start</a></li></ol></nav>
 </body>
 </html>`);
   zip.file('OEBPS/toc.ncx', `<?xml version="1.0" encoding="UTF-8"?>
 <ncx xmlns="http://www.daisy.org/z3986/2005/ncx/" version="2005-1">
-<head><meta name="dtb:uid" content="${uid}"/><meta name="dtb:depth" content="1"/><meta name="dtb:totalPageCount" content="0"/><meta name="dtb:maxPageNumber" content="0"/></head>
+<head><meta name="dtb:uid" content="${uid}"/><meta name="dtb:depth" content="${tree.some(n => n.kids.length) ? 2 : 1}"/><meta name="dtb:totalPageCount" content="0"/><meta name="dtb:maxPageNumber" content="0"/></head>
 <docTitle><text>${esc(title)}</text></docTitle>
 <navMap>
-${spine.map((f, i) => `<navPoint id="np${i + 1}" playOrder="${i + 1}"><navLabel><text>${esc(f.title)}</text></navLabel><content src="${f.href}"/></navPoint>`).join('\n')}
+${navPoints([...(tocFile ? [{f:tocFile, kids:[]}] : []), ...tree])}
 </navMap>
 </ncx>`);
   const now = new Date().toISOString().replace(/\.\d+Z$/, 'Z');

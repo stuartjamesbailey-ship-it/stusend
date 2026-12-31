@@ -1,0 +1,69 @@
+// Runs the whole of StuSend on this computer, with a pretend database, mail server and Google, for trying out changes:
+//   node test/local.js        then open http://localhost:5050
+const http = require('node:http'), fs = require('node:fs'), path = require('node:path');
+process.env.OWNER_EMAIL = 'me@example.com'; process.env.EXTRA_EMAILS = ''; process.env.GCLOUD_PROJECT = 'test';
+const F = require('./fake-firestore');
+require('../functions/lib/mail').sendToKindle = async () => {};
+const TTS = require('../functions/lib/tts');
+const wav = (sec, f) => { const n = 24000 * sec | 0, b = Buffer.alloc(44 + n * 2); b.write('RIFF', 0); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.write('data', 36); b.writeUInt32LE(n * 2, 40); for (let i = 0; i < n; i++) b.writeInt16LE(Math.sin(i / 24000 * 6.283 * f) * 5000 * Math.abs(Math.sin(i / 2600)) | 0, 44 + i * 2); return b; };
+const STARS = ['Aoede', 'Charon', 'Fenrir', 'Kore', 'Leda', 'Orus', 'Puck', 'Zephyr'];
+global.asked = [];
+TTS.deps.token = async () => 't';
+TTS.deps.fetch = async (url, o) => {
+  if (url.endsWith('/voices')){
+    if (process.env.NO_API) return {ok:false, status:403, json:async () => ({error:{message:'Cloud Text-to-Speech API has not been used in project before or it is disabled.', details:[{reason:'SERVICE_DISABLED'}]}})};
+    return {ok:true, json:async () => ({voices:['en-GB', 'en-US', 'fr-FR', 'it-IT', 'es-ES'].flatMap(l => [...STARS.map((s, i) => ({name:`${l}-Chirp3-HD-${s}`, ssmlGender:i % 2 ? 'MALE' : 'FEMALE'})), {name:`${l}-Wavenet-A`, ssmlGender:'FEMALE'}, {name:`${l}-Neural2-B`, ssmlGender:'MALE'}])})};
+  }
+  const b = JSON.parse(o.body); global.asked.push(b); await new Promise(ok => setTimeout(ok, Number(process.env.SLOW) || 60));
+  return {ok:true, json:async () => ({audioContent:wav(b.input.text.length / 15, 140 + b.voice.name.length * 4).toString('base64')})};
+};
+const {stusend:S} = require('../functions/index.js');
+const auth = {uid:'u1', token:{email:'me@example.com', email_verified:true}};
+const run = (fn, data) => S[fn].run({data, auth});
+const FAKE = {
+  'firebase-app.js':'export const initializeApp = () => ({});',
+  'firebase-auth.js':'export class GoogleAuthProvider {}; const a = {currentUser:{email:"me@example.com"}}; export const getAuth = () => a; export const onAuthStateChanged = (x, f) => setTimeout(() => f(a.currentUser), 10); export const signOut = () => {}; export const signInWithPopup = async () => {}; export const signInWithRedirect = async () => {};',
+  'firebase-functions.js':`export const getFunctions = () => ({}); export const httpsCallable = (f, name) => async data => { const r = await fetch('/fn/' + name, {method:'POST', body:JSON.stringify(data)}); const j = await r.json(); if (j.error){ const e = new Error(j.error); e.details = j.details; throw e; } return {data:j.data}; };`
+};
+const types = {'.html':'text/html', '.js':'text/javascript', '.svg':'image/svg+xml', '.png':'image/png', '.webmanifest':'application/manifest+json'};
+const server = http.createServer((req, res) => {
+  const u = new URL(req.url, 'http://x');
+  let body = ''; req.on('data', c => body += c).on('end', async () => {
+    if (u.pathname.startsWith('/fn/')){
+      try { const data = await run(u.pathname.slice(4).replace('stusend-', ''), JSON.parse(body)); res.end(JSON.stringify({data})); }
+      catch(e){ res.end(JSON.stringify({error:e.message, details:e.details})); }
+      return;
+    }
+    if (u.pathname === '/api/app' || u.pathname === '/capture'){
+      req.body = u.pathname === '/capture' ? Object.fromEntries(new URLSearchParams(body)) : JSON.parse(body || '{}'); req.get = h => req.headers[h.toLowerCase()];
+      res.set = (k, v) => { res.setHeader(k, v); return res; }; res.status = c => { res.statusCode = c; return res; }; res.json = j => { res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify(j)); return res; };
+      res.send = t => { res.setHeader('Content-Type', 'text/html'); res.end(t); return res; }; res.redirect = (c, to) => { res.statusCode = c; res.setHeader('Location', to); res.end(); };
+      return (u.pathname === '/capture' ? S.capture : S.app)(req, res);
+    }
+    if (u.pathname === '/fake/spend'){ await F.db.doc(`stusend/data/users/u1/usage/${TTS.monthKey()}`).set({hd:Number(u.search.slice(1))}); return res.end(); }   // pretend this much has been used
+    if (u.pathname.startsWith('/fake/')){ res.setHeader('Content-Type', 'text/javascript'); return res.end(FAKE[u.pathname.slice(6)] || ''); }
+    const f = path.join(__dirname, '../public', u.pathname === '/' ? 'index.html' : u.pathname);
+    if (!fs.existsSync(f)){ res.statusCode = 404; return res.end(); }
+    res.setHeader('Content-Type', types[path.extname(f)] || 'application/octet-stream');
+    let d = fs.readFileSync(f); if (f.endsWith('index.html')) d = d.toString().replace(/https:\/\/www\.gstatic\.com\/firebasejs\/[\d.]+\//, '/fake/');
+    res.end(d);
+  });
+});
+async function seed(){
+  const add = (title, html, extra) => run('books', {action:'addPage', bookId:'inbox', prepared:Object.assign({title, html, lang:'en'}, extra)});
+  await run('saveSettings', {kindleEmail:'me@kindle.com', gmailAddress:'me@gmx.com', gmailAppPassword:'x'});
+  const p = (n, t) => Array.from({length:n}, (_, i) => `<p>${t} Paragraph ${i + 1} goes on for a little while so that there is something to read.</p>`).join('');
+  await add('How the night train came back', p(9, 'Sleeper trains are returning across Europe after decades of decline.'), {siteName:'Example News', sourceUrl:'https://example.com/night-train'});
+  await add('Les marchés de Noël de Strasbourg', p(4, 'Les marchés ouvrent fin novembre et durent jusqu’à la veille de Noël dans toute la ville.'), {siteName:'Exemple', lang:'fr', sourceUrl:'https://example.com/noel'});
+  await add('Presenter notes', '<h2>Opening</h2><ul><li>Welcome everyone</li><li>Fire exits</li></ul><p>Then hand over to the first speaker.</p>');
+  const b = await run('books', {action:'create', title:'A week in Puglia', type:'audio'});
+  const ids = [];
+  for (const [t, h] of [['Trains from Bari airport', '<p>The airport train leaves twice an hour and takes about fifteen minutes to reach the centre.</p><figure><figcaption>The platform at Bari Centrale</figcaption></figure><p>Buy your ticket before you board.</p>'], ['Lecce in a day', p(6, 'Start early in the old town, before the heat.')],
+    ['At the table', '<h2>Ordering</h2><p>Vorrei un tavolo per due, per favore.</p><p>I would like a table for two, please.</p><p>Il conto, per favore.</p><p>The bill, please.</p>']]) ids.push((await add(t, h)).pageId);
+  await run('books', {action:'movePages', bookId:'inbox', pageIds:ids, toBookId:b.id});
+  await run('books', {action:'arrange', bookId:b.id, chapters:[{id:'c1', title:'Getting around'}, {id:'c2', title:'Useful Italian'}], pages:[{id:ids[0], chapterId:'c1'}, {id:ids[1], chapterId:'c1'}, {id:ids[2], chapterId:'c2'}]});
+  await run('books', {action:'set', bookId:b.id, audio:{source:'cloud'}});
+  const t = await run('books', {action:'create', title:'Reading · 28 Dec', type:'text'});
+  const x = await add('A long read about maps', p(12, 'Old maps say as much about their makers as about the land.')); await run('books', {action:'movePages', bookId:'inbox', pageIds:[x.pageId], toBookId:t.id});
+}
+seed().then(() => server.listen(Number(process.env.PORT) || 5050, () => console.log('http://localhost:' + (process.env.PORT || 5050))));

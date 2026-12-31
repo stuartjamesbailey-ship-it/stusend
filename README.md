@@ -1,20 +1,19 @@
 # StuSend
 
-Send web articles, pasted text and documents to a Kindle, tidied up for reading.
+Turn web articles, pasted text and documents into something to read on a Kindle or listen to. StuSend keeps the pages and books you make, not the finished files.
 
-- **Link**: fetches the page, strips menus and adverts (Mozilla Readability, the engine behind Firefox Reader View), keeps the headline, byline, date and pictures.
-- **Text**: paste anything; Markdown headings, lists and emphasis work.
-- **File**: Word (.docx) and HTML are converted; text and Markdown too. PDF and EPUB go through as they are.
-- Everything except PDF/EPUB becomes a clean EPUB 3 (pictures shrunk to Kindle size, chapters at headings for long documents), emailed from your Gmail or GMX account (or any SMTP server) to your Send to Kindle address.
-- Preview in a Kindle-style frame, edit the title and author, choose whether to include pictures.
-- History of what was sent: articles and books are kept so they can be reopened in the preview or rebuilt as a book; entries (and their kept copies) can be deleted, or the whole history cleared.
-- "Use AI" tickbox with a command dropdown on the Send page and in the bookmarklet window; commands live in Settings.
-- Edit before sending: fix text or tap away clutter in the preview; obvious clutter (related links, share bars, sign-up prompts) is removed automatically.
-- Formatting buttons for pasted text.
-- Books: collect pages, reorder/rename/edit/delete them, then send as one EPUB with a clickable contents page.
-- Bookmarklets: straight to Kindle, to the Inbox, to a chosen book (these carry a personal key and work without opening the app), or preview first. Android share target when installed to the home screen.
-- Optional Gemini in the preview (only when tapped; key saved in Settings, server-side only): built-in Tidy plus your own AI features (name, description, instructions, and whether the answer replaces the page or is added at the start/end).
-- Inbox: pages wait there to be sent singly, moved into a book, or sent all together.
+**Pages** is where everything arrives.
+- **Link**: fetches the page, strips menus and adverts (Mozilla Readability, the engine behind Firefox Reader View), keeps the headline, byline, date and pictures. **Text**: paste anything; Markdown works. **File**: Word, HTML, text and Markdown are converted; PDF and EPUB go to the Kindle as they are.
+- **Edit** (fix the text, tap away clutter, run an AI command), **Add to book**, **Send** to the Kindle, **Save for later**, or **Quick audio**.
+- Saved pages wait here until they go into a book, if they ever do. Sent pages stay, marked as sent.
+
+**Books** hold pages, in collapsible chapters if you like. A book is one of two kinds, and can be duplicated as the other.
+- **Text**: sent to the Kindle as one EPUB, with an optional clickable contents page.
+- **Audio**: read by the phone's voices, Google's cloud voices, or a mixture. A voice can be set for the book, a chapter, a page or a paragraph; the nearest one that speaks the paragraph's language is used, and otherwise that language's default. Paragraphs can be skipped or followed by a gap. Languages are spotted by a small piece of code, not AI. The result is an MP3 with a chapter marker at every page (or one MP3 per chapter), for Pocket Casts or anything else.
+
+**Settings**: Kindle and email, voices and languages (bookmark, hide, rename, speed), the free allowance and a monthly spending limit (£0 to begin with), pronunciation, the Android app, things deleted in the last week, Gemini commands, bookmarklets.
+
+**StuSend Audio** (`android/`) is a small companion app. Only an app can save audio in the phone's own voices, so the website queues the work and the app does it. Quick audio, and books using phone or mixed voices, are made there; cloud-only books are made in the browser.
 
 Live at **https://stusend-4a248.web.app**
 
@@ -34,13 +33,21 @@ The Gmail app password is stored in `stusend/secrets/users/{uid}`, which only th
 
 ```
 public/index.html        the whole web app
-public/manifest…         home-screen install + share target
-functions/index.js       callable functions: prepare, send, getSettings, saveSettings, test, history
+public/mp3.js            joins pieces of MP3 and adds the title and chapter markers
+functions/index.js       pages, books, sending, capture (bookmarklets), settings
+functions/audio.js       scripts, cloud reading, allowance and limit, the phone's queue, pairing with the Android app
+functions/lib/speech.js  page → paragraphs → language and voice for each → a script to be read
+functions/lib/tts.js     Google Text-to-Speech → MP3; prices and free allowances
 functions/lib/extract.js link / text / file → clean article HTML
 functions/lib/epub.js    article HTML → EPUB (pictures via sharp)
-functions/lib/mail.js    Gmail → Send to Kindle
-test/                    offline tests, run by the deploy
+functions/lib/mail.js    your mailbox → Send to Kindle
+android/                 the StuSend Audio app
+test/                    run by the deploy; `node test/local.js` runs the whole app on this computer with everything outside it faked
 ```
+
+Audio is always 24 kHz mono at 64 kbps, so pieces from Google and from the phone join end to end. No audio is stored: only the number of characters used each month, in `stusend/data/users/{uid}/usage/{month}`.
+
+The Pages tab is stored as the special book `inbox`. The old History was copied into Pages the first time the new version opened, and its collection left alone.
 
 ## Deploying
 

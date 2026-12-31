@@ -1,8 +1,12 @@
 /* StuSend Firebase functions (2nd gen, London region), codebase "stusend" in the shared stutrack-4a248 project.
-   Deployed names: stusend-prepare, stusend-send, stusend-getSettings, stusend-saveSettings, stusend-test, stusend-history.
+   Deployed names all start "stusend-"; see the exports at the bottom.
    Data lives in the shared (default) database under stusend/… and is only touched here, through the Admin SDK:
      stusend/data/users/{uid}            settings (Kindle address, Gmail address, defaults)
-     stusend/data/users/{uid}/history/*  what was sent
+     stusend/data/users/{uid}/books/*    books and their pages; the special book "inbox" is the Pages tab
+     stusend/data/users/{uid}/trash/*    pages deleted in the last week (deleted books are marked with deletedAt)
+     stusend/data/users/{uid}/jobs/*     audio waiting for the Android app to make
+     stusend/data/users/{uid}/usage/*    characters read by the cloud voices each month
+     stusend/data/users/{uid}/history/*  the old History tab; its contents were copied into Pages, and it's no longer written to
      stusend/secrets/users/{uid}         the Gmail app password (never sent back to the browser)
    The web page never reads Firestore directly, so no security rules need changing in the StuTrack repo.   */
 const {onCall, onRequest, HttpsError} = require('firebase-functions/v2/https');
@@ -17,6 +21,7 @@ const X = require('./lib/extract');
 const {buildEpub, buildBook, safeName} = require('./lib/epub');
 const mail = require('./lib/mail');
 const gemini = require('./lib/gemini');
+const SP = require('./lib/speech');
 
 setGlobalOptions({region:'europe-west2', maxInstances:2});
 initializeApp();
@@ -28,6 +33,7 @@ const EXTRA_EMAILS = defineString('EXTRA_EMAILS', {default:'', description:'Othe
 const settingsRef = uid => db.doc(`stusend/data/users/${uid}`);
 const secretRef = uid => db.doc(`stusend/secrets/users/${uid}`);
 const historyCol = uid => db.collection(`stusend/data/users/${uid}/history`);
+const trashCol = uid => db.collection(`stusend/data/users/${uid}/trash`);
 const captureCol = () => db.collection('stusend/captures/items');
 const booksCol = uid => db.collection(`stusend/data/users/${uid}/books`);
 const pagesCol = (uid, bookId) => db.collection(`stusend/data/users/${uid}/books/${bookId}/pages`);
@@ -49,7 +55,7 @@ const call = (opts, fn) => onCall(Object.assign({memory:'256MiB', timeoutSeconds
   try { return await fn(req.data || {}, user); }
   catch(e){
     if (e instanceof HttpsError) throw e;
-    if (e instanceof X.UserError) throw new HttpsError('failed-precondition', e.message);
+    if (e instanceof X.UserError) throw new HttpsError('failed-precondition', e.message, e.enable ? {enable:e.enable} : undefined);
     console.error(e);
     throw new HttpsError('internal', `Something went wrong: ${e.message}`);
   }
@@ -101,8 +107,26 @@ async function loadCreds(uid){
   return {settings:st, creds:{gmailAddress:st.gmailAddress, gmailAppPassword:k.exists ? k.data().gmailAppPassword : null, smtpHost:st.smtpHost || null, smtpPort:st.smtpPort || null}};
 }
 
-// Make the file for an article (or pass a PDF/EPUB through), email it, and log it. Used by the app and the bookmarklets.
-async function sendArticle(uid, art, {includeImages, fileData, source} = {}){
+/* Note what happened to something that was sent: on its page if it has one, otherwise by adding it to Pages, marked as sent.
+   PDFs and EPUBs are too big to keep, so only their name goes in the list. */
+async function recordSend(uid, art, {pref, item, error}){
+  const upd = error ? {sendError:error} : {sentAt:FieldValue.serverTimestamp(), sendError:null, sentBytes:item.bytes || null};
+  if (pref) return pref.update(upd);
+  const col = pagesCol(uid, 'inbox');
+  const isFile = art.kind === 'file';
+  if (isFile && error) return;
+  let rec;
+  try { rec = isFile ? null : pageRecord(art); } catch {}
+  if (!rec) rec = {title:String(art.title || 'Untitled').slice(0, 300), stub:true, format:item.format, sourceUrl:art.sourceUrl || null, words:0};
+  if (art.sourceUrl){
+    const was = await col.where('sourceUrl', '==', art.sourceUrl).limit(1).get();
+    if (!was.empty) return was.docs[0].ref.update(Object.assign(rec, upd));
+  }
+  await addPageDoc(uid, 'inbox', Object.assign(rec, upd));
+}
+
+// Make the file for an article (or pass a PDF/EPUB through), email it, and note it. Used by the app and the bookmarklets.
+async function sendArticle(uid, art, {includeImages, fileData, source, pref} = {}){
   const {settings, creds} = await loadCreds(uid);
   const pics = includeImages != null ? !!includeImages : settings.defaultImages !== false;
   const item = {title:art.title || 'Untitled', source:art.sourceUrl || source || 'Pasted text', format:art.kind === 'file' ? art.format : 'epub'};
@@ -121,31 +145,18 @@ async function sendArticle(uid, art, {includeImages, fileData, source} = {}){
     }
     await mail.sendToKindle(creds, {to:settings.kindleEmail, subject:art.title, filename, buffer, contentType});
     Object.assign(item, extra, {bytes:buffer.length, status:'sent'});
-    // keep what was sent, so it can be reopened from History (files like PDFs are too big to keep)
-    const keep = {};
-    if (art.kind === 'html'){
-      try { const rec = pageRecord(art); Object.assign(keep, {kept:'article', author:rec.author, siteName:rec.siteName, published:rec.published, sourceUrl:rec.sourceUrl, lang:rec.lang, htmlGz:rec.htmlGz}); }
-      catch {}
-    }
-    await historyCol(uid).add(Object.assign({at:FieldValue.serverTimestamp(), words:art.words || null}, item, keep));
+    await recordSend(uid, art, {pref, item});
     return Object.assign({ok:true, to:settings.kindleEmail}, item);
   } catch(e){
     const msg = e instanceof X.UserError ? e.message : `Something went wrong: ${e.message}`;
     if (!(e instanceof X.UserError)) console.error(e);
-    await historyCol(uid).add({at:FieldValue.serverTimestamp(), title:item.title, source:item.source, status:'failed', error:msg}).catch(() => {});
+    await recordSend(uid, art, {pref, item, error:msg}).catch(err => console.error(err));
     throw e;
   }
 }
 
 const send = call({memory:'1GiB', timeoutSeconds:300}, async (d, user) => {
-  let art;
-  try {
-    art = d.prepared ? Object.assign({kind:'html'}, d.prepared, {html:X.sanitise(String(d.prepared.html || ''))}) : await withAI(user.uid, await prepareFrom(d), d.ai);
-  } catch(e){
-    const msg = e instanceof X.UserError ? e.message : `Something went wrong: ${e.message}`;
-    await historyCol(user.uid).add({at:FieldValue.serverTimestamp(), title:d.url || d.fileName || 'Pasted text', source:d.url || d.fileName || 'Pasted text', status:'failed', error:msg}).catch(() => {});
-    throw e;
-  }
+  const art = d.prepared ? Object.assign({kind:'html'}, d.prepared, {html:X.sanitise(String(d.prepared.html || ''))}) : await withAI(user.uid, await prepareFrom(d), d.ai);
   if (d.title) art.title = String(d.title).trim() || art.title;
   if (d.author != null && art.kind === 'html') art.author = String(d.author).trim() || null;
   return sendArticle(user.uid, art, {includeImages:d.includeImages, fileData:d.fileName && art.kind === 'file' && !art._buf ? decodeUpload(d).buf : null, source:d.url || d.fileName});
@@ -154,7 +165,7 @@ const send = call({memory:'1GiB', timeoutSeconds:300}, async (d, user) => {
 /* ---------- capture: the bookmarklet posts the page you're reading, straight from your browser ----------
    Sites that refuse cloud servers never see StuSend this way. The page is parked (gzipped) under a random id
    for up to an hour, and the app (signed in) picks it up with prepare({captureId}).                       */
-// Bookmarklets that go straight to the Kindle, the Inbox or a book carry a personal key, so no sign-in is needed.
+// Bookmarklets that go straight to the Kindle, to Pages or to a book carry a personal key, so no sign-in is needed.
 // Only a hash of the key is used for lookup: stusend/keys/items/{sha256(key)} → {uid, email}
 const keyHash = k => crypto.createHash('sha256').update(String(k)).digest('hex');
 const keysCol = () => db.collection('stusend/keys/items');
@@ -188,14 +199,15 @@ const capture = onRequest({memory:'1GiB', timeoutSeconds:180}, async (req, res) 
   if (!html || !/^https?:\/\//.test(url)) return res.status(400).send('Nothing to capture.');
   if (html.length > 15 * 1024 * 1024) return res.status(413).send('That page is too big.');
 
-  // straight to Kindle / Inbox / a book
+  // straight to Kindle / Pages / a book
   if (b.key && b.dest){
     res.set('Cache-Control', 'no-store');
     let id = null;
     try {
       const k = await keysCol().doc(keyHash(b.key)).get();
       if (!k.exists) throw new X.UserError('This bookmarklet has been replaced. Make a new one in StuSend’s Settings.');
-      const {uid, email} = k.data();
+      const {uid, email, kind} = k.data();
+      if (kind === 'app') throw new X.UserError('That key is for the Android app.');
       const allowed = [OWNER_EMAIL.value(), ...EXTRA_EMAILS.value().split(',')].map(x => x.trim().toLowerCase()).filter(Boolean);
       if (!allowed.includes(String(email).toLowerCase())) throw new X.UserError('That account isn’t allowed to use StuSend.');
       const art = X.fromHtml(html, url);
@@ -207,8 +219,8 @@ const capture = onRequest({memory:'1GiB', timeoutSeconds:180}, async (req, res) 
       const bookId = dest === 'inbox' ? 'inbox' : dest.startsWith('book:') ? dest.slice(5) : null;
       if (!bookId) throw new X.UserError('This bookmarklet doesn’t say where to send the page.');
       const r = await addPageTo(uid, {bookId}, art, {skipDuplicates:true});
-      if (r.duplicate) return res.send(resultPage({ok:true, title:'Already there', line:`“${esc(art.title)}” is already in ${bookId === 'inbox' ? 'your Inbox' : `“${esc(r.bookTitle)}”`}.`}));
-      return res.send(resultPage({ok:true, title:bookId === 'inbox' ? 'Saved to your Inbox' : `Added to “${r.book.title}”`,
+      if (r.duplicate) return res.send(resultPage({ok:true, title:'Already there', line:`“${esc(art.title)}” is already in ${bookId === 'inbox' ? 'your Pages' : `“${esc(r.bookTitle)}”`}.`}));
+      return res.send(resultPage({ok:true, title:bookId === 'inbox' ? 'Saved to your Pages' : `Added to “${r.book.title}”`,
         line:`“${esc(art.title)}”${bookId === 'inbox' ? '' : ` · ${r.book.pageCount} page${r.book.pageCount === 1 ? '' : 's'} so far`}`}));
     } catch(e){
       if (!(e instanceof X.UserError)) console.error(e);
@@ -227,26 +239,41 @@ const capture = onRequest({memory:'1GiB', timeoutSeconds:180}, async (req, res) 
   } catch(e){ res.status(413).send(e.message); }
 });
 
-/* ---------- books: collect pages, then send them as one EPUB with a clickable contents page ----------
-   stusend/data/users/{uid}/books/{bookId}                {title, pageCount, words, createdAt, updatedAt, lastSentAt}
-   stusend/data/users/{uid}/books/{bookId}/pages/{pageId} {order, title, author, siteName, published, sourceUrl, lang, words, htmlGz}  */
+/* ---------- pages and books ----------
+   stusend/data/users/{uid}/books/{bookId}                {title, type:'text'|'audio', chapters:[{id, title, voice}], contents, includeImages, audio:{source, voice, gap, titles, split},
+                                                           pageCount, words, createdAt, updatedAt, lastSentAt, lastMadeAt, deletedAt}
+   stusend/data/users/{uid}/books/{bookId}/pages/{pageId} {order, chapterId, title, author, siteName, published, sourceUrl, lang, words, htmlGz, audio:{voice, lang, marks}, sentAt, sendError, madeAt}
+   The Pages tab is the special book "inbox": pages wait there until they go into a book, if they ever do.  */
+const NOW = () => FieldValue.serverTimestamp();
+const WEEK = 7 * 86400e3;
 const gz = html => zlib.gzipSync(Buffer.from(html, 'utf8'), {level:9});
 const ungz = b => zlib.gunzipSync(b && b.toUint8Array ? Buffer.from(b.toUint8Array()) : b).toString('utf8');
 const millis = t => t && t.toMillis ? t.toMillis() : t || null;
-const bookOut = doc => { const b = doc.data(); return {id:doc.id, title:b.title, inbox:doc.id === 'inbox', pageCount:b.pageCount || 0, words:b.words || 0, updatedAt:millis(b.updatedAt), lastSentAt:millis(b.lastSentAt)}; };
-const pageMeta = doc => { const p = doc.data(); return {id:doc.id, title:p.title, author:p.author || null, siteName:p.siteName || null, sourceUrl:p.sourceUrl || null, words:p.words || 0, order:p.order}; };
+const bookOut = doc => {
+  const b = doc.data();
+  return {id:doc.id, title:b.title, inbox:doc.id === 'inbox', type:b.type || 'text', chapters:b.chapters || [], contents:b.contents !== false, includeImages:b.includeImages != null ? b.includeImages : null,
+    audio:bookAudio(b.audio), pageCount:b.pageCount || 0, words:b.words || 0, updatedAt:millis(b.updatedAt), lastSentAt:millis(b.lastSentAt), lastMadeAt:millis(b.lastMadeAt)};
+};
+const bookAudio = a => Object.assign({source:'phone', voice:null, gap:.6, titles:true, split:false}, a || {});
+const PAGE_FIELDS = ['title', 'author', 'siteName', 'sourceUrl', 'words', 'order', 'chapterId', 'lang', 'sentAt', 'sendError', 'madeAt', 'addedAt', 'stub', 'format', 'audio'];   // everything but the page itself
+const pageMeta = doc => {
+  const p = doc.data();
+  return {id:doc.id, title:p.title, author:p.author || null, siteName:p.siteName || null, sourceUrl:p.sourceUrl || null, words:p.words || 0, order:p.order, chapterId:p.chapterId || null, lang:p.lang || null,
+    sentAt:millis(p.sentAt), sendError:p.sendError || null, madeAt:millis(p.madeAt), addedAt:millis(p.addedAt) || p.order || null, stub:!!p.stub, format:p.format || null, voice:(p.audio && p.audio.voice) || null};
+};
 const defaultBookTitle = () => 'Reading · ' + new Date().toLocaleDateString('en-GB', {day:'numeric', month:'short', timeZone:'Europe/London'});
+const bookType = t => t === 'audio' ? 'audio' : 'text';
 
-async function getBook(uid, bookId){
+async function getBook(uid, bookId, {deleted = false} = {}){
   if (!bookId) throw new X.UserError('Which book?');
   const ref = booksCol(uid).doc(String(bookId));
   let snap = await ref.get();
-  // the Inbox is a special book that's made the first time something goes into it
+  // Pages is a special book that's made the first time something goes into it
   if (!snap.exists && bookId === 'inbox'){
-    await ref.set({title:'Inbox', pageCount:0, words:0, createdAt:FieldValue.serverTimestamp(), updatedAt:FieldValue.serverTimestamp()});
+    await ref.set({title:'Pages', pageCount:0, words:0, createdAt:NOW(), updatedAt:NOW()});
     snap = await ref.get();
   }
-  if (!snap.exists) throw new X.UserError('That book no longer exists.');
+  if (!snap.exists || (snap.data().deletedAt && !deleted)) throw new X.UserError('That book no longer exists.');
   return {ref, snap};
 }
 
@@ -258,97 +285,220 @@ function pageRecord(art){
     // usually pictures pasted into a Word file; keep the words
     const lighter = html.replace(/<img[^>]+src="data:[^"]*"[^>]*>/g, '');
     packed = gz(lighter);
-    if (packed.length > 900000) throw new X.UserError('That page is too big to keep in a book. Send it on its own instead.');
+    if (packed.length > 900000) throw new X.UserError('That page is too big to keep. Send it on its own instead.');
   }
   return {title:String(art.title || 'Untitled').trim().slice(0, 300), author:art.author || null, siteName:art.siteName || null,
     published:art.published || null, sourceUrl:art.sourceUrl || null, lang:art.lang || 'en', words:X.countWords(html), htmlGz:packed};
 }
 
-// Add an article as a page: to a book (or the Inbox), or to a new book. Used by the app and the bookmarklets.
+// Put a page document into a book and keep the book's totals right.
+async function addPageDoc(uid, bookId, rec, {id, order} = {}){
+  const {ref} = await getBook(uid, bookId);
+  const pref = id ? pagesCol(uid, ref.id).doc(id) : pagesCol(uid, ref.id).doc();
+  const batch = db.batch();
+  batch.set(pref, Object.assign({}, rec, {order:order != null ? order : Date.now(), addedAt:rec.addedAt || NOW()}));
+  batch.update(ref, {pageCount:FieldValue.increment(1), words:FieldValue.increment(rec.words || 0), updatedAt:NOW()});
+  await batch.commit();
+  return pref;
+}
+async function takePageOut(uid, bookId, pref, data){
+  await pref.delete();
+  await booksCol(uid).doc(bookId).update({pageCount:FieldValue.increment(-1), words:FieldValue.increment(-(data.words || 0)), updatedAt:NOW()});
+}
+async function newBook(uid, {title, type, audio} = {}){
+  return booksCol(uid).add({title:String(title || '').trim().slice(0, 200) || defaultBookTitle(), type:bookType(type), chapters:[], audio:bookAudio(audio), pageCount:0, words:0, createdAt:NOW(), updatedAt:NOW()});
+}
+
+// Add an article as a page: to a book (or to Pages), or to a new book. Used by the app and the bookmarklets.
 async function addPageTo(uid, where, art, {force = false, skipDuplicates = false} = {}){
+  if (art.kind === 'file') throw new X.UserError(`${art.format.toUpperCase()} files can't be kept as pages; send them straight to your Kindle.`);
+  const rec = pageRecord(art);
   let ref, bookTitle;
   if (where.bookId){ const g = await getBook(uid, where.bookId); ref = g.ref; bookTitle = g.snap.data().title; }
-  else ref = booksCol(uid).doc();
-  if (art.kind === 'file') throw new X.UserError(`${art.format.toUpperCase()} files can't go into a book; send them on their own.`);
-  if (where.bookId && art.sourceUrl && !force){
+  if (ref && art.sourceUrl && !force){
     const dup = await pagesCol(uid, ref.id).where('sourceUrl', '==', art.sourceUrl).limit(1).get();
-    if (!dup.empty) return {duplicate:true, title:dup.docs[0].data().title, bookTitle};
+    if (!dup.empty) return {duplicate:true, title:dup.docs[0].data().title, pageId:dup.docs[0].id, bookTitle};
   }
-  const rec = pageRecord(art);
-  const pref = pagesCol(uid, ref.id).doc();
-  const batch = db.batch();
-  if (!where.bookId) batch.set(ref, {title:String(where.newTitle || '').trim() || defaultBookTitle(), pageCount:0, words:0, createdAt:FieldValue.serverTimestamp(), updatedAt:FieldValue.serverTimestamp()});
-  batch.set(pref, Object.assign(rec, {order:Date.now(), addedAt:FieldValue.serverTimestamp()}));
-  batch.set(ref, {pageCount:FieldValue.increment(1), words:FieldValue.increment(rec.words), updatedAt:FieldValue.serverTimestamp()}, {merge:true});
-  await batch.commit();
+  if (!ref) ref = await newBook(uid, {title:where.newTitle, type:where.newType});
+  const pref = await addPageDoc(uid, ref.id, rec);
   return {ok:true, pageId:pref.id, book:bookOut(await ref.get())};
 }
 
+const asArt = x => ({kind:'html', title:x.title, author:x.author, siteName:x.siteName, published:x.published, sourceUrl:x.sourceUrl, lang:x.lang, words:x.words, html:ungz(x.htmlGz)});
 async function loadPage(uid, bookId, pageId){
   const pref = pagesCol(uid, bookId).doc(String(pageId));
   const p = await pref.get();
   if (!p.exists) throw new X.UserError('That page no longer exists.');
   const x = p.data();
-  return {pref, data:x, art:{kind:'html', title:x.title, author:x.author, siteName:x.siteName, published:x.published, sourceUrl:x.sourceUrl, lang:x.lang, words:x.words, html:ungz(x.htmlGz)}};
+  if (x.stub) throw new X.UserError(`StuSend doesn’t keep ${String(x.format || 'big').toUpperCase()} files, only the fact that it was sent.`);
+  return {pref, data:x, art:asArt(x)};
 }
+
+// A book's pages in reading order: any that aren't in a chapter come first, then chapter by chapter.
+const chapterIndex = book => { const m = new Map((book.chapters || []).map((c, i) => [c.id, i])); return id => id && m.has(id) ? m.get(id) : -1; };
+function inOrder(book, docs, of = d => d){ const ci = chapterIndex(book); return [...docs].sort((a, b) => ci(of(a).chapterId) - ci(of(b).chapterId) || of(a).order - of(b).order); }
+async function fullPages(uid, snap){
+  const q = await pagesCol(uid, snap.id).orderBy('order').get();
+  return inOrder(snap.data(), q.docs, d => d.data()).filter(d => !d.data().stub);
+}
+
+/* Moving from the old layout: everything History had kept becomes a page marked as sent (or a book again, if the book had been deleted).
+   It happens once, copies rather than moves, and leaves the old History alone. */
+async function bringHistory(uid){
+  const s = await settingsRef(uid).get(), was = s.exists ? s.data().historyMoved : null;
+  if (was === true || (typeof was === 'number' && was > Date.now() - 10 * 60e3)) return;   // done, or another tab is doing it now
+  await settingsRef(uid).set({historyMoved:Date.now()}, {merge:true});
+  await getBook(uid, 'inbox');
+  const q = await historyCol(uid).orderBy('at', 'desc').select('status', 'kept', 'title', 'sourceUrl').limit(400).get();
+  const have = await pagesCol(uid, 'inbox').select('sourceUrl', 'title').get();
+  const seen = new Set(have.docs.flatMap(d => [d.data().sourceUrl, d.data().title].filter(Boolean)));
+  const bookTitles = new Set((await booksCol(uid).select('title').get()).docs.map(d => d.data().title));
+  for (const doc of q.docs){
+    const m = doc.data();
+    if (m.status !== 'sent') continue;
+    if (m.kept === 'article' && !seen.has(m.sourceUrl || m.title)){
+      seen.add(m.sourceUrl || m.title);
+      const h = (await doc.ref.get()).data(), at = h.at || NOW();
+      if (!h.htmlGz) continue;
+      await addPageDoc(uid, 'inbox', {title:h.title, author:h.author || null, siteName:h.siteName || null, published:h.published || null, sourceUrl:h.sourceUrl || null, lang:h.lang || 'en',
+        words:h.words || 0, htmlGz:h.htmlGz, sentAt:at, sentBytes:h.bytes || null, addedAt:at}, {order:millis(at) || Date.now()});
+    } else if (m.kept === 'book' && !bookTitles.has(m.title)){
+      bookTitles.add(m.title);
+      const at = (await doc.ref.get()).data().at || NOW(), pages = await doc.ref.collection('pages').orderBy('order').get();
+      if (pages.empty) continue;
+      const bref = await newBook(uid, {title:m.title});
+      let n = 0; for (const p of pages.docs) await addPageDoc(uid, bref.id, p.data(), {order:++n * 1000});
+      await bref.update({lastSentAt:at, updatedAt:at});
+    }
+  }
+  await booksCol(uid).doc('inbox').update({title:'Pages'});
+  await settingsRef(uid).set({historyMoved:true}, {merge:true});
+}
+
+// Deleted things can be restored for a week; after that they go for good, the next time StuSend is opened.
+async function emptyOldTrash(uid){
+  const cut = new Date(Date.now() - WEEK);
+  const [pages, books] = await Promise.all([trashCol(uid).where('deletedAt', '<', cut).limit(50).get(), booksCol(uid).where('deletedAt', '<', cut).limit(10).get()]);
+  for (const d of pages.docs) await d.ref.delete();
+  for (const d of books.docs) await db.recursiveDelete(d.ref);
+}
+async function trashPage(uid, bookId, pref, data){
+  await trashCol(uid).doc(pref.id).set(Object.assign({}, data, {deletedAt:NOW(), fromBook:bookId}));
+  await takePageOut(uid, bookId, pref, data);
+}
+
+const cleanId = s => String(s || '').replace(/[^\w-]/g, '').slice(0, 24);
+const cleanVoice = v => v && /^(phone|cloud):[\w#.\- ()]{0,120}$/.test(String(v)) ? String(v) : null;
+const cleanChapters = list => (Array.isArray(list) ? list : []).slice(0, 200).map(c => ({id:cleanId(c.id), title:String(c.title || '').trim().slice(0, 200) || 'Chapter', voice:cleanVoice(c.voice)})).filter(c => c.id);
+
+async function listBooks(uid){
+  const q = await booksCol(uid).orderBy('updatedAt', 'desc').get();
+  return q.docs.filter(d => d.id !== 'inbox' && !d.data().deletedAt).map(bookOut);
+}
+async function listPages(uid, bookId){ const q = await pagesCol(uid, bookId).select(...PAGE_FIELDS).get(); return q.docs.map(pageMeta); }
+
+/* ---------- listening: see audio.js ---------- */
+const isAllowed = email => [OWNER_EMAIL.value(), ...EXTRA_EMAILS.value().split(',')].map(s => s.trim().toLowerCase()).filter(Boolean).includes(String(email).toLowerCase());
+const audio = require('./audio')({db, FieldValue, call, onRequest, settingsRef, booksCol, pagesCol, keysCol, keyHash, isAllowed,
+  helpers:{getBook, fullPages, loadPage, bookOut, bookAudio, ungz, millis, cleanVoice}});
 
 const books = call({memory:'1GiB', timeoutSeconds:300}, async (d, user) => {
   const uid = user.uid;
   switch (d.action){
-    case 'list': {
-      const q = await booksCol(uid).orderBy('updatedAt', 'desc').get();
-      const all = q.docs.map(bookOut);
-      return [...all.filter(b => b.inbox), ...all.filter(b => !b.inbox)];   // Inbox first
+    case 'home': {
+      // everything the Pages and Books tabs show
+      await bringHistory(uid).catch(e => console.error('history', e));
+      const [list, pages, jobs] = await Promise.all([listBooks(uid), listPages(uid, 'inbox'), audio.listJobs(uid), emptyOldTrash(uid).catch(e => console.error('trash', e))]);
+      pages.sort((a, b) => Math.max(b.addedAt || 0, b.sentAt || 0) - Math.max(a.addedAt || 0, a.sentAt || 0));
+      return {books:list, pages, jobs};
     }
-    case 'create': {
-      const ref = await booksCol(uid).add({title:String(d.title || '').trim() || defaultBookTitle(), pageCount:0, words:0, createdAt:FieldValue.serverTimestamp(), updatedAt:FieldValue.serverTimestamp()});
-      return bookOut(await ref.get());
-    }
+    case 'list': return listBooks(uid);
+    case 'create': return bookOut(await (await newBook(uid, d)).get());
     case 'rename': {
-      if (d.bookId === 'inbox') throw new X.UserError('The Inbox keeps its name.');
       const {ref} = await getBook(uid, d.bookId);
       const title = String(d.title || '').trim();
-      if (!title) throw new X.UserError('Give the book a name.');
-      await ref.update({title:title.slice(0, 200), updatedAt:FieldValue.serverTimestamp()});
+      if (!title || ref.id === 'inbox') throw new X.UserError('Give the book a name.');
+      await ref.update({title:title.slice(0, 200), updatedAt:NOW()});
+      return bookOut(await ref.get());
+    }
+    case 'set': {
+      // the book's own options
+      const {ref, snap} = await getBook(uid, d.bookId);
+      const upd = {updatedAt:NOW()};
+      if (d.type) upd.type = bookType(d.type);
+      if (d.contents != null) upd.contents = !!d.contents;
+      if (d.includeImages != null) upd.includeImages = !!d.includeImages;
+      if (d.audio){
+        const a = bookAudio(snap.data().audio), n = d.audio;
+        if (['phone', 'cloud', 'mixed'].includes(n.source)) a.source = n.source;
+        if (n.voice !== undefined) a.voice = cleanVoice(n.voice);
+        if (n.gap != null) a.gap = Math.min(30, Math.max(0, Number(n.gap) || 0));
+        if (n.titles != null) a.titles = !!n.titles;
+        if (n.split != null) a.split = !!n.split;
+        upd.audio = a;
+      }
+      await ref.update(upd);
+      return bookOut(await ref.get());
+    }
+    case 'duplicate': {
+      // a copy of the whole book, as it is or turned into the other type
+      const {snap} = await getBook(uid, d.bookId);
+      const b = snap.data(), type = bookType(d.type || b.type);
+      const ref = booksCol(uid).doc();
+      const pages = await pagesCol(uid, snap.id).get();
+      const keep = Object.fromEntries(['chapters', 'contents', 'includeImages', 'audio'].filter(k => b[k] != null).map(k => [k, b[k]]));
+      const title = String(d.title || '').trim() || (type !== bookType(b.type) ? `${b.title} (${type})` : `${b.title} (copy)`);
+      let batch = db.batch(), n = 0;
+      batch.set(ref, Object.assign(keep, {title:title.slice(0, 200), type, pageCount:b.pageCount || 0, words:b.words || 0, createdAt:NOW(), updatedAt:NOW()}));
+      for (const p of pages.docs){
+        const x = Object.assign({}, p.data(), {sentAt:null, sendError:null, madeAt:null});
+        batch.set(pagesCol(uid, ref.id).doc(), x);
+        if (++n % 20 === 0){ await batch.commit(); batch = db.batch(); }       // pages can be big, so go in small lots
+      }
+      await batch.commit();
       return bookOut(await ref.get());
     }
     case 'delete': {
       const {ref} = await getBook(uid, d.bookId);
-      await db.recursiveDelete(ref);
+      if (ref.id === 'inbox') throw new X.UserError('Pages can’t be deleted.');
+      await ref.update({deletedAt:NOW()});
+      await audio.dropJobs(uid, j => j.bookId === ref.id);
       return {ok:true};
     }
-    case 'pages': {
+    case 'pages': case 'open': {
       const {snap} = await getBook(uid, d.bookId);
-      const q = await pagesCol(uid, snap.id).orderBy('order').get();
-      return {book:bookOut(snap), pages:q.docs.map(pageMeta)};
+      return {book:bookOut(snap), pages:inOrder(snap.data(), await listPages(uid, snap.id))};
     }
     case 'getPage': {
       const {snap} = await getBook(uid, d.bookId);
-      const p = await pagesCol(uid, snap.id).doc(String(d.pageId)).get();
-      if (!p.exists) throw new X.UserError('That page no longer exists.');
-      const x = p.data();
-      return Object.assign(pageMeta(p), {kind:'html', published:x.published || null, lang:x.lang || 'en', html:ungz(x.htmlGz)});
+      const {pref, art} = await loadPage(uid, snap.id, d.pageId);
+      return Object.assign(pageMeta(await pref.get()), art);
     }
     case 'addPage': {
       const art = d.prepared ? Object.assign({kind:'html'}, d.prepared) : await withAI(uid, await prepareFrom(d), d.ai);
       if (d.title) art.title = String(d.title).trim() || art.title;
       if (d.author != null) art.author = String(d.author).trim() || null;
-      return addPageTo(uid, d.bookId ? {bookId:d.bookId} : {newTitle:d.newTitle}, art, {force:!!d.force});
+      return addPageTo(uid, d.bookId ? {bookId:d.bookId} : {newTitle:d.newTitle, newType:d.newType}, art, {force:!!d.force});
     }
     case 'sendPage': {
-      // send one page on its own (handy from the Inbox)
+      // send one saved page on its own
       const {snap} = await getBook(uid, d.bookId);
-      const {art} = await loadPage(uid, snap.id, d.pageId);
-      return sendArticle(uid, art, {includeImages:d.includeImages});
+      const {pref, art} = await loadPage(uid, snap.id, d.pageId);
+      return sendArticle(uid, art, {includeImages:d.includeImages, pref});
     }
-    case 'movePage': {
-      // move a page to another book (or a new one), e.g. out of the Inbox
+    case 'movePages': {
+      // out of one book (or Pages) and into another, a new one, or back to Pages; everything about the page goes with it
       const {ref} = await getBook(uid, d.bookId);
-      const {pref, data, art} = await loadPage(uid, ref.id, d.pageId);
-      const r = await addPageTo(uid, d.toBookId ? {bookId:d.toBookId} : {newTitle:d.newTitle}, art, {force:true});
-      await pref.delete();
-      await ref.update({pageCount:FieldValue.increment(-1), words:FieldValue.increment(-(data.words || 0)), updatedAt:FieldValue.serverTimestamp()});
-      return r;
+      const to = d.toBookId ? (await getBook(uid, d.toBookId)).ref : await newBook(uid, {title:d.newTitle, type:d.newType, audio:d.newAudio});
+      let order = Date.now();
+      for (const id of (Array.isArray(d.pageIds) ? d.pageIds : [d.pageId]).map(String)){
+        const {pref, data} = await loadPage(uid, ref.id, id);
+        if (to.id === ref.id) continue;
+        await addPageDoc(uid, to.id, Object.assign({}, data, {chapterId:cleanId(d.chapterId) || null, addedAt:to.id === 'inbox' ? NOW() : data.addedAt || NOW()}), {id, order:order++});
+        await takePageOut(uid, ref.id, pref, data);
+        await audio.dropJobs(uid, j => j.kind === 'quick' && j.pageId === id);
+      }
+      return {ok:true, book:bookOut(await to.get())};
     }
     case 'updatePage': {
       const {ref} = await getBook(uid, d.bookId);
@@ -358,57 +508,68 @@ const books = call({memory:'1GiB', timeoutSeconds:300}, async (d, user) => {
       const old = p.data(), upd = {};
       if (d.title != null){ const t = String(d.title).trim(); if (!t) throw new X.UserError('Give the page a title.'); upd.title = t.slice(0, 300); }
       if (d.author !== undefined) upd.author = String(d.author || '').trim() || null;
-      if (d.html != null){ const rec = pageRecord(Object.assign({}, old, {html:d.html})); upd.htmlGz = rec.htmlGz; upd.words = rec.words; }
+      if (d.html != null){
+        const rec = pageRecord(Object.assign({}, old, {html:d.html})); upd.htmlGz = rec.htmlGz; upd.words = rec.words;
+        const marks = old.audio && old.audio.marks;                             // voices and gaps stay with their paragraphs
+        if (marks && marks.length) upd.audio = Object.assign({}, old.audio, {marks:SP.carryMarks(SP.paragraphs(ungz(old.htmlGz)), marks, SP.paragraphs(ungz(rec.htmlGz)))});
+      }
       await pref.update(upd);
-      await ref.update({updatedAt:FieldValue.serverTimestamp(), ...(upd.words != null ? {words:FieldValue.increment(upd.words - (old.words || 0))} : {})});
+      await ref.update({updatedAt:NOW(), ...(upd.words != null ? {words:FieldValue.increment(upd.words - (old.words || 0))} : {})});
       return pageMeta(await pref.get());
     }
     case 'deletePage': {
       const {ref} = await getBook(uid, d.bookId);
-      const pref = pagesCol(uid, ref.id).doc(String(d.pageId));
-      const p = await pref.get();
-      if (!p.exists) return {ok:true};
-      await pref.delete();
-      await ref.update({pageCount:FieldValue.increment(-1), words:FieldValue.increment(-(p.data().words || 0)), updatedAt:FieldValue.serverTimestamp()});
+      for (const id of (Array.isArray(d.pageIds) ? d.pageIds : [d.pageId]).map(String)){
+        const pref = pagesCol(uid, ref.id).doc(id), p = await pref.get();
+        if (p.exists) await trashPage(uid, ref.id, pref, p.data());
+        await audio.dropJobs(uid, j => j.kind === 'quick' && j.pageId === id);
+      }
       return {ok:true};
     }
-    case 'reorder': {
+    case 'trash': {
+      const [pages, gone] = await Promise.all([trashCol(uid).select('title', 'deletedAt', 'fromBook', 'words').get(), booksCol(uid).where('deletedAt', '>', new Date(0)).get()]);
+      return [...pages.docs.map(x => { const p = x.data(); return {kind:'page', id:x.id, title:p.title, deletedAt:millis(p.deletedAt)}; }),
+        ...gone.docs.map(x => { const b = x.data(); return {kind:'book', id:x.id, title:b.title, pageCount:b.pageCount || 0, deletedAt:millis(b.deletedAt)}; })].sort((a, b) => b.deletedAt - a.deletedAt);
+    }
+    case 'restore': {
+      if (d.kind === 'book'){
+        const {ref} = await getBook(uid, d.id, {deleted:true});
+        await ref.update({deletedAt:FieldValue.delete(), updatedAt:NOW()});
+        return {ok:true, where:'Books'};
+      }
+      const t = trashCol(uid).doc(String(d.id)), s = await t.get();
+      if (!s.exists) throw new X.UserError('That page has already gone.');
+      const x = s.data(), from = x.fromBook; delete x.deletedAt; delete x.fromBook;
+      // back into its book if that's still there, otherwise into Pages
+      const home = from && from !== 'inbox' ? await booksCol(uid).doc(from).get() : null;
+      const to = home && home.exists && !home.data().deletedAt ? home : null;
+      await addPageDoc(uid, to ? to.id : 'inbox', Object.assign(x, to ? {} : {chapterId:null}), {id:s.id, order:x.order});
+      await t.delete();
+      return {ok:true, where:to ? `“${to.data().title}”` : 'Pages'};
+    }
+    case 'arrange': {
+      // chapters and the order of everything, in one go
       const {ref} = await getBook(uid, d.bookId);
-      const ids = Array.isArray(d.ids) ? d.ids.map(String) : [];
+      const chapters = cleanChapters(d.chapters), ids = new Set(chapters.map(c => c.id));
+      const have = new Set((await pagesCol(uid, ref.id).select().get()).docs.map(x => x.id));
       const batch = db.batch();
-      ids.forEach((id, i) => batch.update(pagesCol(uid, ref.id).doc(id), {order:(i + 1) * 1000}));
-      batch.update(ref, {updatedAt:FieldValue.serverTimestamp()});
+      (Array.isArray(d.pages) ? d.pages : []).filter(p => have.has(String(p.id))).forEach((p, i) => batch.update(pagesCol(uid, ref.id).doc(String(p.id)), {order:(i + 1) * 1000, chapterId:ids.has(p.chapterId) ? p.chapterId : null}));
+      batch.update(ref, {chapters, updatedAt:NOW()});
       await batch.commit();
-      return {ok:true};
+      return bookOut(await ref.get());
     }
     case 'send': {
       const {ref, snap} = await getBook(uid, d.bookId);
-      const b = snap.data();
-      const q = await pagesCol(uid, ref.id).orderBy('order').get();
-      if (q.empty) throw new X.UserError('That book has no pages yet.');
+      const b = snap.data(), docs = await fullPages(uid, snap);
+      if (!docs.length) throw new X.UserError('That book has no pages yet.');
       const {settings, creds} = await loadCreds(uid);
-      const includeImages = d.includeImages != null ? !!d.includeImages : settings.defaultImages !== false;
-      const pages = q.docs.map(doc => { const x = doc.data(); return {title:x.title, author:x.author, siteName:x.siteName, published:x.published, sourceUrl:x.sourceUrl, lang:x.lang, words:x.words, html:ungz(x.htmlGz)}; });
-      try {
-        const r = await buildBook({title:b.title, author:'StuSend', contents:true, includeImages, pages});
-        await mail.sendToKindle(creds, {to:settings.kindleEmail, subject:b.title, filename:safeName(b.title, 'epub'), buffer:r.buffer, contentType:'application/epub+zip'});
-        await ref.update({lastSentAt:FieldValue.serverTimestamp()});
-        const item = {title:b.title, source:`Book · ${pages.length} page${pages.length > 1 ? 's' : ''}`, format:'epub', bytes:r.buffer.length, images:r.images, imagesFailed:r.imagesFailed, status:'sent'};
-        const href = await historyCol(uid).add(Object.assign({at:FieldValue.serverTimestamp(), words:b.words || null, kept:'book', pageCount:pages.length}, item));
-        // keep a copy of the pages as sent, so the book can be rebuilt from History
-        let batch = db.batch(), n = 0;
-        for (const [i, doc] of q.docs.entries()){
-          const x = doc.data();
-          batch.set(href.collection('pages').doc(), {order:i, title:x.title, author:x.author || null, siteName:x.siteName || null, published:x.published || null, sourceUrl:x.sourceUrl || null, lang:x.lang || 'en', words:x.words || 0, htmlGz:x.htmlGz});
-          if (++n % 400 === 0){ await batch.commit(); batch = db.batch(); }
-        }
-        await batch.commit();
-        return Object.assign({ok:true, to:settings.kindleEmail, pages:pages.length}, item);
-      } catch(e){
-        const msg = e instanceof X.UserError ? e.message : `Something went wrong: ${e.message}`;
-        await historyCol(uid).add({at:FieldValue.serverTimestamp(), title:b.title, source:'Book', status:'failed', error:msg}).catch(() => {});
-        throw e;
-      }
+      const pics = d.includeImages != null ? !!d.includeImages : b.includeImages != null ? b.includeImages : settings.defaultImages !== false;
+      const names = new Map((b.chapters || []).map(c => [c.id, c.title]));
+      const pages = docs.map(doc => { const x = doc.data(); return Object.assign(asArt(x), {chapter:names.get(x.chapterId) || null, chapterId:x.chapterId}); });
+      const r = await buildBook({title:b.title, author:'StuSend', contents:b.contents !== false, includeImages:pics, pages});
+      await mail.sendToKindle(creds, {to:settings.kindleEmail, subject:b.title, filename:safeName(b.title, 'epub'), buffer:r.buffer, contentType:'application/epub+zip'});
+      await ref.update({lastSentAt:NOW()});
+      return {ok:true, to:settings.kindleEmail, title:b.title, pages:pages.length, bytes:r.buffer.length, images:r.images, imagesFailed:r.imagesFailed};
     }
     default: throw new X.UserError('Unknown book action.');
   }
@@ -504,46 +665,7 @@ const test = call({memory:'512MiB'}, async (d, user) => {
   const now = new Date().toLocaleString('en-GB', {timeZone:'Europe/London', dateStyle:'medium', timeStyle:'short'});
   const r = await buildEpub({title:'StuSend test', author:'StuSend', html:`<p>If you can read this on your Kindle, StuSend is set up properly.</p><p>Sent ${now}.</p>`});
   await mail.sendToKindle(creds, {to:settings.kindleEmail, subject:'StuSend test', filename:'StuSend test.epub', buffer:r.buffer, contentType:'application/epub+zip'});
-  await historyCol(user.uid).add({at:FieldValue.serverTimestamp(), title:'StuSend test', source:'Settings', format:'epub', bytes:r.buffer.length, status:'sent'});
   return {ok:true, message:`Test book sent to ${settings.kindleEmail}. It usually arrives within a few minutes.`};
 });
 
-/* ---------- history ---------- */
-const history = call({timeoutSeconds:120}, async (d, user) => {
-  const col = historyCol(user.uid);
-  const action = d.action || 'list';
-  if (action === 'list'){
-    const q = await col.orderBy('at', 'desc').limit(60).get();
-    return q.docs.map(doc => { const x = doc.data(); delete x.htmlGz; return Object.assign({id:doc.id}, x, {at:x.at ? x.at.toMillis() : null}); });
-  }
-  const ref = col.doc(String(d.id || ''));
-  if (action === 'delete'){ await db.recursiveDelete(ref); return {ok:true}; }                 // the entry and anything kept with it
-  if (action === 'clear'){ await db.recursiveDelete(col); return {ok:true}; }
-  const snap = await ref.get();
-  if (!snap.exists) throw new X.UserError('That history entry no longer exists.');
-  const h = snap.data();
-  if (action === 'get'){
-    if (h.kept !== 'article' || !h.htmlGz) throw new X.UserError('StuSend didn’t keep a copy of that one.');
-    const html = ungz(h.htmlGz);
-    return {kind:'html', title:h.title, author:h.author || null, siteName:h.siteName || null, published:h.published || null, lang:h.lang || 'en', sourceUrl:h.sourceUrl || null, html, words:X.countWords(html)};
-  }
-  if (action === 'rebook'){
-    if (h.kept !== 'book') throw new X.UserError('StuSend didn’t keep a copy of that book.');
-    const pages = await ref.collection('pages').orderBy('order').get();
-    if (pages.empty) throw new X.UserError('That book’s pages weren’t kept.');
-    const bref = booksCol(user.uid).doc();
-    let batch = db.batch(), n = 0, words = 0;
-    batch.set(bref, {title:h.title, pageCount:pages.size, words:0, createdAt:FieldValue.serverTimestamp(), updatedAt:FieldValue.serverTimestamp()});
-    for (const [i, p] of pages.docs.entries()){
-      const x = p.data(); words += x.words || 0;
-      batch.set(pagesCol(user.uid, bref.id).doc(), Object.assign({}, x, {order:(i + 1) * 1000, addedAt:FieldValue.serverTimestamp()}));
-      if (++n % 400 === 0){ await batch.commit(); batch = db.batch(); }
-    }
-    batch.update(bref, {words});
-    await batch.commit();
-    return bookOut(await bref.get());
-  }
-  throw new X.UserError('Unknown history action.');
-});
-
-exports.stusend = {prepare, send, capture, books, bookmarkletKey, tidy, features, getSettings, saveSettings, test, history};
+exports.stusend = {prepare, send, capture, books, audio:audio.audio, app:audio.app, bookmarkletKey, tidy, features, getSettings, saveSettings, test};
