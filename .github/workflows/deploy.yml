@@ -84,10 +84,11 @@ jobs:
           --non-interactive
           --force
 
-      # Asks Google for its list of voices and a few words of speech, to be sure the answers are what StuSend expects.
+      # Asks Google for its list of voices, to be sure the answer is what StuSend expects. Run by hand, it has a few words read aloud too;
+      # an ordinary deploy doesn't, as that uses up the monthly allowance.
       - name: Check the cloud voices
         continue-on-error: true
-        run: node test/check-voices.js "$(gcloud auth print-access-token)"
+        run: node test/check-voices.js "$(gcloud auth print-access-token)" ${{ github.event_name == 'workflow_dispatch' && 'say' || '' }}
 
       # Asks each web scraper with a made-up key, to be sure their addresses and ways of saying no are what StuSend expects.
       - name: Check the web scrapers

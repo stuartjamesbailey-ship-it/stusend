@@ -3,6 +3,7 @@ const Module = require('node:module');
 class Timestamp { constructor(ms){ this.ms = ms; } toMillis(){ return this.ms; } }
 const OP = Symbol('op');
 const FieldValue = {serverTimestamp:() => ({[OP]:'now'}), increment:n => ({[OP]:'inc', n}), delete:() => ({[OP]:'del'})};
+const times = new Map();                                                   // full path → when it was last written
 const store = new Map();                                                   // full path → data
 let clock = 0;
 const now = () => new Timestamp(Math.max(clock + 1, clock = Math.max(clock + 1, Date.now())));
@@ -20,13 +21,13 @@ function put(into, data, merge){
   }
   return into;
 }
-const snap = (ref, d) => ({id:ref.id, ref, exists:d !== undefined, data:() => d === undefined ? undefined : copy(d)});
+const snap = (ref, d) => ({id:ref.id, ref, exists:d !== undefined, updateTime:times.has(ref.path) ? new Timestamp(times.get(ref.path)) : undefined, data:() => d === undefined ? undefined : copy(d)});
 class Doc {
   constructor(path){ this.path = path; this.id = path.split('/').pop(); if (path.split('/').length % 2) throw new Error('bad doc path ' + path); }
   collection(n){ return new Col(this.path + '/' + n); }
   async get(){ return snap(this, store.get(this.path)); }
-  async set(d, o = {}){ check(d, this.path); const had = o.merge ? copy(store.get(this.path) || {}) : {}; store.set(this.path, put(had, d, !!o.merge)); }
-  async update(d){ check(d, this.path); if (!store.has(this.path)) throw new Error('NOT_FOUND: no document to update: ' + this.path); store.set(this.path, put(copy(store.get(this.path)), d, false)); }
+  async set(d, o = {}){ check(d, this.path); times.set(this.path, Date.now()); const had = o.merge ? copy(store.get(this.path) || {}) : {}; store.set(this.path, put(had, d, !!o.merge)); }
+  async update(d){ check(d, this.path); times.set(this.path, Date.now()); if (!store.has(this.path)) throw new Error('NOT_FOUND: no document to update: ' + this.path); store.set(this.path, put(copy(store.get(this.path)), d, false)); }
   async delete(){ store.delete(this.path); }
 }
 const val = v => v instanceof Timestamp ? v.ms : v instanceof Date ? v.getTime() : v;

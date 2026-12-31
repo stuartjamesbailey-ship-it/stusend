@@ -223,7 +223,7 @@ test('a cloud book is read, joined and counted; the limit holds', async () => {
   assert.equal(s.files[0].items[0].text, 'Getting there.');
   const c = await audio('count', {bookId:B.id});
   assert.equal(c.total.cloudChars, s.files[0].items.reduce((a, i) => a + i.text.length, 0)); assert.equal(c.cost.extra, 0);
-  const r = await audio('speak', {items:s.files[0].items});
+  const r = await audio('speak', {items:s.files[0].items, title:'A trip'});
   const mp3 = Buffer.from(r.mp3, 'base64');
   assert.equal(mp3.length % 192, 0); assert.equal(r.starts.length, s.files[0].items.length);
   assert.equal(r.ms, mp3.length / 192 * 24);
@@ -231,10 +231,14 @@ test('a cloud book is read, joined and counted; the limit holds', async () => {
   assert.equal(u.used.hd, c.total.cloudChars); assert.equal(u.books, c.total.cloudChars); assert.equal(u.samples, 0);
   await audio('speak', {sample:true, items:[{name:'en-GB-Chirp3-HD-Kore', text:'Hello there.'}]});
   const u2 = await audio('usage'); assert.equal(u2.samples, 12); assert.equal(u2.used.hd, u.used.hd + 12); u = u2;
+  // what used it, and when
+  assert.deepEqual(u.recent.map(x => [x.title, x.n, x.from]), [['A voice sample', 12, 'website'], ['A trip', c.total.cloudChars, 'website']]); assert.ok(Math.abs(u.changed - Date.now()) < 5000);
+  await audio('speak', {sample:true, items:[{name:'en-GB-Chirp3-HD-Kore', text:'Hello again.'}]}); u = await audio('usage'); assert.equal(u.recent.length, 2, 'goes close together are one line'); assert.equal(u.recent[0].n, 24);
+  assert.equal(u.recent.reduce((a, x) => a + x.n, 0), u.used.hd, 'the list adds up to the count');
   googleFails = true;
   await assert.rejects(audio('speak', {items:s.files[0].items}), /nope/);
   googleFails = false;
-  assert.deepEqual((await audio('usage')), u, 'nothing is counted when Google refuses');
+  assert.deepEqual(Object.assign(await audio('usage'), {changed:0}), Object.assign(u, {changed:0}), 'nothing is counted when Google refuses');
   const key = [...F.store.keys()].find(k => k.includes('/usage/'));
   F.store.get(key).hd = 1e6 - 10;
   await assert.rejects(audio('speak', {items:s.files[0].items}), /never to spend/);
