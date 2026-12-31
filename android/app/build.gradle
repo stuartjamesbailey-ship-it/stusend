@@ -31,7 +31,7 @@ android {
   buildTypes {
     release { minifyEnabled false; signingConfig signingConfigs.release }
     // for trying things out against test/local.js on the same computer as the emulator
-    debug { applicationIdSuffix '.dev'; buildConfigField 'String', 'SITE', '"http://10.0.2.2:5050"' }
+    debug { applicationIdSuffix '.dev'; buildConfigField 'String', 'SITE', '"http://10.0.2.2:5050"'; buildConfigField 'String', 'RELEASES', '"http://10.0.2.2:5050/release"' }
   }
   compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
   lint { abortOnError true; disable 'OldTargetApi', 'GradleDependency', 'AndroidGradlePluginVersion', 'HardcodedText', 'SetTextI18n', 'UnusedResources' }

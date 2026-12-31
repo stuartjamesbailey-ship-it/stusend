@@ -29,9 +29,15 @@ jobs:
         with: { gradle-version: '8.11.1' }
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
+      # an old and a new version, to try the update button with, and the real build signed with a throwaway key
       - name: Build and check
         working-directory: android
-        run: gradle --no-daemon -Pndk="$(basename "$ANDROID_NDK_LATEST_HOME")" assembleDebug lintDebug
+        run: |
+          B="gradle --no-daemon -Pndk=$(basename "$ANDROID_NDK_LATEST_HOME")"; O=app/build/outputs/apk
+          $B assembleDebug lintDebug; cp $O/debug/app-debug.apk /tmp/old.apk
+          BUILD_NUMBER=2 $B assembleDebug; cp $O/debug/app-debug.apk /tmp/new.apk
+          keytool -genkeypair -keystore /tmp/throwaway.p12 -storetype PKCS12 -storepass throwaway -keypass throwaway -alias stusend -keyalg RSA -validity 2 -dname CN=Throwaway
+          KEYSTORE=/tmp/throwaway.p12 KEYSTORE_PASSWORD=throwaway $B assembleRelease; cp $O/release/app-release.apk /tmp/release.apk
       - name: Let the emulator use the machine's virtualisation
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -62,7 +68,7 @@ jobs:
       - uses: google-github-actions/setup-gcloud@v2
 
       # Every version has to be signed with the same key, or Android won't install it over the last one.
-      # The key lives in Google's Secret Manager in the Firebase project. It's made once; if it can't be read, the build stops rather than making another.
+      # The key lives in Google's Secret Manager in the Firebase project, made once by cloud-setup.sh. If it can't be read, the build stops.
       - name: Get the signing key
         run: bash android/signing-key.sh
 

@@ -5,12 +5,20 @@ cd "$(dirname "$0")/.."
 PKG=com.stusend.audio.dev; SITE=http://localhost:5050
 fail() { echo "::error::$1"; adb logcat -d -s StuSend:V AndroidRuntime:E TextToSpeech:W | grep -v 'at android\.\|at java\.\|at com.android' | tail -40; shot fail; exit 1; }
 shot() { adb exec-out screencap -p > "/tmp/$1.png"; echo "SHOT $1 $(ffmpeg -v error -y -i "/tmp/$1.png" -vf scale=360:-1 -q:v 6 "/tmp/$1.jpg" && base64 -w0 "/tmp/$1.jpg")"; }
+# taps whatever on the screen says exactly this
+tap() {
+  for i in $(seq 10); do
+    adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1
+    XY=$(adb shell cat /sdcard/ui.xml | python3 -c 'import re,sys; s=sys.stdin.read(); m=[n for n in re.findall(r"<node [^>]*>",s) if ("text=\"%s\"" % sys.argv[1]).lower() in n.lower()]; b=[int(x) for x in re.findall(r"\d+", re.search(r"bounds=\"([^\"]*)",m[-1]).group(1))] if m else []; print((b[0]+b[2])//2,(b[1]+b[3])//2) if b else None' "$1")
+    [ "$XY" != None ] && [ -n "$XY" ] && { adb shell input tap $XY; return 0; }; sleep 2
+  done; return 1
+}
 fn() { curl -s "$SITE/fn/stusend-$1" -d "$2"; }
-node test/local.js > /tmp/local.log 2>&1 &
+NEW_APK=/tmp/new.apk node test/local.js > /tmp/local.log 2>&1 &
 for i in $(seq 30); do curl -s "$SITE/" > /dev/null && break; sleep 1; done
 
 echo "Voices: $(adb shell settings get secure tts_default_synth) / $(adb shell pm list packages | grep -i tts | tr '\n' ' ')"
-adb install -r android/app/build/outputs/apk/debug/app-debug.apk || fail "It wouldn't install"
+adb install -r /tmp/old.apk || fail "It wouldn't install"
 adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS
 adb shell settings put global hide_error_dialogs 1
 adb logcat -c
@@ -60,3 +68,20 @@ PY
 done
 ls /tmp/made/*.mp3 | wc -l | grep -qx 2 || fail "There should be two files"
 fn books '{"action":"home"}' | python3 -c 'import json,sys; d=json.load(sys.stdin)["data"]; assert any(p["madeAt"] for p in d["pages"]) and any(b["lastMadeAt"] for b in d["books"]); print("The website knows they are made")' || fail "The website wasn't told"
+
+echo "Its own update button"
+adb shell appops set $PKG REQUEST_INSTALL_PACKAGES allow
+adb shell am start -W -n $PKG/com.stusend.audio.MainActivity > /dev/null; sleep 2
+tap "Look for a new version" || fail "No button to look for a new version"; sleep 3; shot update
+tap "Update" || fail "No new version was offered"; sleep 5; shot confirm
+for i in $(seq 12); do V=$(adb shell dumpsys package $PKG | grep -m1 versionName | tr -d ' \r'); [ "$V" = versionName=1.2 ] && break; tap "Update"; sleep 4; done
+[ "$V" = versionName=1.2 ] || fail "It didn't update ($V)"
+adb shell am start -W -n $PKG/com.stusend.audio.MainActivity > /dev/null; sleep 4; shot updated
+adb shell uiautomator dump /sdcard/ui.xml > /dev/null; adb shell cat /sdcard/ui.xml | grep -q "Disconnect this phone" || fail "It forgot its connection when it updated"
+echo "Updated to $V, still connected"
+
+echo "The real build, signed with a throwaway key"
+adb logcat -c; adb install -r /tmp/release.apk || fail "The real build wouldn't install"
+adb shell am start -W -n com.stusend.audio/.MainActivity > /dev/null; sleep 6; shot release
+adb shell uiautomator dump /sdcard/ui.xml > /dev/null; adb shell cat /sdcard/ui.xml | grep -q "Connect to StuSend" || fail "The real build didn't open"
+echo "It opens"
