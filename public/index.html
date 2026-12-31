@@ -36,7 +36,7 @@ main{padding:6px var(--side) calc(40px + env(safe-area-inset-bottom))}
 @media (min-width:700px){:root{--side:24px}}
 @media (min-width:1000px){
   header{display:grid;grid-template-columns:auto minmax(280px,440px) minmax(0,1fr) auto;align-items:center;gap:22px;padding-bottom:10px}
-  .top{display:contents}.brand{grid-column:1}nav.tabs{grid-column:2;grid-row:1;margin:0}.bmbar{grid-column:3;grid-row:1}.who{grid-column:4;grid-row:1}
+  .top{display:contents}.brand{grid-column:1}nav.tabs{grid-column:2;grid-row:1;margin:0}.who{grid-column:4;grid-row:1}
   .cols{display:grid;grid-template-columns:minmax(350px,400px) minmax(0,1fr);gap:0 18px;align-items:start}
   .cols.rev{grid-template-columns:minmax(0,1fr) minmax(350px,400px)}
   .cols.even{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
@@ -159,35 +159,13 @@ body.out header{display:none}
 .feats li{display:flex;gap:10px;align-items:center;border-top:1px solid var(--line);padding:9px 0}
 .feats li:first-child{border-top:0}
 .feats b{display:block}.feats span{font-size:12.5px;color:var(--muted)}
-/* draggable bookmarklets, only on big screens with a mouse */
-.bmbar{display:none;align-items:center;gap:8px;margin-left:auto}
-.bmhint{font-size:12px;color:var(--muted);white-space:nowrap}
-.bmlink{display:inline-block;padding:6px 12px;border-radius:999px;background:var(--accent);color:#fff;font-size:13px;font-weight:600;text-decoration:none;cursor:grab;white-space:nowrap}
-.bmlink.alt{background:none;color:var(--ink);border:1px solid var(--line)}
-.bmlink:active{cursor:grabbing}
-.bmlink.off{opacity:.45;pointer-events:none}
-/* the small "where shall I send it?" window */
-body.choosing header .bmbar, body.choosing nav.tabs, body.choosing .who{display:none!important}
-.ch-title{font-family:var(--serif);font-weight:600;font-size:18px;line-height:1.3;margin:2px 0 4px;word-break:break-word}
-.ch-sub{font-size:12.5px;color:var(--muted);margin-bottom:14px;word-break:break-all}
-#v-choose .btn.wide{margin-top:8px;text-align:left;display:flex;justify-content:space-between;align-items:center}
-#v-choose .btn.wide span{font-weight:400;font-size:12.5px;opacity:.75}
-.ch-label{font-size:12px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);margin:16px 0 0;font-weight:600}
 details.more summary{cursor:pointer;font-weight:600;padding:10px 0;list-style:none}
 details.more summary::before{content:"▸ ";color:var(--muted)}
 details.more[open] summary::before{content:"▾ "}
-@media (min-width:760px) and (hover:hover) and (pointer:fine){.bmbar{display:flex}}
-.bmrow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:11px 0;border-top:1px solid var(--line)}
-.bmrow:first-of-type{border-top:0}
-.bmrow .bmtxt{flex:1;min-width:180px}
-.bmrow .bmtxt b{display:block;font-weight:600}
-.bmrow .bmtxt span{font-size:12.5px;color:var(--muted)}
-.bmrow select{font:inherit;border:1px solid var(--line);border-radius:9px;padding:6px 8px;background:#fff;max-width:100%}
 #toast{position:fixed;left:16px;right:16px;margin:0 auto;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateY(30px);opacity:0;pointer-events:none;z-index:60;background:var(--ink);color:#fff;border-radius:12px;padding:12px 15px;font-size:14px;display:flex;gap:12px;align-items:center;width:fit-content;box-shadow:0 6px 24px rgba(0,0,0,.25);transition:.2s}
 #toast.on{opacity:1;transform:none;pointer-events:auto}
 #toast button{border:0;background:none;color:#ffc79a;font-weight:600;padding:4px;cursor:pointer;white-space:nowrap}
 @media (prefers-reduced-motion:reduce){#toast,.chap .tog i{transition:none}}
-.bookbm{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px;font-size:13px;color:var(--muted)}
 .steps{margin:6px 0 0;padding-left:20px;font-size:14px}
 .steps li{margin:4px 0}
 a{color:var(--accent)}
@@ -311,6 +289,13 @@ input.num{width:74px!important;padding:8px 10px!important;text-align:right;font-
 .sticky{position:sticky;bottom:0;background:var(--card);padding:10px 0 calc(4px + env(safe-area-inset-bottom));margin-top:6px}
 /* settings open one at a time */
 details.set{padding:0}
+.scr{border:1px solid var(--line);border-radius:12px;padding:11px 12px;margin:0 0 10px}
+.scr .top{display:flex;gap:8px;align-items:center}
+.scr select{flex:1;min-width:0;border:1px solid var(--line);border-radius:10px;padding:9px 8px;background:#fff;color:var(--ink);font:inherit;font-size:15.5px}
+.scr .hint a{white-space:nowrap}
+#s-scrapers{margin-top:14px}
+.scr input{margin-top:8px}
+.scr .hint{margin:7px 0 0}
 details.set>summary{list-style:none;cursor:pointer;padding:15px 16px;font-weight:600;display:flex;justify-content:space-between;align-items:center;gap:10px}
 details.set>summary::-webkit-details-marker{display:none}
 details.set>summary::after{content:"";width:8px;height:8px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(45deg) translateY(-2px);flex:none}
@@ -324,10 +309,6 @@ details.set>div{padding:0 16px 16px}
 <header>
   <div class="top">
     <div class="brand"><img src="/icon.svg" alt=""><span>StuSend</span></div>
-    <div class="bmbar" id="bmbar" title="Drag these to your bookmarks bar">
-      <span class="bmhint">Drag to bookmarks:</span>
-      <a class="bmlink" data-bm="choose" href="#">Send with StuSend</a>
-    </div>
     <div class="who" id="who"></div>
   </div>
   <nav class="tabs hidden" id="tabs">
@@ -406,6 +387,7 @@ details.set>div{padding:0 16px 16px}
         <input type="text" id="pv-author" placeholder="(none)">
       </div>
       <div class="meta" id="pv-meta"></div>
+      <button class="btn small ghost hidden" id="pv-scrape" style="margin-top:10px">Something missing? Try with web scraper</button>
       <label class="switch" id="pv-img-wrap"><span>Include pictures</span><input type="checkbox" id="pv-img"><span class="tg"></span></label>
       </div><div class="pv-m">
       <div id="pv-tools">
@@ -446,28 +428,6 @@ details.set>div{padding:0 16px 16px}
       <div class="hrow"><h2>Books</h2><div class="btns"><button class="btn small ghost" data-import>Bring in a file</button><button class="btn small" id="book-new">+ New book</button></div></div>
       <ul class="books" id="books"></ul>
       <div id="books-msg"></div>
-    </div>
-  </section>
-
-  <!-- chooser window opened by the bookmarklet -->
-  <section id="v-choose" class="hidden">
-    <div class="card">
-      <h2>Send this page</h2>
-      <div class="ch-title" id="ch-title"><span class="spin"></span>Reading the page…</div>
-      <div class="ch-sub" id="ch-sub"></div>
-      <div id="ch-buttons">
-        <div class="airow hidden" id="ch-ai-row" style="margin:0 0 6px">
-          <label><input type="checkbox" id="ch-ai-on"> ✨ Use AI</label>
-          <select id="ch-ai-cmd" disabled></select>
-        </div>
-        <button class="btn accent wide" data-ch="kindle">Send to Kindle</button>
-        <button class="btn wide" data-ch="inbox">Save to Pages <span id="ch-inbox-n"></span></button>
-        <div class="ch-label" id="ch-books-label">Add to a book</div>
-        <div id="ch-books"></div>
-        <button class="btn ghost wide" data-ch="new">+ New book</button>
-        <button class="btn ghost wide" data-ch="preview">Edit it first</button>
-      </div>
-      <div id="ch-msg"></div>
     </div>
   </section>
 
@@ -625,24 +585,15 @@ details.set>div{padding:0 16px 16px}
         <button class="btn small ghost" id="s-feat-add">+ Add AI command</button>
       </div>
     </div></details>
-    <details class="card set" id="set-bm"><summary>Bookmarklets</summary><div>
-      <p class="hint" style="margin-top:0">Tap one while you're reading a page and it goes where you choose. They send the page exactly as your browser shows it, so sites that block StuSend can't get in the way, and articles you're logged in to work too.</p>
-      <p class="hint"><b>On a computer:</b> drag a button to your bookmarks bar (Ctrl+Shift+B or ⌘+Shift+B shows the bar). <b>On a phone:</b> tap Copy, make any bookmark, then edit it and paste over its address.</p>
-      <div class="bmrow"><div class="bmtxt"><b>Send with StuSend</b><span>The one to use. Opens a small window asking where it should go: Kindle, Pages, one of your books, or edit it first.</span></div>
-        <a class="bmlink" data-bm="choose" href="#">Send with StuSend</a><button class="btn small ghost" data-copybm="choose">Copy</button></div>
-      <details class="more"><summary>One-click bookmarklets (skip the question)</summary>
-      <div class="bmrow"><div class="bmtxt"><b>Straight to Kindle</b><span>Sends it; a small tab confirms and closes itself.</span></div>
-        <a class="bmlink off" data-bm="kindle" href="#">→ Kindle</a><button class="btn small ghost" data-copybm="kindle">Copy</button></div>
-      <div class="bmrow"><div class="bmtxt"><b>Save to Pages</b><span>Waits in your saved pages until you send it or add it to a book.</span></div>
-        <a class="bmlink alt off" data-bm="inbox" href="#">→ Pages</a><button class="btn small ghost" data-copybm="inbox">Copy</button></div>
-      <div class="bmrow"><div class="bmtxt"><b>Add to a book</b><span>Goes straight into the book you pick here: <select id="bm-book-sel"></select></span></div>
-        <a class="bmlink alt off" data-bm="book" href="#">→ Book</a><button class="btn small ghost" data-copybm="book">Copy</button></div>
-      <div class="bmrow"><div class="bmtxt"><b>Edit first</b><span>Opens StuSend with the page so you can tidy it, then choose.</span></div>
-        <a class="bmlink alt" data-bm="preview" href="#">Edit first</a><button class="btn small ghost" data-copybm="preview">Copy</button></div>
-      </details>
-      <p class="hint"><b>Android Chrome:</b> name the bookmark something short like <i>kindle</i>; on an article, type that in the address bar and tap the bookmark when it's suggested. <b>iPhone:</b> works from Safari's bookmarks.</p>
-      <p class="hint">The one-click Kindle, Pages and book bookmarklets carry a personal key so they work without signing in. If one ever ends up somewhere it shouldn't, <a href="#" id="bm-regen">replace them</a> and the old ones stop working.</p>
-      <p class="hint">Android: add StuSend to your home screen (browser menu → Install app) and it also shows up in the Share menu.</p>
+    <details class="card set" id="set-scrape"><summary>Web scrapers <small id="s-scrape-sum"></small></summary><div>
+      <p class="hint" style="margin-top:0">Some sites turn away automated readers like StuSend. When that happens, it offers to try with a web scraper: a service that opens the page in a real browser and sends back the text. They’re only used when you tap the button, and they can’t get past logins or paywalls.</p>
+      <div id="s-scrapers"></div>
+      <p class="hint" id="s-scrape-order"></p>
+      <div class="actions">
+        <button class="btn primary" id="s-scrape-save">Save keys</button>
+        <button class="btn ghost" id="s-scrape-add">+ Add another</button>
+      </div>
+      <div id="s-scrape-msg"></div>
     </div></details>
     <div class="card">
       <button class="btn ghost wide" id="signout">Sign out</button>
@@ -692,8 +643,7 @@ const TAB_OF = {pages:'pages', books:'books', book:'books', apage:'books', setti
 let VIEW = null;
 function view(v){
   if (EDIT.mode === 'page' && EDIT.main && !['book', 'apage'].includes(v)) closePageEditor();
-  for (const s of ['signin', 'pages', 'choose', 'books', 'book', 'apage', 'settings']) $('v-' + s).classList.toggle('hidden', s !== v);
-  if (v !== 'choose') document.body.classList.remove('choosing');
+  for (const s of ['signin', 'pages', 'books', 'book', 'apage', 'settings']) $('v-' + s).classList.toggle('hidden', s !== v);
   document.querySelectorAll('#tabs button').forEach(b => { const on = b.dataset.tab === TAB_OF[v]; b.classList.toggle('on', on); on ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'); });
   if (v === 'settings') loadAudio(VIEW !== 'settings').then(renderAudioSettings).catch(e => { $('s-langs').innerHTML = `<p class="hint">${errHtml(e)}</p>`; });
   VIEW = v;
@@ -733,7 +683,7 @@ Au.onAuthStateChanged(auth, async u => {
   $('who').textContent = u ? u.email : '';
   if (!u){ showApp(false); return view('signin'); }
   const known = keep.get('me', null) === u.uid;
-  const open = () => { showApp(true); view('pages'); loadHome(); loadKey(); };
+  const open = () => { showApp(true); view('pages'); loadHome(); };
   if (known) open(); else { view(null); }
   let bad = null;
   try { SETTINGS = await call('getSettings'); }
@@ -748,7 +698,7 @@ Au.onAuthStateChanged(auth, async u => {
 // come back to the page after being elsewhere (the Android app, say) and see what's changed
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && auth.currentUser && ['pages', 'books'].includes(VIEW) && EDIT.mode === 'new') loadHome(); });
 
-/* ---------- incoming links (share target, bookmarklets) ---------- */
+/* ---------- incoming links (Android's Share menu) ---------- */
 function handleIncoming(){
   if (location.hash === '#app'){ history.replaceState(null, '', location.pathname); return openSetting('set-app'); }
   const q = new URLSearchParams(location.search);
@@ -756,10 +706,7 @@ function handleIncoming(){
   const fromText = (q.get('text') || '').match(/https?:\/\/\S+/);
   const url = q.get('url') || (fromText && fromText[0]);
   history.replaceState(null, '', location.pathname);
-  const then = q.get('send') === '1' ? 'send' : q.get('send') === 'book' ? 'book' : null;
-  if (q.get('capture') && q.get('choose')) return openChooser(q.get('capture'));
-  if (q.get('capture')){ setSrc('url'); $('url').value = ''; return doPreview({captureId:q.get('capture')}, then); }
-  if (url){ setSrc('url'); $('url').value = url; then === 'send' ? quickSend() : doPreview(null, then); }
+  if (url){ setSrc('url'); $('url').value = url; doPreview(); }
   else if (q.get('text')){ setSrc('text'); $('text').value = q.get('text'); $('text-title').value = q.get('title') || ''; }
 }
 
@@ -852,7 +799,7 @@ function renderPreview(){
   if (isFile){ chips.push(p.format.toUpperCase(), mb(p.size), p.format === 'pdf' ? 'sent as it is; Kindle keeps the page layout' : 'sent as it is'); }
   else {
     if (p.siteName) chips.push(esc(p.siteName));
-    if (p.via === 'reader') chips.push('fetched via backup reader');
+    if (p.via) chips.push(p.via === 'scraper' ? `fetched with ${p.scraper}` : 'fetched via backup reader');
     if (p.published) chips.push(new Date(p.published).toLocaleDateString('en-GB', {day:'numeric', month:'short', year:'numeric'}));
     chips.push(`${p.words.toLocaleString('en-GB')} words`, `about ${Math.max(1, Math.round(p.words / 230))} min`);
     const n = (p.html.match(/<img/g) || []).length; if (n) chips.push(`${n} picture${n > 1 ? 's' : ''}`);
@@ -861,6 +808,8 @@ function renderPreview(){
   if (p.tidied) chips.push(`tidied ${p.tidied} bit${p.tidied > 1 ? 's' : ''} of clutter`);
   $('pv-meta').innerHTML = chips.map(c => `<span class="chip">${c}</span>`).join('');
   $('pv-tools').classList.toggle('hidden', isFile);
+  $('pv-scrape').classList.toggle('hidden', isFile || EDIT.mode !== 'new' || !(PREP_REQ && PREP_REQ.url) || (p.via === 'scraper' && !p.nextScraper));
+  $('pv-scrape').textContent = `Something missing? Try with ${p.via === 'scraper' && p.nextScraper ? p.nextScraper.name : 'web scraper'}`;
   $('ed-gemini').classList.toggle('hidden', isFile || !(SETTINGS && SETTINGS.hasGeminiKey));
   // a new page, or one from the Pages tab, can go anywhere; a page inside a book is just saved
   const loose = EDIT.mode === 'new' || EDIT.bookId === 'inbox';
@@ -958,20 +907,16 @@ async function loadFeatures(){
 }
 function renderAIChoices(){
   const opts = `<option value="tidy">Tidy (built in)</option>` + FEATURES.map(f => `<option value="${f.id}">${esc(f.name)}</option>`).join('');
-  for (const id of ['ai-cmd', 'ch-ai-cmd']){ const sel = $(id), was = sel.value; sel.innerHTML = opts; if ([...sel.options].some(o => o.value === was)) sel.value = was; }
+  const sel = $('ai-cmd'), was = sel.value; sel.innerHTML = opts; if ([...sel.options].some(o => o.value === was)) sel.value = was;
   const has = !!(SETTINGS && SETTINGS.hasGeminiKey);
-  $('ai-row').classList.toggle('hidden', !has); $('ch-ai-row').classList.toggle('hidden', !has);
-  if (!has){ $('ai-on').checked = false; $('ch-ai-on').checked = false; }
+  $('ai-row').classList.toggle('hidden', !has);
+  if (!has) $('ai-on').checked = false;
   syncAIRow();
 }
-function syncAIRow(){
-  for (const [on, cmd, row] of [['ai-on', 'ai-cmd', 'ai-row'], ['ch-ai-on', 'ch-ai-cmd', 'ch-ai-row']]){
-    $(cmd).disabled = !$(on).checked; $(row).classList.toggle('on', $(on).checked);
-  }
-}
-['ai-on', 'ch-ai-on'].forEach(id => $(id).addEventListener('change', () => { syncAIRow(); if (id === 'ai-on') clearPreview(); }));
+function syncAIRow(){ $('ai-cmd').disabled = !$('ai-on').checked; $('ai-row').classList.toggle('on', $('ai-on').checked); }
+$('ai-on').addEventListener('change', () => { syncAIRow(); clearPreview(); });
 $('ai-cmd').addEventListener('change', clearPreview);
-const aiChoice = (on = 'ai-on', cmd = 'ai-cmd') => $(on).checked ? $(cmd).value : null;
+const aiChoice = () => $('ai-on').checked ? $('ai-cmd').value : null;
 const aiName = v => v === 'tidy' ? 'Tidy' : ((FEATURES.find(f => f.id === v) || {}).name || 'AI');
 
 function renderFeatures(){
@@ -1065,23 +1010,33 @@ $('ed-undo').onclick = () => {
 };
 $('pv-img').onchange = () => { const d = $('pv-frame').contentDocument; if (d && d.body) d.body.classList.toggle('noimg', !$('pv-img').checked); };
 
-async function doPreview(given, thenSend){
+/* Something went wrong with what's being imported. If it's a page StuSend couldn't read, offer to try again with the web scraper: go(true) does that. */
+function trouble(e, go){
+  show('send-msg', 'err', errHtml(e) + (go && e.details && e.details.scrape ? '<div style="margin-top:9px"><button class="btn small" id="try-scraper">Try with web scraper</button></div>' : ''));
+  const b = $('try-scraper'); if (b) b.onclick = () => withScraper(go);
+  $('send-msg').scrollIntoView({block:'center'});
+}
+let NEXT = null;   // what to go back to once the web scraper's been set up
+async function withScraper(go){
+  if (SETTINGS && (SETTINGS.scrapers || []).length) return go();
+  if (await ask({title:'Set up the web scraper', html:'<p class="hint" style="margin-top:0">A web scraper needs a key of your own from a service such as Firecrawl. They have free allowances, and you only do this once.</p>', ok:'Set it up', cancel:'Not now'})){ NEXT = go; openSetting('set-scrape'); }
+}
+async function doPreview(given){
   show('send-msg');
   let req = given;
   if (!req){ try { req = request(); } catch(e){ return show('send-msg', 'err', esc(e.message)); } }
   if (EDIT.mode === 'page') closePageEditor();
-  const b = $('preview'); busy(b, true, req.ai ? `${aiName(req.ai)}…` : req.captureId ? 'Reading the page…' : SRC === 'url' ? 'Fetching…' : 'Reading…');
+  const b = $('preview'); busy(b, true, req.ai ? `${aiName(req.ai)}…` : req.scrape ? 'Scraping…' : SRC === 'url' ? 'Fetching…' : 'Reading…');
   try {
     PREP = await call('prepare', req, 360000);
     PREP_REQ = Object.assign({}, req); delete PREP_REQ.ai;   // AI has been applied already
     if (PREP.sourceUrl && SRC === 'url') $('url').value = PREP.sourceUrl;
     $('pv-img').checked = !SETTINGS || SETTINGS.defaultImages !== false;
     renderPreview();
-  } catch(e){ show('send-msg', 'err', esc(errText(e))); }
+  } catch(e){ trouble(e, () => doPreview(Object.assign({}, req, {scrape:true}))); }
   busy(b, false);
-  if (thenSend === 'send' && PREP) $('pv-send').click();
-  if (thenSend === 'book' && PREP) $('pv-book').click();
 }
+$('pv-scrape').onclick = () => { if (PREP_REQ && PREP_REQ.url){ const next = PREP && PREP.via === 'scraper' && PREP.nextScraper; withScraper(() => doPreview(Object.assign({}, PREP_REQ, {scrape:next ? next.id : true}))); } };
 $('preview').onclick = () => { if (EDIT.mode === 'page') closePageEditor(); doPreview(); };
 
 /* ---------- send, save, Quick audio: from the import box and from the editor ---------- */
@@ -1099,7 +1054,7 @@ async function doSend(payload, btn){
     doneWith();
     show('send-msg', 'ok', `<b>Sent “${esc(r.title)}”</b><br>${bits.join(' · ')}. It should appear on your Kindle in a few minutes.`);
     $('send-msg').scrollIntoView({behavior:'smooth', block:'center'});
-  } catch(e){ show('send-msg', 'err', errHtml(e)); $('send-msg').scrollIntoView({block:'center'}); }
+  } catch(e){ trouble(e, payload.url && (() => doSend(Object.assign({}, payload, {scrape:true}), btn))); }
   busy(btn, false); loadHome();
 }
 function preparedFromEditor(){
@@ -1133,94 +1088,6 @@ $('quick').onclick = importing(r => doSend(r, $('quick')));
 $('quick-book').onclick = importing(r => addToBook(r, $('quick-book')));
 $('quick-save').onclick = importing(r => keepPage(r, $('quick-save')));
 $('quick-audio').onclick = importing(r => keepPage(r, $('quick-audio'), id => quickAudio(id)));
-const quickSend = () => $('quick').click();
-
-/* ---------- the chooser window ---------- */
-let CH = null;   // {captureId, art (promise → prepared article)}
-function openChooser(captureId){
-  document.body.classList.add('choosing');
-  view('choose');
-  show('ch-msg');
-  $('ch-buttons').classList.remove('hidden');
-  $('ch-title').innerHTML = '<span class="spin"></span>Reading the page…';
-  $('ch-sub').textContent = '';
-  CH = {captureId, art:call('prepare', {captureId}, 120000)};
-  CH.art.then(a => {
-    $('ch-title').textContent = a.title;
-    $('ch-sub').textContent = [a.siteName, a.words ? `${a.words.toLocaleString('en-GB')} words · about ${mins(a.words)}` : null].filter(Boolean).join(' · ');
-  }).catch(e => {
-    $('ch-title').textContent = 'Couldn’t read that page';
-    show('ch-msg', 'err', esc(errText(e)));
-    $('ch-buttons').classList.add('hidden');
-  });
-  renderChooserBooks();
-}
-function renderChooserBooks(){
-  if (!$('ch-books')) return;
-  $('ch-inbox-n').textContent = PAGES.length ? `${PAGES.length} there` : '';
-  const real = BOOKS;
-  $('ch-books-label').classList.toggle('hidden', !real.length);
-  $('ch-books').innerHTML = real.map(b => `<button class="btn wide" data-ch="book" data-id="${b.id}">${esc(b.title)} <span>${b.pageCount} page${b.pageCount === 1 ? '' : 's'}</span></button>`).join('');
-}
-function chooserDone(title, line){
-  $('ch-buttons').classList.add('hidden');
-  show('ch-msg', 'ok', `<b>${title}</b><br>${line}<br><span class="hint">This window will close itself.</span>`);
-  setTimeout(() => { window.close(); }, 1800);
-}
-$('v-choose').addEventListener('click', async e => {
-  const btn = e.target.closest('[data-ch]'); if (!btn || !CH) return;
-  const kind = btn.dataset.ch;
-  show('ch-msg');
-  if (kind === 'preview'){
-    let a = await CH.art.catch(() => null); if (!a) return;
-    const ai = aiChoice('ch-ai-on', 'ch-ai-cmd');
-    if (ai){
-      busy(btn, true, `${aiName(ai)}…`);
-      try {
-        const r = await call('tidy', {html:a.html, title:a.title, featureId:ai === 'tidy' ? undefined : ai}, 300000);
-        a = Object.assign({}, a, {html:r.placement === 'end' ? a.html + '<hr>' + r.html : r.placement === 'start' ? r.html + '<hr>' + a.html : r.html, ai:{name:aiName(ai)}});
-      } catch(err){ busy(btn, false); return show('ch-msg', 'err', esc(errText(err))); }
-      busy(btn, false);
-    }
-    view('pages'); setSrc('url'); PREP = a; PREP_REQ = {captureId:CH.captureId};
-    $('pv-img').checked = !SETTINGS || SETTINGS.defaultImages !== false;
-    renderPreview();
-    return;
-  }
-  if (kind === 'kindle' && needsSetup()) return show('ch-msg', 'err', 'Add your Kindle and email details in Settings first.');
-  let where = null;
-  if (kind === 'inbox') where = {bookId:'inbox'};
-  if (kind === 'book') where = {bookId:btn.dataset.id};
-  if (kind === 'new'){ where = await nameBook(); if (!where) return; }
-  busy(btn, true, kind === 'kindle' ? 'Sending…' : 'Adding…');
-  try {
-    const a = await CH.art;
-    const prepared = {title:a.title, author:a.author, siteName:a.siteName, published:a.published, lang:a.lang, sourceUrl:a.sourceUrl, html:a.html, words:a.words};
-    const ai = aiChoice('ch-ai-on', 'ch-ai-cmd');
-    if (ai){
-      btn.innerHTML = `<span class="spin"></span>${esc(aiName(ai))}…`;
-      const r = await call('tidy', {html:prepared.html, title:prepared.title, featureId:ai === 'tidy' ? undefined : ai}, 300000);
-      prepared.html = r.placement === 'end' ? prepared.html + '<hr>' + r.html : r.placement === 'start' ? r.html + '<hr>' + prepared.html : r.html;
-      btn.innerHTML = `<span class="spin"></span>${kind === 'kindle' ? 'Sending…' : 'Adding…'}`;
-    }
-    if (kind === 'kindle'){
-      const r = await call('send', {prepared});
-      busy(btn, false);
-      return chooserDone('Sent to your Kindle', `“${esc(r.title)}” should arrive in a few minutes.`);
-    }
-    let r = await call('books', Object.assign({action:'addPage', prepared}, where), 150000);
-    if (r.duplicate){
-      busy(btn, false);
-      const again = await ask({title:'Already there', html:`<p class="hint" style="margin-top:0">“${esc(r.title)}” is already in it. Add it again?</p>`, ok:'Add again'});
-      if (!again) return;
-      busy(btn, true, 'Adding…');
-      r = await call('books', Object.assign({action:'addPage', prepared, force:true}, where), 150000);
-    }
-    busy(btn, false);
-    loadHome();
-    chooserDone(r.book.inbox ? 'Saved to your Pages' : `Added to “${esc(r.book.title)}”`, r.book.inbox ? `“${esc(a.title)}” is waiting there.` : `${r.book.pageCount} page${r.book.pageCount === 1 ? '' : 's'} so far.`);
-  } catch(err){ busy(btn, false); show('ch-msg', 'err', esc(errText(err))); }
-});
 
 /* ---------- saved pages ---------- */
 const shortTitle = t => { t = String(t || ''); return t.length > 22 ? '“' + t.slice(0, 20) + '…”' : '“' + t + '”'; };
@@ -1253,7 +1120,7 @@ async function loadHome(){
   if (homeLoad) return homeLoad;
   homeLoad = call('books', {action:'home'}, 300000).then(h => { BOOKS = h.books; PAGES = h.pages; JOBS = h.jobs; }).catch(e => { $('plist').innerHTML = `<li class="hint">${errHtml(e)}</li>`; throw e; }).finally(() => { homeLoad = null; });
   try { await homeLoad; } catch { return; }
-  renderPages(); renderBooks(); renderQueue(); renderBookmarklets(); renderChooserBooks();
+  renderPages(); renderBooks(); renderQueue();
 }
 const waiting = () => JOBS.filter(j => j.status !== 'done');
 const jobFor = test => JOBS.find(j => j.status !== 'done' && test(j));
@@ -1383,7 +1250,7 @@ function renderBooks(){
     <div class="bbtn pctl" style="margin-top:0">${rowButtons('bact', bookItems(b))}</div>
   </li>`).join('') : '<li class="hint">No books yet. Start one here, or use “Add to book” on any page.</li>';
 }
-const bookItems = b => [['rename', 'Rename'], ['dup', 'Duplicate'], ['conv', `Duplicate as ${b.type === 'audio' ? 'a text' : 'an audio'} book`, 'The copy can be changed without touching this one', false, b.type === 'audio' ? 'Copy as text' : 'Copy as audio'], ['bm', 'Bookmarklet for this book', 'Adds pages to it as you browse', false, 'Bookmarklet'], ['export', 'Save to a file'], ['del', 'Delete', 'You can restore it for a week', true]];
+const bookItems = b => [['rename', 'Rename'], ['dup', 'Duplicate'], ['conv', `Duplicate as ${b.type === 'audio' ? 'a text' : 'an audio'} book`, 'The copy can be changed without touching this one', false, b.type === 'audio' ? 'Copy as text' : 'Copy as audio'], ['export', 'Save to a file'], ['del', 'Delete', 'You can restore it for a week', true]];
 const listenTime = sec => { const m = Math.max(1, Math.round(sec / 60)); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} hr${m % 60 ? ` ${m % 60} min` : ''}`; };
 $('books').addEventListener('click', e => { const o = e.target.closest('[data-open]'), m = e.target.closest('[data-bact]'), id = (e.target.closest('[data-book]') || {dataset:{}}).dataset.book; if (o || (m && m.dataset.bact === 'edit')) openBook(id); else if (m) bookMenu(BOOKS.find(b => b.id === id), m.dataset.bact); });
 
@@ -1414,16 +1281,12 @@ async function bookMenu(b, act = 'more'){
       const r = await call('books', {action:'duplicate', bookId:b.id, type:act === 'conv' ? other : undefined}, 300000);
       await loadHome(); toast(`Made “${r.title}”.`, inside && act === 'dup' ? null : {text:'Open it', go:() => openBook(r.id)}); if (inside && act === 'conv') openBook(r.id);
     } else if (act === 'export'){ if (inside) await settle(); await exportBooks([b]);
-    } else if (act === 'bm'){
-      const href = KEY && bookmarklet({key:KEY, dest:'book:' + b.id});
-      await ask({title:'Bookmarklet', ok:null, cancel:'Close', html:`<p class="hint" style="margin-top:0">On a computer, drag this to your bookmarks bar. On a phone, copy it, then edit any bookmark and paste it over the address.</p><p><a class="bmlink" href="${esc(href || '#')}">+ ${esc(b.title.slice(0, 18))}</a> <button class="btn small ghost" id="bm-one">Copy</button></p>`});
     } else if (act === 'del'){
       if (!await ask({title:'Delete this book?', html:`<p class="hint" style="margin-top:0">“${esc(b.title)}” and its ${plural(b.pageCount, 'page')} will be deleted. You can restore it from Settings for a week.</p>`, ok:'Delete', danger:true})) return;
       await call('books', {action:'delete', bookId:b.id}); if (TARGET && TARGET.id === b.id) setTarget(null); if (inside){ BOOK = null; view('books'); } loadHome();
     }
   } catch(e){ show(msg, 'err', errHtml(e)); }
 }
-document.addEventListener('click', async e => { if (e.target.id !== 'bm-one') return; const a = $('sheet').querySelector('.bmlink'); try { await navigator.clipboard.writeText(a.getAttribute('href')); e.target.textContent = 'Copied'; } catch { e.target.textContent = 'Copy failed'; } });
 
 // choose which book, or make a new one; returns {bookId} or {newTitle, newType}, or null
 async function pickBook(){
@@ -1432,9 +1295,9 @@ async function pickBook(){
   if (!pick) return null;
   return pick === '__new' ? nameBook() : {bookId:pick};
 }
-async function addToBook(payload, btn){
+async function addToBook(payload, btn, to){
   show('send-msg');
-  const where = await pickBook(); if (!where) return;
+  const where = to || await pickBook(); if (!where) return;
   busy(btn, true, payload.ai ? `${aiName(payload.ai)}, then adding…` : 'Adding…');
   try {
     let r = await call('books', Object.assign({action:'addPage'}, payload, where), 540000);
@@ -1446,7 +1309,7 @@ async function addToBook(payload, btn){
     }
     loadHome(); doneWith();
     toast(`Added to “${r.book.title}”: ${plural(r.book.pageCount, 'page')} now.`, {text:'Open the book', go:() => openBook(r.book.id)});
-  } catch(e){ show('send-msg', 'err', errHtml(e)); }
+  } catch(e){ trouble(e, payload.url && (() => addToBook(Object.assign({}, payload, {scrape:true}), btn, where))); }
   busy(btn, false);
 }
 // adding pages to a particular book from the Pages tab
@@ -1698,7 +1561,7 @@ async function keepPage(payload, btn, then){
     doneWith(); await loadHome();
     if (then) return then(id);
     toast('Saved in your pages.');
-  } catch(e){ busy(btn, false); show('send-msg', 'err', errHtml(e)); $('send-msg').scrollIntoView({block:'center'}); }
+  } catch(e){ busy(btn, false); trouble(e, payload.url && (() => keepPage(Object.assign({}, payload, {scrape:true}), btn, then))); }
 }
 
 /* ---------- voices ----------
@@ -2174,7 +2037,8 @@ function renderApp(){
   $('s-app').innerHTML = (a ? `<p class="hint" style="margin-top:0"><b>${esc(a.device)}</b> is connected${a.voices ? `, with ${plural(a.voices, 'voice')} to choose from` : ''}.${a.seenAt ? ` Last opened ${new Date(a.seenAt).toLocaleString('en-GB', {day:'numeric', month:'short', hour:'2-digit', minute:'2-digit'})}.` : ''}</p>` :
     '<p class="hint" style="margin-top:0">StuSend Audio is a small app that makes audio with your phone’s own voices. You choose everything here; the app does the reading and saves the file to your phone.</p>') +
     `<ol class="steps hint"><li><a href="${APK}">Download StuSend Audio</a> on your phone and open the file to install it. Android will ask you to allow this, as it doesn’t come from the Play Store.</li><li>Come back here on your phone and tap <b>${a ? 'Connect again' : 'Connect'}</b>.</li></ol>
-    <div class="btns"><button class="btn primary" id="s-app-pair">${a ? 'Connect again' : 'Connect'}</button>${a ? '<button class="btn ghost" id="s-app-off">Disconnect</button>' : ''}</div><div id="s-app-msg"></div>`;
+    <div class="btns"><button class="btn primary" id="s-app-pair">${a ? 'Connect again' : 'Connect'}</button>${a ? '<button class="btn ghost" id="s-app-off">Disconnect</button>' : ''}</div><div id="s-app-msg"></div>
+    <p class="hint">To get StuSend in Android’s Share menu, so you can share a page straight to it from your browser, open this website in Chrome and choose Install app from its menu.</p>`;
   $('s-app-pair').onclick = async () => {
     const b = $('s-app-pair'); busy(b, true, 'Connecting…');
     try {
@@ -2254,6 +2118,8 @@ function fillSettings(){
   $('s-gemini').placeholder = s.hasGeminiKey ? '•••• saved (paste to replace)' : 'AIza… or AQ.…';
   $('s-gemini-state').textContent = s.hasGeminiKey ? 'A key is saved. It is never shown again or sent back to this page.' : '';
   $('s-gemini-clear').classList.toggle('hidden', !s.hasGeminiKey);
+  fillScrapers();
+
   $('ed-gemini').classList.toggle('hidden', !s.hasGeminiKey || !PREP || PREP.kind === 'file');
   $('s-feats-wrap').classList.toggle('hidden', !s.hasGeminiKey);
   if (s.hasGeminiKey && !FEATURES.length) loadFeatures(); else renderAIChoices();
@@ -2292,6 +2158,62 @@ $('s-gemini-save').onclick = async () => {
   catch(e){ show('s-gemini-msg', 'err', esc(errText(e))); }
   busy(b, false);
 };
+/* Web scrapers: a row for each key, tried from the top. SCR: [{id, provider, end}] as saved, plus any new rows with no id. */
+const SCRAPERS = {
+  firecrawl:{name:'Firecrawl', link:'https://www.firecrawl.dev/app/api-keys', free:'1,000 credits a month free.', cost:'A page costs 1.'},
+  scrapingant:{name:'ScrapingAnt', link:'https://scrapingant.com', free:'10,000 credits a month free.', cost:'A page usually costs 10, or 125 if the site puts up a fight.'},
+  scrapedo:{name:'Scrape.do', link:'https://dashboard.scrape.do/sign-up', free:'1,000 credits a month free.', cost:'A page costs 1 to 25, depending on how hard the site is to get into.'},
+  scraperapi:{name:'ScraperAPI', link:'https://dashboard.scraperapi.com/signup', free:'5,000 credits in the first week, then 1,000 a month free.', cost:'A page usually costs 1 to 25.'},
+  tavily:{name:'Tavily', link:'https://app.tavily.com', free:'1,000 credits a month free, enough for about 2,500 pages.', cost:'Reads the text but is less likely to get past a block.'}
+};
+let SCR = [], SCRLEFT = {};
+function fillScrapers(){
+  const saved = (SETTINGS && SETTINGS.scrapers) || [];
+  SCR = saved.map(k => Object.assign({}, k)); while (SCR.length < 2) SCR.push({provider:'firecrawl'});
+  $('s-scrape-sum').textContent = saved.length ? plural(saved.length, 'key') : 'not set up';
+  renderScrapers();
+}
+function renderScrapers(){
+  $('s-scrapers').innerHTML = SCR.map((k, i) => { const l = k.id && SCRLEFT[k.id], S = SCRAPERS[k.provider]; return `<div class="scr" data-scr="${i}"><div class="top">
+    <select aria-label="Service">${Object.entries(SCRAPERS).map(([v, x]) => `<option value="${v}"${v === k.provider ? ' selected' : ''}>${x.name}</option>`).join('')}</select>
+    ${i ? '<button class="btn small ghost" data-sup aria-label="Move up" title="Move up">↑</button>' : ''}<button class="btn small ghost" data-sdel aria-label="Remove" title="Remove">✕</button></div>
+    <input type="password" aria-label="${S.name} key" placeholder="${k.end ? `•••• ${esc(k.end)} (paste to replace)` : 'Paste the API key'}" value="${esc(k.key || '')}" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <p class="hint">${l ? (l.error ? esc(l.error) : l.left != null ? `<b>${l.left.toLocaleString('en-GB')}${l.plan ? ` of ${l.plan.toLocaleString('en-GB')}` : ''} credits left.</b>` : S.free) : S.free} ${S.cost}${k.end ? '' : ` <a href="${S.link}" target="_blank" rel="noopener">Get a key</a>`}</p></div>`; }).join('');
+  $('s-scrape-order').textContent = SCR.filter(k => k.id || k.key).length > 1 ? 'They’re tried from the top. If one can’t get the page, or has run out, StuSend moves on to the next.' : '';
+}
+$('s-scrapers').addEventListener('input', e => {
+  const row = e.target.closest('[data-scr]'); if (!row) return; const k = SCR[row.dataset.scr];
+  if (e.target.matches('select')){ const was = SETTINGS && (SETTINGS.scrapers || []).find(o => o.provider === e.target.value && !SCR.some(x => x.id === o.id)); SCR[row.dataset.scr] = Object.assign({provider:e.target.value, key:k.key}, was); return renderScrapers(); }
+  k.key = e.target.value.trim();
+  const p = k.key.startsWith('fc-') ? 'firecrawl' : k.key.startsWith('tvly-') ? 'tavily' : null;    // some say which service they're for
+  if (p && p !== k.provider){ SCR[row.dataset.scr] = {provider:p, key:k.key}; renderScrapers(); }
+});
+$('s-scrapers').addEventListener('click', e => {
+  const row = e.target.closest('[data-scr]'); if (!row) return; const i = Number(row.dataset.scr);
+  if (e.target.closest('[data-sup]')) SCR.splice(i - 1, 0, SCR.splice(i, 1)[0]);
+  else if (e.target.closest('[data-sdel]')){ SCR.splice(i, 1); if (!SCR.length) SCR.push({provider:'firecrawl'}); }
+  else return;
+  renderScrapers(); show('s-scrape-msg', 'info', 'Tap Save keys to keep this change.');
+});
+$('s-scrape-add').onclick = () => { SCR.push({provider:Object.keys(SCRAPERS).find(p => !SCR.some(k => k.provider === p)) || 'firecrawl'}); renderScrapers(); };
+$('s-scrape-save').onclick = async () => {
+  const b = $('s-scrape-save'), rows = SCR.filter(k => k.id || k.key);
+  if (!rows.length && !((SETTINGS && SETTINGS.scrapers) || []).length) return show('s-scrape-msg', 'err', 'Paste a key first.');
+  busy(b, true, 'Checking…'); show('s-scrape-msg');
+  try {
+    const r = await call('saveSettings', {scrapers:rows}); SETTINGS = await call('getSettings'); fillScrapers(); scraperLeft();
+    const bad = r.problems.length ? `<div>${r.problems.map(esc).join('<br>')}</div>` : '', go = NEXT && r.scrapers.length;
+    show('s-scrape-msg', bad ? 'err' : 'ok', bad + (bad && r.scrapers.length ? `<div style="margin-top:6px">The rest ${r.scrapers.length === 1 ? 'is' : 'are'} saved.</div>` : bad ? '' : r.scrapers.length ? 'Saved.' : 'Keys removed.') + (go ? '<div style="margin-top:9px"><button class="btn small" id="scrape-next">Try that page now</button></div>' : ''));
+    if (go) $('scrape-next').onclick = () => { const f = NEXT; NEXT = null; show('s-scrape-msg'); view('pages'); f(); };
+  } catch(e){ show('s-scrape-msg', 'err', errHtml(e)); }
+  busy(b, false);
+};
+async function scraperLeft(){
+  if (!SETTINGS || !(SETTINGS.scrapers || []).length) return;
+  try { SCRLEFT = Object.fromEntries((await call('test', {scrapers:true})).map(r => [r.id, r])); } catch { return; }
+  if (!$('s-scrapers').contains(document.activeElement)) renderScrapers();                              // not while a key's being typed
+}
+$('set-scrape').addEventListener('toggle', () => { if ($('set-scrape').open) scraperLeft(); });
 $('s-gemini-clear').onclick = async () => {
   try { await call('saveSettings', Object.assign(settingsNow(), {clearGeminiKey:true})); SETTINGS = await call('getSettings'); fillSettings(); show('s-gemini-msg', 'ok', 'Key removed.'); }
   catch(e){ show('s-gemini-msg', 'err', esc(errText(e))); }
@@ -2304,62 +2226,6 @@ for (const [id, toKindle] of [['s-test', false], ['s-test-k', true]]){
     busy(b, false);
   };
 }
-const ORIGIN = location.origin;
-// The bookmarklets post the page as your browser has it (pictures already loaded, logins included) to /capture.
-// fields: {send:'0'} opens the app with a preview; {key, dest:'kindle'|'inbox'|'book:<id>'} goes straight there ('inbox' is the Pages tab).
-const bookmarklet = (fields, popup) => {
-  const pairs = Object.entries(fields).map(([k, v]) => `['${k}','${String(v).replace(/[^\w:-]/g, '')}']`).join(',');
-  // the "asks where" one opens a small window (a new tab on phones) and posts the page into it
-  const target = popup ? `var w=window.open('about:blank','stusend','width=440,height=660,left='+Math.max(0,screen.availWidth-480)+',top=60');f.target=w?'stusend':'_blank';` : `f.target='_blank';`;
-  return `javascript:(function(){var d=document.documentElement.cloneNode(true);d.querySelectorAll('script,style,noscript,svg,iframe,link,template,video,audio,canvas,form,button').forEach(function(e){e.remove()});var f=document.createElement('form');f.method='POST';f.action='${ORIGIN}/capture';${target}f.acceptCharset='UTF-8';[['url',location.href],['html','<!DOCTYPE html>'+d.outerHTML],${pairs}].forEach(function(p){var i=document.createElement('input');i.type='hidden';i.name=p[0];i.value=p[1];f.appendChild(i)});document.body.appendChild(f);f.submit();f.remove()})()`;
-};
-let KEY = null;
-function bmFor(kind){
-  if (kind === 'preview') return bookmarklet({send:'0'});
-  if (kind === 'choose') return bookmarklet({send:'choose'}, true);
-  if (!KEY) return null;
-  if (kind === 'kindle') return bookmarklet({key:KEY, dest:'kindle'});
-  if (kind === 'inbox') return bookmarklet({key:KEY, dest:'inbox'});
-  if (kind === 'book'){ const id = $('bm-book-sel').value; return id ? bookmarklet({key:KEY, dest:'book:' + id}) : null; }
-}
-function renderBookmarklets(){
-  const sel = $('bm-book-sel'), was = sel.value;
-  const real = BOOKS;
-  sel.innerHTML = real.length ? real.map(b => `<option value="${b.id}">${esc(b.title)}</option>`).join('') : '<option value="">(make a book first)</option>';
-  if (real.some(b => b.id === was)) sel.value = was;
-  const bookName = (real.find(b => b.id === sel.value) || {}).title;
-  document.querySelectorAll('[data-bm]').forEach(a => {
-    const href = bmFor(a.dataset.bm);
-    a.classList.toggle('off', !href);
-    a.href = href || '#';
-    if (a.dataset.bm === 'book') a.textContent = bookName ? '+ ' + (bookName.length > 18 ? bookName.slice(0, 17) + '…' : bookName) : '→ Book';
-  });
-}
-$('bm-book-sel').onchange = renderBookmarklets;
-async function loadKey(regenerate){
-  try { KEY = (await call('bookmarkletKey', {regenerate:!!regenerate})).key; } catch { KEY = null; }
-  renderBookmarklets();
-}
-$('bm-regen').onclick = async e => {
-  e.preventDefault();
-  const ok = await ask({title:'Replace your bookmarklets?', html:'<p class="hint" style="margin-top:0">Your current Kindle, Pages and book bookmarklets will stop working, and you\'ll need to add the new ones. “Edit first” isn\'t affected.</p>', ok:'Replace'});
-  if (!ok) return;
-  await loadKey(true);
-  toast('New bookmarklets are ready. Replace the old ones in your browser.');
-};
-// Clicking them here would just capture StuSend itself; they're for dragging (or copying).
-document.addEventListener('click', e => {
-  const a = e.target.closest('a.bmlink'); if (!a) return;
-  e.preventDefault();
-  const t = a.textContent; a.textContent = 'Drag me to your bookmarks bar'; setTimeout(() => a.textContent = t, 1800);
-});
-document.addEventListener('click', async e => {
-  const b = e.target.closest('[data-copybm]'); if (!b) return;
-  const href = bmFor(b.dataset.copybm); if (!href) return;
-  try { await navigator.clipboard.writeText(href); b.textContent = 'Copied'; }
-  catch { b.textContent = 'Copy failed'; }
-  setTimeout(() => b.textContent = 'Copy', 1500);
-});
 document.querySelectorAll('[data-copy]').forEach(b => b.onclick = async () => {
   try { await navigator.clipboard.writeText($(b.dataset.copy).textContent); b.textContent = 'Copied'; setTimeout(() => b.textContent = 'Copy', 1500); }
   catch { const r = document.createRange(); r.selectNodeContents($(b.dataset.copy)); getSelection().removeAllRanges(); getSelection().addRange(r); }

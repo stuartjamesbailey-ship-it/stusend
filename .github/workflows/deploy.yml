@@ -89,6 +89,11 @@ jobs:
         continue-on-error: true
         run: node test/check-voices.js "$(gcloud auth print-access-token)"
 
+      # Asks each web scraper with a made-up key, to be sure their addresses and ways of saying no are what StuSend expects.
+      - name: Check the web scrapers
+        continue-on-error: true
+        run: node test/check-scrapers.js
+
       # The Android app talks to /api/app. Without a key it should be turned away politely by StuSend itself, which shows the way in is open.
       - name: Check the Android app can reach StuSend
         run: |

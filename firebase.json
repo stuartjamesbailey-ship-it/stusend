@@ -31,13 +31,6 @@
     ],
     "rewrites": [
       {
-        "source": "/capture",
-        "function": {
-          "functionId": "stusend-capture",
-          "region": "europe-west2"
-        }
-      },
-      {
         "source": "/api/app",
         "function": {
           "functionId": "stusend-app",

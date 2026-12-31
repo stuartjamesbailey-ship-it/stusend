@@ -4,6 +4,7 @@ const assert = require('node:assert');
 const zlib = require('node:zlib');
 process.env.OWNER_HASH = require('crypto').createHash('sha256').update('me@example.com').digest('hex'); process.env.GCLOUD_PROJECT = 'test';
 const F = require('./fake-firestore');
+const W = require('./fake-web');
 const mail = require('../functions/lib/mail');
 const sent = [];
 let mailFails = null;
@@ -288,12 +289,90 @@ test('other people are kept out', async () => {
   await assert.rejects(S.audio.run({data:{action:'settings'}}), /Sign in/);
 });
 
-test('the bookmarklet’s drop-off only holds so much', async () => {
-  const post = () => new Promise(ok => { let code = 200; const res = {set(){ return res; }, status(c){ code = c; return res; }, send(t){ ok([code, t]); return res; }, redirect(c, to){ ok([c, to]); }, on(){}, getHeader(){}, setHeader(){}};
-    S.capture({method:'POST', body:{url:'https://example.com/a', html:'<p>Hello there</p>', send:'choose'}, get(){}, headers:{}, on(){}}, res); });
-  let last; for (let i = 0; i < 45; i++) last = await post();
-  assert.equal(last[0], 413); assert.match(last[1], /Too many pages/);
-  assert.ok([...F.store.keys()].filter(k => k.startsWith('stusend/captures/items/')).length <= 40);
+const BLOCKED = 'https://blocked.example.com/the-lighthouse-keepers';
+const refused = async (promise, re, scrape = false) => { let e; try { await promise; } catch(x){ e = x; } assert.ok(e, 'should have failed'); assert.match(e.message, re); assert.equal(!!(e.details && e.details.scrape), scrape, e.message); return e.message; };
+const scrapes = () => W.asked.filter(x => !x.name.endsWith('-left')).map(x => x.name);
+const keys = async rows => { const r = await call('saveSettings', {scrapers:rows}); W.asked.length = 0; return r; };
+
+test('a page StuSend can’t read is offered to the web scrapers, which are only used when asked', async () => {
+  await refused(call('prepare', {url:BLOCKED}), /./, true);
+  await refused(books('addPage', {bookId:'inbox', url:BLOCKED}), /./, true);
+  await refused(call('send', {url:BLOCKED}), /./, true);
+  await refused(call('prepare', {url:'https://empty.example.com/'}), /find an article/, true);
+  await refused(call('prepare', {url:'https://gone.example.com/'}), /./);
+  await refused(call('prepare', {url:BLOCKED, scrape:true}), /key in Settings/);
+  W.reader = true; assert.equal((await call('prepare', {url:BLOCKED})).via, 'reader'); W.reader = false;
+  assert.equal(W.asked.length, 0, 'never used without being asked');
+  await keys([{provider:'firecrawl', key:'fc-good-0001'}]);
+  const a = await call('prepare', {url:BLOCKED, scrape:true});
+  assert.deepEqual([a.title, a.author, a.siteName, a.via, a.scraper, a.nextScraper, a.sourceUrl], ['The lighthouse keepers', 'Ann Other', 'The Gazette', 'scraper', 'Firecrawl', null, BLOCKED]);
+  assert.ok(a.words > 150 && !/Home News Sport|Cookies/.test(a.html), 'the article, without the menus around it');
+  assert.deepEqual(scrapes(), ['firecrawl']); assert.equal(W.asked[0].url, BLOCKED);
+  assert.ok((await books('addPage', {bookId:'inbox', url:BLOCKED, scrape:true})).pageId);
+  assert.ok((await books('home')).pages.some(p => p.title === 'The lighthouse keepers' && p.sourceUrl === BLOCKED));
+  // Firecrawl's own version, when StuSend can't find the article in the page
+  const long = Array.from({length:12}, (_, i) => `Sentence ${i} from the version that Firecrawl tidied up for us.`).join('\n\n');
+  W.says.firecrawl = () => W.answer(200, {success:true, data:{rawHtml:'<html><body><div>x</div></body></html>', markdown:'# Tidied\n\n' + long + '\n\n<script>alert(1)</script>', metadata:{title:'Tidied', author:['Bea', 'Cy'], url:BLOCKED, statusCode:200}}});
+  const m = await call('prepare', {url:BLOCKED, scrape:true}); assert.deepEqual([m.title, m.author, m.siteName], ['Tidied', 'Bea', 'blocked.example.com']); assert.ok(m.words > 100 && !/<script|<h1/.test(m.html));
+  W.says = {};
+});
+
+test('web scrapers’ keys: checked, kept in order, and never sent back', async () => {
+  let r = await keys([{provider:'firecrawl', key:' fc-good-0001 '}, {provider:'scrapingant', key:'antgood0002'}, {provider:'tavily', key:'tvly-wrong-one'}, {provider:'nonsense', key:'whatever123'}, {provider:'scrapedo', key:'short'}, {provider:'firecrawl', key:'fc-good-0001'}]);
+  assert.deepEqual(r.scrapers.map(k => [k.provider, k.end]), [['firecrawl', '0001'], ['scrapingant', '0002']], 'only the ones that work, once each');
+  assert.equal(r.problems.length, 2); assert.ok(r.problems.some(p => /Tavily: it didn’t accept the key/.test(p)) && r.problems.some(p => /Scrape\.do: that doesn’t look like a key/.test(p)));
+  let st = await call('getSettings', {}); assert.deepEqual(st.scrapers, r.scrapers); assert.ok(!/good/.test(JSON.stringify(st)), 'no keys in what the page gets');
+  assert.deepEqual((await call('test', {scrapers:true})).map(x => [x.left, x.plan]), [[1000, 1000], [9990, 10000]]);
+  // swapped round, with a bad replacement for one and a new one added
+  const [f, a] = r.scrapers;
+  r = await keys([a, Object.assign({}, f, {key:'fc-bad-key-99'}), {provider:'firecrawl', key:'fc-good-0003'}, {id:'made-up', provider:'tavily'}]);
+  assert.deepEqual(r.scrapers.map(k => k.end), ['0002', '0001', '0003']); assert.equal(r.problems.length, 1); assert.equal(r.scrapers[0].id, a.id);
+  assert.ok((await F.db.doc('stusend/secrets/users/u1').get()).data().gmailAppPassword, 'the other secrets stay');
+  await call('saveSettings', {kindleEmail:'k@kindle.com', gmailAddress:'me@gmx.com'}); assert.equal((await call('getSettings', {})).scrapers.length, 3, 'and saving the rest leaves them alone');
+  // a service that's down doesn't lose the key
+  W.says['scraperapi-left'] = () => W.answer(503, 'down'); r = await keys([{provider:'scraperapi', key:'apigood0004'}]); assert.equal(r.scrapers.length, 1); assert.match((await call('test', {scrapers:true}))[0].error, /ScraperAPI: error 503/); W.says = {};
+  assert.deepEqual((await keys([])).scrapers, []);
+});
+
+test('when one web scraper can’t do it, the next one’s tried', async () => {
+  const go = scrape => { W.asked.length = 0; return call('prepare', {url:BLOCKED, scrape:scrape || true}); };
+  const {scrapers:K} = await keys([{provider:'firecrawl', key:'fc-good-0001'}, {provider:'firecrawl', key:'fc-good-0002'}, {provider:'scrapingant', key:'antgood0003'}, {provider:'tavily', key:'tvly-good-04'}]);
+  let a = await go(); assert.equal(a.scraper, 'Firecrawl'); assert.deepEqual(a.nextScraper, {id:K[2].id, name:'ScrapingAnt'}, 'a different service, not the other key');
+  a = await go(K[2].id); assert.equal(a.scraper, 'ScrapingAnt'); assert.deepEqual(scrapes(), ['scrapingant']); assert.equal(a.nextScraper.name, 'Tavily');
+  // the first key's run out: the second one for the same service is used
+  W.says.firecrawl = key => key.endsWith('1') ? W.answer(402, {success:false, error:'Payment required'}) : null;
+  a = await go(); assert.equal(a.scraper, 'Firecrawl'); assert.deepEqual(W.asked.map(x => x.key), ['fc-good-0001', 'fc-good-0002']);
+  // the site turned Firecrawl away: no point in asking it again with another key
+  W.says.firecrawl = () => W.answer(200, {success:true, data:{rawHtml:'Denied', metadata:{statusCode:403}}});
+  a = await go(); assert.equal(a.scraper, 'ScrapingAnt'); assert.deepEqual(scrapes(), ['firecrawl', 'scrapingant']);
+  // ScrapingAnt tries harder once it's been spotted
+  W.says.scrapingant = (key, x) => x.q.proxy_type === 'residential' ? null : W.answer(423, {detail:'Our browser was detected by target site'});
+  a = await go(); assert.equal(a.scraper, 'ScrapingAnt'); assert.deepEqual(scrapes(), ['firecrawl', 'scrapingant', 'scrapingant']);
+  // a page with nothing in it counts as a miss
+  W.says.scrapingant = () => W.answer(200, '<p>Log in to read on</p>');
+  a = await go(); assert.deepEqual([a.scraper, a.title, a.lang, a.nextScraper], ['Tavily', 'I guardiani del faro', 'it', null]); assert.ok(!/<h1/.test(a.html));
+  W.says.tavily = () => W.answer(432, {detail:{error:'This request exceeds your plan’s set usage limit.'}});
+  const m = await refused(go(), /^None of your web scrapers could get it\. /);
+  assert.match(m, /Firecrawl \(…0001\): the site turned it away\. ScrapingAnt: it couldn’t find an article there\. Tavily: its allowance is used up\. Open the page yourself/); assert.ok(!/good/.test(m));
+  W.says = {};
+  // Scrape.do and ScraperAPI start with the cheapest way of asking
+  await keys([{provider:'scrapedo', key:'dogood0005'}, {provider:'scraperapi', key:'apigood0006'}]);
+  assert.equal((await go()).scraper, 'Scrape.do'); assert.equal(W.asked[0].q.super, undefined);
+  W.says.scrapedo = (key, x) => x.q.render ? null : W.answer(502, {Message:['failed']}); await go(); assert.deepEqual(W.asked.map(x => [x.q.super, x.q.render]), [[undefined, undefined], ['true', undefined], ['true', 'true']]);
+  W.says.scrapedo = () => W.answer(401, {}); W.says.scraperapi = () => W.answer(403, 'used up'); assert.match(await refused(go(), /./), /Scrape\.do: its allowance is used up\. ScraperAPI: its allowance is used up/);
+  await keys([K[0], {provider:'firecrawl', key:'fc-good-0001'}]);
+  for (const [code, re] of [[402, /web scraper couldn’t get it either\. Firecrawl: its allowance is used up/], [429, /busy/], [408, /too long/], [500, /Firecrawl: Something odd/]]){ W.says.firecrawl = () => W.answer(code, {success:false, error:'Something odd'}); await refused(go(), re); }
+  W.says = {}; await keys([]);
+});
+
+test('what the old bookmarklets left behind is cleared away, but not the Android app’s key', async () => {
+  const k = id => `stusend/keys/items/${id}`;
+  await F.db.doc(k('bm')).set({uid:'u1', email:'me@example.com'}); await F.db.doc(k('phone')).set({uid:'u1', email:'me@example.com', kind:'app'}); await F.db.doc(k('other')).set({uid:'u2'});
+  await F.db.doc('stusend/captures/items/c1').set({at:1}); await F.db.doc('stusend/secrets/users/u1').set({bmKey:'zzz'}, {merge:true}); await F.db.doc(U).set({noBookmarklets:false}, {merge:true});
+  await books('home');
+  assert.deepEqual([k('bm'), k('phone'), k('other'), 'stusend/captures/items/c1'].map(x => F.store.has(x)), [false, true, true, false]);
+  const sec = (await F.db.doc('stusend/secrets/users/u1').get()).data(); assert.equal(sec.bmKey, undefined); assert.ok(sec.gmailAppPassword, 'the other secrets stay');
+  assert.equal(S.capture, undefined); assert.equal(S.bookmarkletKey, undefined);
 });
 
 test('voices, names and gaps chosen before boxes existed carry over', () => {

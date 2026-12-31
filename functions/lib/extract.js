@@ -7,6 +7,7 @@ const {JSDOM, VirtualConsole} = require('jsdom');
 const {Readability} = require('@mozilla/readability');
 const {marked} = require('marked');
 const mammoth = require('mammoth');
+const {detectAll} = require('tinyld');
 
 const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36';
 const MAX_PAGE = 12 * 1024 * 1024;
@@ -27,7 +28,7 @@ async function fetchUrl(url, {timeoutMs = 20000, maxBytes = MAX_PAGE, accept, he
     }});
   } catch(e){
     clearTimeout(t);
-    throw new UserError(e.name === 'AbortError' ? 'The site took too long to answer.' : `Couldn't reach the site (${e.cause?.code || e.message}).`);
+    throw Object.assign(new UserError(e.name === 'AbortError' ? 'The site took too long to answer.' : `Couldn't reach the site (${e.cause?.code || e.message}).`), {unreachable:!/ENOTFOUND/.test(e.cause?.code || '')});
   }
   if (!res.ok){
     clearTimeout(t);
@@ -274,21 +275,23 @@ async function fromUpload(name, buf){
 // When a site refuses us (common for news sites with cloud-server IPs), ask a reader service that loads
 // the page in a real browser and hands back its HTML. Only used as a fallback.
 async function viaReader(url){
-  const {buf} = await fetchUrl('https://r.jina.ai/' + url, {timeoutMs:45000, accept:'text/html',
+  const {buf} = await fetchUrl('https://r.jina.ai/' + url, {timeoutMs:25000, accept:'text/html',
     headers:{'X-Return-Format':'html', 'X-Timeout':'30'}});
   return fromHtml(buf.toString('utf8'), url);
 }
 
 const BLOCKED = new Set([401, 403, 429, 451, 503]);
 
+// Something StuSend couldn't read for itself, but a web scraper might
+const offer = e => { e.scrape = true; return e; };
 async function fromUrl(url){
   if (!/^https?:\/\//i.test(url)) url = 'https://' + url.trim();
   let got;
   try { got = await fetchUrl(url); }
   catch(e){
-    if (!e.status || !BLOCKED.has(e.status)) throw e;
-    try { const r = await viaReader(url); r.via = 'reader'; return r; }
-    catch(e2){ throw new UserError(`${e.message} The backup reader couldn't get it either. Use the StuSend bookmarklet on the page instead (Settings → Send from anywhere).`); }
+    if (!e.status) throw e.unreachable ? offer(e) : e;
+    if (!BLOCKED.has(e.status)) throw e.status >= 500 ? offer(e) : e;
+    try { const r = await viaReader(url); r.via = 'reader'; return r; } catch { throw offer(e); }
   }
   const {buf, finalUrl, type} = got;
   const path = new URL(finalUrl).pathname.toLowerCase();
@@ -304,7 +307,25 @@ async function fromUrl(url){
   const cs = (/charset=([\w-]+)/.exec(type) || [])[1];
   try { html = new TextDecoder(cs || 'utf-8').decode(buf); } catch { html = buf.toString('utf8'); }
   if (!cs){ const m = /<meta[^>]+charset=["']?([\w-]+)/i.exec(html.slice(0, 4000)); if (m && !/utf-?8/i.test(m[1])) { try { html = new TextDecoder(m[1]).decode(buf); } catch {} } }
-  return fromHtml(html, finalUrl);
+  try { return fromHtml(html, finalUrl); } catch(e){ throw e instanceof UserError ? offer(e) : e; }
 }
 
-module.exports = {fromUrl, fromText, fromUpload, fromHtml, fetchUrl, sanitise, declutter, countWords, UserError, UA};
+// What a web scraper brought back (lib/scrape.js) → an article, or null if there isn't one in it.
+// It may be the whole page, the scraper's own idea of the article, or both.
+function fromScraped({rawHtml, html, markdown, meta, at}, url){
+  const m = meta || {}, one = x => String(Array.isArray(x) ? x[0] : x || '').trim();
+  try { at = new URL(at || url).href; } catch { at = url; }
+  let art = null;
+  try { if (rawHtml) art = fromHtml(rawHtml, at); } catch(e){ if (!(e instanceof UserError)) console.error('scraped', e); }
+  // the scraper's version is used when StuSend can't find the article, or finds only a scrap of it
+  const main = html ? sanitise(html, at) : markdown ? sanitise(marked.parse(markdown, {gfm:true}), at) : '', n = countWords(main);
+  if (n >= 40 && (!art || (n > 300 && art.words < n * .3))){
+    const head = /^#{1,2}\s+(.+?)\s*#*$/m.exec(markdown || ''), slug = decodeURIComponent(new URL(at).pathname.split('/').filter(Boolean).pop() || '').replace(/\.\w+$/, '').replace(/[-_]+/g, ' ').trim();
+    const title = (art && art.title) || one(m.ogTitle) || one(m.title) || (head && head[1].replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/[*_`]/g, '').trim()) || (/[a-z]{3}.* /i.test(slug) && slug[0].toUpperCase() + slug.slice(1)) || new URL(at).hostname;
+    const tidy = declutter(dropLeadingTitle(main, title));
+    art = Object.assign({author:one(m.author) || null, siteName:one(m.ogSiteName) || new URL(at).hostname.replace(/^www\./, ''), published:normaliseDate(one(m.publishedTime) || null), lang:one(m.language).split(/[-_]/)[0] || (detectAll(tidy.html.replace(/<[^>]+>/g, ' ').slice(0, 3000))[0] || {}).lang || 'en'}, art, {kind:'html', title, html:tidy.html, words:countWords(tidy.html), tidied:tidy.removed});
+  }
+  return art && Object.assign(art, {sourceUrl:at});
+}
+
+module.exports = {fromScraped, fromUrl, fromText, fromUpload, fromHtml, fetchUrl, sanitise, declutter, countWords, UserError, UA};

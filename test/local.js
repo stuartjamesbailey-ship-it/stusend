@@ -3,6 +3,7 @@
 const http = require('node:http'), fs = require('node:fs'), path = require('node:path');
 process.env.OWNER_HASH = require('crypto').createHash('sha256').update('me@example.com').digest('hex'); process.env.GCLOUD_PROJECT = 'test';
 const F = require('./fake-firestore');
+require('./fake-web');   // https://blocked.example.com turns StuSend away; any web scraper key with “good” in it works
 require('../functions/lib/mail').sendToKindle = async () => {};
 const TTS = require('../functions/lib/tts');
 const wav = (sec, f) => { const n = 24000 * sec | 0, b = Buffer.alloc(44 + n * 2); b.write('RIFF', 0); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.write('data', 36); b.writeUInt32LE(n * 2, 40); for (let i = 0; i < n; i++) b.writeInt16LE(Math.sin(i / 24000 * 6.283 * f) * 5000 * Math.abs(Math.sin(i / 2600)) | 0, 44 + i * 2); return b; };
@@ -34,11 +35,10 @@ const server = http.createServer((req, res) => {
       catch(e){ res.end(JSON.stringify({error:e.message, details:e.details})); }
       return;
     }
-    if (u.pathname === '/api/app' || u.pathname === '/capture'){
-      req.body = u.pathname === '/capture' ? Object.fromEntries(new URLSearchParams(body)) : JSON.parse(body || '{}'); req.get = h => req.headers[h.toLowerCase()];
+    if (u.pathname === '/api/app'){
+      req.body = JSON.parse(body || '{}'); req.get = h => req.headers[h.toLowerCase()];
       res.set = (k, v) => { res.setHeader(k, v); return res; }; res.status = c => { res.statusCode = c; return res; }; res.json = j => { res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify(j)); return res; };
-      res.send = t => { res.setHeader('Content-Type', 'text/html'); res.end(t); return res; }; res.redirect = (c, to) => { res.statusCode = c; res.setHeader('Location', to); res.end(); };
-      return (u.pathname === '/capture' ? S.capture : S.app)(req, res);
+      return S.app(req, res);
     }
     if (u.pathname === '/fake/spend'){ await F.db.doc(`stusend/data/users/u1/usage/${TTS.monthKey()}`).set({hd:Number(u.search.slice(1))}); return res.end(); }   // pretend this much has been used
     if (u.pathname.startsWith('/fake/')){ res.setHeader('Content-Type', 'text/javascript'); return res.end(FAKE[u.pathname.slice(6)] || ''); }

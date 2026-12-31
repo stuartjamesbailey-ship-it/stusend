@@ -11,7 +11,7 @@ Turn web articles, pasted text and documents into something to read on a Kindle 
 - **Text**: sent to the Kindle as one EPUB, with an optional clickable contents page.
 - **Audio**: read by the phone's voices, Google's cloud voices, or a mixture. A voice can be set for the book, a chapter, a page or a paragraph; the nearest one that speaks the paragraph's language is used, and otherwise that language's default. Paragraphs can be skipped or followed by a gap. Languages are spotted by a small piece of code, not AI. The result is an MP3 with a chapter marker at every page (or one MP3 per chapter), for Pocket Casts or anything else.
 
-**Settings**: Kindle and email, voices and languages (star, hide, note, male and female defaults, speed), the free allowance and a monthly spending limit (£0 to begin with), pronunciation, the Android app, things deleted in the last week, Gemini commands, bookmarklets.
+**Settings**: Kindle and email, voices and languages (star, hide, note, male and female defaults, speed), the free allowance and a monthly spending limit (£0 to begin with), pronunciation, the Android app, things deleted in the last week, Gemini commands, web scrapers.
 
 **StuSend Audio** (`android/`) is a small companion app. Only an app can save audio in the phone's own voices, so the website queues the work and the app does it. Quick audio, and books using phone or mixed voices, are made there; cloud-only books are made in the browser.
 
@@ -33,18 +33,19 @@ Live at **https://stusend-4a248.web.app**
 | Data | the shared (default) database under `stusend/…`, read and written only by the functions, so no rules changes anywhere |
 | Sign-in | the project's Google sign-in; only the one account whose fingerprint is in `functions/.env` can use it. Signed out, the site is a blank white page with a small grey square to sign in with |
 
-The Gmail app password is stored in `stusend/secrets/users/{uid}`, which only the functions can read. It never goes back to the browser.
+The Gmail app password, and the Gemini and web scraper keys, are stored in `stusend/secrets/users/{uid}`, which only the functions can read. They never go back to the browser, apart from the last four characters of a web scraper key, to tell them apart.
 
 ## Files
 
 ```
 public/index.html        the whole web app
 public/mp3.js            joins pieces of MP3 and adds the title and chapter markers
-functions/index.js       pages, books, sending, capture (bookmarklets), settings
+functions/index.js       pages, books, sending, settings
 functions/audio.js       scripts, cloud reading, allowance and limit, the phone's queue, pairing with the Android app
 functions/lib/speech.js  page → paragraphs → language and voice for each → a script to be read
 functions/lib/tts.js     Google Text-to-Speech → MP3; prices and free allowances
 functions/lib/extract.js link / text / file → clean article HTML
+functions/lib/scrape.js  the web scrapers
 functions/lib/epub.js    article HTML → EPUB (pictures via sharp)
 functions/lib/mail.js    your mailbox → Send to Kindle
 android/                 the StuSend Audio app
@@ -86,6 +87,6 @@ Pushes that change `android/` build the app, try it out on an emulator (`android
 
 ## Limits
 
-- Paywalled or login-only pages, and pages built entirely in JavaScript, can't be fetched. Paste the text instead.
-- Some sites block automated readers (they answer 403).
+- Paywalled or login-only pages can't be fetched. Paste the text instead.
+- Some sites block automated readers (they answer 403). StuSend then offers to **try with a web scraper**, a service that opens the page in a real browser. Keys for Firecrawl, ScrapingAnt, Scrape.do, ScraperAPI and Tavily can be added in Settings, and are tried from the top. They're only used when the button is tapped, and don't get past logins or paywalls. To add another service, give it an entry in `PROVIDERS` in `lib/scrape.js` and in `SCRAPERS` in `index.html`.
 - Files up to 15 MB in; emails up to about 18 MB out (Gmail's limit after encoding). Send without pictures if a long piece is too big.

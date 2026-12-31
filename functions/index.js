@@ -18,6 +18,7 @@ const {initializeApp} = require('firebase-admin/app');
 const {getFirestore, FieldValue} = require('firebase-admin/firestore');
 
 const X = require('./lib/extract');
+const {scrape, left:scraperLeft, PROVIDERS} = require('./lib/scrape');
 const {buildEpub, buildBook, safeName} = require('./lib/epub');
 const mail = require('./lib/mail');
 const gemini = require('./lib/gemini');
@@ -34,7 +35,6 @@ const settingsRef = uid => db.doc(`stusend/data/users/${uid}`);
 const secretRef = uid => db.doc(`stusend/secrets/users/${uid}`);
 const historyCol = uid => db.collection(`stusend/data/users/${uid}/history`);
 const trashCol = uid => db.collection(`stusend/data/users/${uid}/trash`);
-const captureCol = () => db.collection('stusend/captures/items');
 const booksCol = uid => db.collection(`stusend/data/users/${uid}/books`);
 const pagesCol = (uid, bookId) => db.collection(`stusend/data/users/${uid}/books/${bookId}/pages`);
 
@@ -54,7 +54,7 @@ const call = (opts, fn) => onCall(Object.assign({memory:'256MiB', timeoutSeconds
   try { return await fn(req.data || {}, user); }
   catch(e){
     if (e instanceof HttpsError) throw e;
-    if (e instanceof X.UserError) throw new HttpsError('failed-precondition', e.message, e.enable ? {enable:e.enable} : undefined);
+    if (e instanceof X.UserError) throw new HttpsError('failed-precondition', e.message, e.enable ? {enable:e.enable} : e.scrape ? {scrape:true} : undefined);
     console.error(e);
     throw new HttpsError('internal', `Something went wrong: ${e.message}`);
   }
@@ -68,14 +68,9 @@ function decodeUpload(d){
   return {name, buf};
 }
 
-async function prepareFrom(d){
-  if (d.captureId){
-    const snap = await captureCol().doc(String(d.captureId)).get();
-    if (!snap.exists) throw new X.UserError('That captured page has expired. Tap the bookmarklet on the page again.');
-    const c = snap.data();
-    const r = X.fromHtml(zlib.gunzipSync(c.html.toUint8Array ? Buffer.from(c.html.toUint8Array()) : c.html).toString('utf8'), c.url);
-    return r;
-  }
+async function prepareFrom(d, uid){
+  // the web scraper is only used when it's asked for, after StuSend couldn't read the page for itself
+  if (d.url && d.scrape){ return scrape(String(d.url).trim(), await scraperKeys(uid), d.scrape); }
   if (d.url) return X.fromUrl(String(d.url).trim());
   if (d.fileName){ const {name, buf} = decodeUpload(d); const r = await X.fromUpload(name, buf); if (r.kind === 'file') r._buf = buf; return r; }
   if (d.text != null) return X.fromText(String(d.text), d.title);
@@ -97,7 +92,7 @@ async function withAI(uid, art, ai){
 const strip = r => { const o = Object.assign({}, r); delete o._buf; return o; };
 
 /* ---------- prepare: fetch + clean, for the preview ---------- */
-const prepare = call({memory:'1GiB', timeoutSeconds:360}, async (d, user) => strip(await withAI(user.uid, await prepareFrom(d), d.ai)));
+const prepare = call({memory:'1GiB', timeoutSeconds:360}, async (d, user) => strip(await withAI(user.uid, await prepareFrom(d, user.uid), d.ai)));
 
 /* ---------- send ---------- */
 async function loadCreds(uid){
@@ -124,7 +119,7 @@ async function recordSend(uid, art, {pref, item, error}){
   await addPageDoc(uid, 'inbox', Object.assign(rec, upd));
 }
 
-// Make the file for an article (or pass a PDF/EPUB through), email it, and note it. Used by the app and the bookmarklets.
+// Make the file for an article (or pass a PDF/EPUB through), email it, and note it. 
 async function sendArticle(uid, art, {includeImages, fileData, source, pref} = {}){
   const {settings, creds} = await loadCreds(uid);
   const pics = includeImages != null ? !!includeImages : settings.defaultImages !== false;
@@ -155,90 +150,24 @@ async function sendArticle(uid, art, {includeImages, fileData, source, pref} = {
 }
 
 const send = call({memory:'1GiB', timeoutSeconds:540}, async (d, user) => {
-  const art = d.prepared ? Object.assign({kind:'html'}, d.prepared, {html:X.sanitise(String(d.prepared.html || ''))}) : await withAI(user.uid, await prepareFrom(d), d.ai);
+  const art = d.prepared ? Object.assign({kind:'html'}, d.prepared, {html:X.sanitise(String(d.prepared.html || ''))}) : await withAI(user.uid, await prepareFrom(d, user.uid), d.ai);
   if (d.title) art.title = String(d.title).trim() || art.title;
   if (d.author != null && art.kind === 'html') art.author = String(d.author).trim() || null;
   return sendArticle(user.uid, art, {includeImages:d.includeImages, fileData:d.fileName && art.kind === 'file' && !art._buf ? decodeUpload(d).buf : null, source:d.url || d.fileName});
 });
 
-/* ---------- capture: the bookmarklet posts the page you're reading, straight from your browser ----------
-   Sites that refuse cloud servers never see StuSend this way. The page is parked (gzipped) under a random id
-   for up to an hour, and the app (signed in) picks it up with prepare({captureId}).                       */
-// Bookmarklets that go straight to the Kindle, to Pages or to a book carry a personal key, so no sign-in is needed.
-// Only a hash of the key is used for lookup: stusend/keys/items/{sha256(key)} → {uid, email}
+/* ---------- keys ----------
+   The Android app carries a key of its own, so it doesn't need to sign in. Only a hash of it is kept: stusend/keys/items/{sha256(key)} → {uid, email, kind:'app'} */
 const keyHash = k => crypto.createHash('sha256').update(String(k)).digest('hex');
 const keysCol = () => db.collection('stusend/keys/items');
-
-const MAX_PARKED = 40;
-async function park(html, url){
-  const packed = zlib.gzipSync(Buffer.from(html, 'utf8'), {level:9});
-  if (packed.length > 1000000) throw new X.UserError('That page is too big.');
-  // anyone could post here, as the bookmarklet runs before you've signed in, so it only ever holds a few pages, for an hour
-  const old = await captureCol().where('at', '<', Date.now() - 3600e3).limit(50).get();
-  await Promise.all(old.docs.map(d => d.ref.delete()));
-  if ((await captureCol().count().get()).data().count >= MAX_PARKED) throw new X.UserError('Too many pages are waiting to be opened in StuSend. Try again in an hour, or paste the link instead.');
-  const id = crypto.randomUUID();
-  await captureCol().doc(id).set({html:packed, url, at:Date.now()});
-  return id;
+// There used to be bookmarklets, with keys of their own and a place to leave pages. Clear away what they left behind, once.
+async function clearBookmarklets(uid){
+  const s = await settingsRef(uid).get(); if (s.exists && s.data().noBookmarklets) return;
+  const [keys, left] = await Promise.all([keysCol().where('uid', '==', uid).get(), db.collection('stusend/captures/items').limit(100).get()]);
+  await Promise.all([...keys.docs.filter(d => d.data().kind !== 'app'), ...left.docs].map(d => d.ref.delete()));
+  if ((await secretRef(uid).get()).exists) await secretRef(uid).set({bmKey:FieldValue.delete()}, {merge:true});
+  await settingsRef(uid).set({noBookmarklets:true}, {merge:true});
 }
-
-// the little page shown in the bookmarklet's tab
-const resultPage = ({ok, title, line, link}) => `<!DOCTYPE html><html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${ok ? '✓ ' : ''}StuSend</title><link rel="icon" href="/icon.svg">
-<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#f4efe4;color:#1f2a2e;font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-.c{background:#fffdf8;border:1px solid #e3dccb;border-radius:16px;padding:26px 28px;max-width:420px;margin:20px;text-align:center}
-.i{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;margin:0 auto 12px;font-size:24px;font-weight:700;background:${ok ? '#e1efe0;color:#2f6b3a' : '#f8e1dc;color:#9b2a1f'}}
-h1{font:600 20px/1.3 Georgia,serif;margin:0 0 6px}p{margin:0 0 14px;color:#6b6a63}a{display:inline-block;color:#fff;background:#1f2a2e;border-radius:10px;padding:9px 15px;text-decoration:none;font-weight:600}
-small{display:block;margin-top:12px;color:#9a978d}</style></head>
-<body><div class="c"><div class="i">${ok ? '✓' : '!'}</div><h1>${esc(title)}</h1><p>${line}</p>${link ? `<a href="${link.href}">${esc(link.text)}</a>` : ''}
-${ok ? '<small>This tab will close itself.</small><script>setTimeout(function(){window.close()},2500)</script>' : ''}</div></body></html>`;
-const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;'}[c]));
-
-const capture = onRequest({memory:'1GiB', timeoutSeconds:180}, async (req, res) => {
-  if (req.method !== 'POST') return res.status(405).send('Use the StuSend bookmarklet.');
-  const b = req.body || {};
-  const html = String(b.html || ''), url = String(b.url || '');
-  if (!html || !/^https?:\/\//.test(url)) return res.status(400).send('Nothing to capture.');
-  if (html.length > 15 * 1024 * 1024) return res.status(413).send('That page is too big.');
-
-  // straight to Kindle / Pages / a book
-  if (b.key && b.dest){
-    res.set('Cache-Control', 'no-store');
-    let id = null;
-    try {
-      const k = await keysCol().doc(keyHash(b.key)).get();
-      if (!k.exists) throw new X.UserError('This bookmarklet has been replaced. Make a new one in StuSend’s Settings.');
-      const {uid, email, kind} = k.data();
-      if (kind === 'app') throw new X.UserError('That key is for the Android app.');
-      if (!isAllowed(email)) throw new X.UserError('That account isn’t allowed to use StuSend.');
-      const art = X.fromHtml(html, url);
-      const dest = String(b.dest);
-      if (dest === 'kindle'){
-        const r = await sendArticle(uid, art, {});
-        return res.send(resultPage({ok:true, title:'Sent to your Kindle', line:`“${esc(r.title)}” should arrive in a few minutes.`}));
-      }
-      const bookId = dest === 'inbox' ? 'inbox' : dest.startsWith('book:') ? dest.slice(5) : null;
-      if (!bookId) throw new X.UserError('This bookmarklet doesn’t say where to send the page.');
-      const r = await addPageTo(uid, {bookId}, art, {skipDuplicates:true});
-      if (r.duplicate) return res.send(resultPage({ok:true, title:'Already there', line:`“${esc(art.title)}” is already in ${bookId === 'inbox' ? 'your Pages' : `“${esc(r.bookTitle)}”`}.`}));
-      return res.send(resultPage({ok:true, title:bookId === 'inbox' ? 'Saved to your Pages' : `Added to “${r.book.title}”`,
-        line:`“${esc(art.title)}”${bookId === 'inbox' ? '' : ` · ${r.book.pageCount} page${r.book.pageCount === 1 ? '' : 's'} so far`}`}));
-    } catch(e){
-      if (!(e instanceof X.UserError)) console.error(e);
-      try { id = await park(html, url); } catch {}
-      return res.status(200).send(resultPage({ok:false, title:'That didn’t work', line:esc(e instanceof X.UserError ? e.message : `Something went wrong: ${e.message}`),
-        link:id ? {href:`/?capture=${id}`, text:'Open it in StuSend instead'} : null}));
-    }
-  }
-
-  // otherwise park it and open the app
-  try {
-    const id = await park(html, url);
-    if (b.send === 'choose') return res.redirect(303, `/?capture=${id}&choose=1`);   // the "asks where" bookmarklet
-    const then = ['1', 'book'].includes(b.send) ? `&send=${b.send}` : '';
-    res.redirect(303, `/?capture=${id}${then}`);
-  } catch(e){ res.status(413).send(e.message); }
-});
 
 /* ---------- pages and books ----------
    stusend/data/users/{uid}/books/{bookId}                {title, type:'text'|'audio', chapters:[{id, title, voice}], contents, includeImages, audio:{source, voice, gap, titles, split},
@@ -310,8 +239,8 @@ async function newBook(uid, {title, type, audio} = {}){
   return booksCol(uid).add({title:String(title || '').trim().slice(0, 200) || defaultBookTitle(), type:bookType(type), chapters:[], audio:bookAudio(audio), pageCount:0, words:0, createdAt:NOW(), updatedAt:NOW()});
 }
 
-// Add an article as a page: to a book (or to Pages), or to a new book. Used by the app and the bookmarklets.
-async function addPageTo(uid, where, art, {force = false, skipDuplicates = false} = {}){
+// Add an article as a page: to a book (or to Pages), or to a new book. 
+async function addPageTo(uid, where, art, {force = false} = {}){
   if (art.kind === 'file') throw new X.UserError(`${art.format.toUpperCase()} files can't be kept as pages; send them straight to your Kindle.`);
   const rec = pageRecord(art);
   let ref, bookTitle;
@@ -429,7 +358,7 @@ const books = call({memory:'1GiB', timeoutSeconds:540}, async (d, user) => {
     case 'home': {
       // everything the Pages and Books tabs show
       await bringHistory(uid).catch(e => console.error('history', e));
-      const [list, pages, jobs] = await Promise.all([listBooks(uid), listPages(uid, 'inbox'), audio.listJobs(uid), emptyOldTrash(uid).catch(e => console.error('trash', e))]);
+      const [list, pages, jobs] = await Promise.all([listBooks(uid), listPages(uid, 'inbox'), audio.listJobs(uid), emptyOldTrash(uid).catch(e => console.error('trash', e)), clearBookmarklets(uid).catch(e => console.error('bookmarklets', e))]);
       pages.sort((a, b) => Math.max(b.addedAt || 0, b.sentAt || 0) - Math.max(a.addedAt || 0, a.sentAt || 0));
       return {books:list, pages, jobs};
     }
@@ -488,7 +417,7 @@ const books = call({memory:'1GiB', timeoutSeconds:540}, async (d, user) => {
       return Object.assign(pageMeta(await pref.get()), art);
     }
     case 'addPage': {
-      const art = d.prepared ? Object.assign({kind:'html'}, d.prepared) : await withAI(uid, await prepareFrom(d), d.ai);
+      const art = d.prepared ? Object.assign({kind:'html'}, d.prepared) : await withAI(uid, await prepareFrom(d, uid), d.ai);
       if (d.title) art.title = String(d.title).trim() || art.title;
       if (d.author != null) art.author = String(d.author).trim() || null;
       return addPageTo(uid, d.bookId ? {bookId:d.bookId} : {newTitle:d.newTitle, newType:d.newType}, art, {force:!!d.force});
@@ -647,29 +576,35 @@ const features = call({}, async (d, user) => {
   throw new X.UserError('Unknown action.');
 });
 
-/* ---------- personal key for bookmarklets that work without opening the app ---------- */
-const bookmarkletKey = call({}, async (d, user) => {
-  const sref = secretRef(user.uid);
-  const s = await sref.get();
-  let key = s.exists ? s.data().bmKey : null;
-  if (key && !d.regenerate) return {key};
-  if (key) await keysCol().doc(keyHash(key)).delete().catch(() => {});
-  key = crypto.randomBytes(24).toString('base64url');
-  await keysCol().doc(keyHash(key)).set({uid:user.uid, email:user.email, at:FieldValue.serverTimestamp()});
-  await sref.set({bmKey:key}, {merge:true});
-  return {key, regenerated:!!d.regenerate};
-});
-
 /* ---------- settings ---------- */
 const getSettings = call({}, async (d, user) => {
   const [s, k] = await Promise.all([settingsRef(user.uid).get(), secretRef(user.uid).get()]);
   const st = s.exists ? s.data() : {};
   return {kindleEmail:st.kindleEmail || '', gmailAddress:st.gmailAddress || '', defaultImages:st.defaultImages !== false, smtpHost:st.smtpHost || '', smtpPort:st.smtpPort || '',
-    hasPassword:k.exists && !!k.data().gmailAppPassword, hasGeminiKey:k.exists && !!k.data().geminiKey, you:user.email};
+    hasPassword:k.exists && !!k.data().gmailAppPassword, hasGeminiKey:k.exists && !!k.data().geminiKey, scrapers:((k.exists && k.data().scrapers) || []).map(scraperOut), you:user.email};
 });
 
 const isEmail = s => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s);
+/* The web scrapers' keys, in the order they're tried. The page only ever gets their last four characters, to tell them apart. */
+const scraperKeys = async uid => { const k = await secretRef(uid).get(); return (k.exists && k.data().scrapers) || []; };
+const scraperOut = k => ({id:k.id, provider:k.provider, end:k.key.slice(-4)});
+// rows: [{id, provider, key}] as they should be. No key means keep the one that's there. A key that isn't accepted is reported and left out.
+async function saveScrapers(uid, rows){
+  const old = await scraperKeys(uid), problems = [], seen = new Set();
+  const out = await Promise.all(rows.slice(0, 12).map(async r => {
+    const was = old.find(o => o.id === r.id && o.provider === r.provider), P = PROVIDERS[r.provider], key = String(r.key || '').trim();
+    if (!P || !key) return was;
+    if (!/^[\w.-]{8,200}$/.test(key)){ problems.push(`${P.name}: that doesn’t look like a key. Copy it again, so none of it is cut off.`); return was; }
+    const k = {id:crypto.randomUUID().slice(0, 8), provider:r.provider, key};
+    try { await scraperLeft(k); } catch(e){ if (e.why === 'key'){ problems.push(e.message); return was; } }   // any other trouble may pass, so it's kept
+    return k;
+  }));
+  const scrapers = out.filter(k => k && !seen.has(k.key) && seen.add(k.key));
+  await secretRef(uid).set({scrapers}, {merge:true});
+  return {scrapers:scrapers.map(scraperOut), problems};
+}
 const saveSettings = call({}, async (d, user) => {
+  if (d.scrapers) return saveScrapers(user.uid, d.scrapers);
   const kindleEmail = String(d.kindleEmail || '').trim().toLowerCase();
   const gmailAddress = String(d.gmailAddress || '').trim().toLowerCase();
   if (kindleEmail && !isEmail(kindleEmail)) throw new X.UserError("The Kindle address doesn't look like an email address.");
@@ -698,6 +633,7 @@ const saveSettings = call({}, async (d, user) => {
 
 /* ---------- test: check the Gmail login, optionally send a one-page book to the Kindle ---------- */
 const test = call({memory:'512MiB'}, async (d, user) => {
+  if (d.scrapers) return Promise.all((await scraperKeys(user.uid)).map(k => scraperLeft(k).then(r => Object.assign({id:k.id}, r), e => ({id:k.id, error:e.message}))));   // what each has left
   const {settings, creds} = await loadCreds(user.uid);
   const s = await mail.verify(creds);
   if (!d.toKindle) return {ok:true, message:`${s.host} accepted the login.`};
@@ -707,4 +643,4 @@ const test = call({memory:'512MiB'}, async (d, user) => {
   return {ok:true, message:`Test book sent to ${settings.kindleEmail}. It usually arrives within a few minutes.`};
 });
 
-exports.stusend = {prepare, send, capture, books, audio:audio.audio, app:audio.app, bookmarkletKey, tidy, features, getSettings, saveSettings, test};
+exports.stusend = {prepare, send, books, audio:audio.audio, app:audio.app, tidy, features, getSettings, saveSettings, test};
