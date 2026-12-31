@@ -98,7 +98,7 @@ async function withAI(uid, art, ai){
 const strip = r => { const o = Object.assign({}, r); delete o._buf; return o; };
 
 /* ---------- prepare: fetch + clean, for the preview ---------- */
-const prepare = call({memory:'1GiB', timeoutSeconds:180}, async (d, user) => strip(await withAI(user.uid, await prepareFrom(d), d.ai)));
+const prepare = call({memory:'1GiB', timeoutSeconds:360}, async (d, user) => strip(await withAI(user.uid, await prepareFrom(d), d.ai)));
 
 /* ---------- send ---------- */
 async function loadCreds(uid){
@@ -155,7 +155,7 @@ async function sendArticle(uid, art, {includeImages, fileData, source, pref} = {
   }
 }
 
-const send = call({memory:'1GiB', timeoutSeconds:300}, async (d, user) => {
+const send = call({memory:'1GiB', timeoutSeconds:540}, async (d, user) => {
   const art = d.prepared ? Object.assign({kind:'html'}, d.prepared, {html:X.sanitise(String(d.prepared.html || ''))}) : await withAI(user.uid, await prepareFrom(d), d.ai);
   if (d.title) art.title = String(d.title).trim() || art.title;
   if (d.author != null && art.kind === 'html') art.author = String(d.author).trim() || null;
@@ -402,7 +402,7 @@ const isAllowed = email => [OWNER_EMAIL.value(), ...EXTRA_EMAILS.value().split('
 const audio = require('./audio')({db, FieldValue, call, onRequest, settingsRef, booksCol, pagesCol, keysCol, keyHash, isAllowed,
   helpers:{getBook, fullPages, loadPage, bookOut, bookAudio, ungz, millis, cleanVoice}});
 
-const books = call({memory:'1GiB', timeoutSeconds:300}, async (d, user) => {
+const books = call({memory:'1GiB', timeoutSeconds:540}, async (d, user) => {
   const uid = user.uid;
   switch (d.action){
     case 'home': {
@@ -582,7 +582,7 @@ const books = call({memory:'1GiB', timeoutSeconds:300}, async (d, user) => {
 
 /* ---------- tidy with Gemini: only when the user asks, from the preview ---------- */
 const featuresCol = uid => db.collection(`stusend/data/users/${uid}/features`);
-const tidy = call({memory:'512MiB', timeoutSeconds:120}, async (d, user) => {
+const tidy = call({memory:'512MiB', timeoutSeconds:300}, async (d, user) => {
   const k = await secretRef(user.uid).get();
   let feature = null;
   if (d.featureId){
@@ -596,14 +596,14 @@ const tidy = call({memory:'512MiB', timeoutSeconds:120}, async (d, user) => {
 /* ---------- your own AI features: a name, a line saying what it does, instructions for Gemini, and where the answer goes ---------- */
 const features = call({}, async (d, user) => {
   const col = featuresCol(user.uid);
-  const out = doc => { const f = doc.data(); return {id:doc.id, name:f.name, description:f.description || '', prompt:f.prompt, placement:f.placement || 'end'}; };
+  const out = doc => { const f = doc.data(); return {id:doc.id, name:f.name, description:f.description || '', prompt:f.prompt, placement:f.placement || 'end', model:f.model || 'lite'}; };
   if (d.action === 'list'){ const q = await col.orderBy('createdAt').get(); return q.docs.map(out); }
   if (d.action === 'save'){
     const name = String(d.name || '').trim().slice(0, 60), prompt = String(d.prompt || '').trim().slice(0, 4000);
     if (!name) throw new X.UserError('Give the command a name.');
     if (prompt.length < 10) throw new X.UserError('Tell Gemini what to do.');
     const placement = ['replace', 'end', 'start'].includes(d.placement) ? d.placement : 'end';
-    const rec = {name, description:String(d.description || '').trim().slice(0, 140), prompt, placement, updatedAt:FieldValue.serverTimestamp()};
+    const rec = {name, description:String(d.description || '').trim().slice(0, 140), prompt, placement, model:d.model === 'flash' ? 'flash' : 'lite', updatedAt:FieldValue.serverTimestamp()};
     const ref = d.id ? col.doc(String(d.id)) : col.doc();
     if (!d.id) rec.createdAt = FieldValue.serverTimestamp();
     await ref.set(rec, {merge:true});
