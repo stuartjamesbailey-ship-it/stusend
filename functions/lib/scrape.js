@@ -57,6 +57,7 @@ const PROVIDERS = {
     async left(key){
       const r = await ask('https://api.scrape.do/info?' + q({token:key}));
       if (!r.ok || !r.json) throw new Miss(r.status === 401 || r.status === 400 ? 'key' : 'other', said(r));
+      if (r.json.IsActive === false || r.json.MaxMonthlyRequest === 0) throw new Miss('key');     // what it says to a key it doesn't know
       return {left:num(r.json.RemainingMonthlyRequest), plan:num(r.json.MaxMonthlyRequest), until:null};
     }},
   scraperapi:{name:'ScraperAPI', goes:[{}, {render:'true'}, {premium:'true', render:'true'}],

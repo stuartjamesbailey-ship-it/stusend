@@ -13,7 +13,7 @@ const HOSTS = {
   'api.scrapingant.com':u => { const key = u.searchParams.get('x-api-key'), n = u.pathname.endsWith('/usage') ? 'scrapingant-left' : 'scrapingant';
     return [n, key, !good(key) ? answer(403, {detail:'The API token is wrong'}) : n === 'scrapingant' ? answer(200, W.article) : answer(200, {plan_name:'Free', plan_total_credits:10000, remained_credits:9990, end_date:'2027-01-31'})]; },
   'api.scrape.do':u => { const key = u.searchParams.get('token'), n = u.pathname === '/info' ? 'scrapedo-left' : 'scrapedo';
-    return [n, key, !good(key) ? answer(401, {Message:'Invalid token'}) : n === 'scrapedo' ? answer(200, W.article) : answer(200, {IsActive:true, MaxMonthlyRequest:1000, RemainingMonthlyRequest:975})]; },
+    return [n, key, !good(key) ? (n === 'scrapedo' ? answer(401, {Message:'Invalid token'}) : answer(200, {IsActive:false, MaxMonthlyRequest:0, RemainingMonthlyRequest:0})) : n === 'scrapedo' ? answer(200, W.article) : answer(200, {IsActive:true, MaxMonthlyRequest:1000, RemainingMonthlyRequest:975})]; },
   'api.scraperapi.com':u => { const key = u.searchParams.get('api_key'), n = u.pathname === '/account' ? 'scraperapi-left' : 'scraperapi';
     return [n, key, !good(key) ? answer(401, 'Unauthorized') : n === 'scraperapi' ? answer(200, W.article) : answer(200, {requestLimit:1000, requestCount:40})]; },
   'api.tavily.com':(u, o, body) => { const key = o.headers.Authorization.slice(7), n = u.pathname === '/usage' ? 'tavily-left' : 'tavily';

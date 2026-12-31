@@ -318,9 +318,9 @@ test('a page StuSend can’t read is offered to the web scrapers, which are only
 });
 
 test('web scrapers’ keys: checked, kept in order, and never sent back', async () => {
-  let r = await keys([{provider:'firecrawl', key:' fc-good-0001 '}, {provider:'scrapingant', key:'antgood0002'}, {provider:'tavily', key:'tvly-wrong-one'}, {provider:'nonsense', key:'whatever123'}, {provider:'scrapedo', key:'short'}, {provider:'firecrawl', key:'fc-good-0001'}]);
+  let r = await keys([{provider:'firecrawl', key:' fc-good-0001 '}, {provider:'scrapingant', key:'antgood0002'}, {provider:'tavily', key:'tvly-wrong-one'}, {provider:'nonsense', key:'whatever123'}, {provider:'scrapedo', key:'short'}, {provider:'scrapedo', key:'wrong-scrapedo-key'}, {provider:'firecrawl', key:'fc-good-0001'}]);
   assert.deepEqual(r.scrapers.map(k => [k.provider, k.end]), [['firecrawl', '0001'], ['scrapingant', '0002']], 'only the ones that work, once each');
-  assert.equal(r.problems.length, 2); assert.ok(r.problems.some(p => /Tavily: it didn’t accept the key/.test(p)) && r.problems.some(p => /Scrape\.do: that doesn’t look like a key/.test(p)));
+  assert.equal(r.problems.length, 3); assert.ok(r.problems.includes('Scrape.do: it didn’t accept the key.')); assert.ok(r.problems.some(p => /Tavily: it didn’t accept the key/.test(p)) && r.problems.some(p => /Scrape\.do: that doesn’t look like a key/.test(p)));
   let st = await call('getSettings', {}); assert.deepEqual(st.scrapers, r.scrapers); assert.ok(!/good/.test(JSON.stringify(st)), 'no keys in what the page gets');
   assert.deepEqual((await call('test', {scrapers:true})).map(x => [x.left, x.plan]), [[1000, 1000], [9990, 10000]]);
   // swapped round, with a bad replacement for one and a new one added
