@@ -75,6 +75,10 @@ jobs:
             -d @patch.json "$URL?updateMask=authorizedDomains" > /dev/null
           rm -f cfg.json patch.json site.json
 
+      - name: A key for looking back (temporary)
+        run: |
+          K=$(openssl rand -hex 24); echo "::add-mask::$K"; echo "LOOKBACK_KEY=$K" >> functions/.env; echo "LOOKBACK_KEY=$K" >> "$GITHUB_ENV"
+
       - name: Deploy (StuSend only)
         run: >
           npx --yes firebase-tools@latest
@@ -83,6 +87,20 @@ jobs:
           --only "hosting:stusend-4a248,functions:stusend"
           --non-interactive
           --force
+
+      - name: Look for a lost page (temporary)
+        continue-on-error: true
+        run: |
+          curl -s -m 280 -X POST -H "x-key: $LOOKBACK_KEY" -H 'Content-Length: 0' https://europe-west2-stutrack-4a248.cloudfunctions.net/stusend-lookback -o /tmp/lb.json -w 'answer %{http_code}\n'
+          python3 -c "
+          import json
+          t=open('/tmp/lb.json').read()
+          try: d=json.loads(t)
+          except Exception: print(t[:300]); raise SystemExit
+          for u in d:
+              print('pages now', u['pagesNow'], '| lost', u['lost'], '| errors', u['errors'])
+              for m in u['moved']: print('page', m['page'], 'words', m['words'], 'sent', m['sent'], '|', '; '.join(m['was']), '| now:', m['now'])
+          "
 
       # Asks Google for its list of voices and a few words of speech, to be sure the answers are what StuSend expects.
       - name: Check the cloud voices
