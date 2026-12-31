@@ -42,6 +42,9 @@ const server = http.createServer((req, res) => {
     }
     if (u.pathname === '/fake/spend'){ await F.db.doc(`stusend/data/users/u1/usage/${TTS.monthKey()}`).set({hd:Number(u.search.slice(1))}); return res.end(); }   // pretend this much has been used
     if (u.pathname.startsWith('/fake/')){ res.setHeader('Content-Type', 'text/javascript'); return res.end(FAKE[u.pathname.slice(6)] || ''); }
+    // a newer version of the Android app, for trying its own update button (android/try.sh)
+    if (u.pathname === '/release') return res.end(JSON.stringify({tag_name:'audio-v2', assets:[{name:'StuSend-Audio.apk', size:fs.statSync(process.env.NEW_APK).size, browser_download_url:`http://${req.headers.host}/release.apk`}]}));
+    if (u.pathname === '/release.apk') return fs.createReadStream(process.env.NEW_APK).pipe(res);
     const f = path.join(__dirname, '../public', u.pathname === '/' ? 'index.html' : u.pathname);
     if (!fs.existsSync(f)){ res.statusCode = 404; return res.end(); }
     res.setHeader('Content-Type', types[path.extname(f)] || 'application/octet-stream');

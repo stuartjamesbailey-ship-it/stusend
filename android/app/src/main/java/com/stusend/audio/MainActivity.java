@@ -137,7 +137,7 @@ public class MainActivity extends Activity {
       c.addView(text("There’s a new version (" + update.name + ")", 16, 0xff7a3e10, true));
       if (updating >= 0) c.addView(bar(updating)); else c.addView(button("Update", true, v -> installUpdate()));
     }
-    if (message != null) { LinearLayout c = card(); c.addView(text(message, 15, 0xff9b2a1f, false)); }
+    if (message != null) { LinearLayout c = card(); c.addView(text(message, 15, message.startsWith("You have") ? INK : 0xff9b2a1f, false)); }
 
     if (Store.key(this) == null) {
       LinearLayout c = card();

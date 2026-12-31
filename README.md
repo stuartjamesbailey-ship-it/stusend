@@ -42,6 +42,7 @@ functions/lib/extract.js link / text / file → clean article HTML
 functions/lib/epub.js    article HTML → EPUB (pictures via sharp)
 functions/lib/mail.js    your mailbox → Send to Kindle
 android/                 the StuSend Audio app
+cloud-setup.sh           the one-off Google set-up
 test/                    run by the deploy; `node test/local.js` runs the whole app on this computer with everything outside it faked
 ```
 
@@ -60,6 +61,16 @@ gcloud iam service-accounts keys create k.json --iam-account=aquasmart-deploy@st
 ```
 
 Copy everything it prints into GitHub → this repo → Settings → Secrets and variables → Actions → New repository secret, named `FIREBASE_SERVICE_ACCOUNT`. Then Actions → Deploy StuSend → Run workflow.
+
+One-off, for cloud voices and the Android app: in Cloud Shell, run
+
+```
+bash <(curl -s https://raw.githubusercontent.com/stuartjamesbailey-ship-it/stusend/main/cloud-setup.sh)
+```
+
+It switches on Text-to-Speech and Secret Manager, makes the app's signing key and lets the builds read it. Then run both workflows again from the Actions tab.
+
+Pushes that change `android/` build the app, try it out on an emulator (`android/try.sh`) and publish it as a GitHub release, which is where the website's download link and the app's own update button look.
 
 ## Kindle side (once)
 

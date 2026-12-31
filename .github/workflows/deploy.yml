@@ -75,10 +75,6 @@ jobs:
             -d @patch.json "$URL?updateMask=authorizedDomains" > /dev/null
           rm -f cfg.json patch.json site.json
 
-      # Google keeps each service off until someone turns it on. If this account isn't allowed to, StuSend shows a link to do it by hand.
-      - name: Switch on Google's Text-to-Speech
-        run: gcloud services enable texttospeech.googleapis.com --project "$PROJECT" && echo "It's on" || echo "::warning::Couldn't switch on Text-to-Speech from here; StuSend's Settings has a link to do it"
-
       - name: Deploy (StuSend only)
         run: >
           npx --yes firebase-tools@latest
