@@ -161,7 +161,7 @@ test('a cloud book is read, joined and counted; the limit holds', async () => {
   const key = [...F.store.keys()].find(k => k.includes('/usage/'));
   F.store.get(key).hd = 1e6 - 10;
   await assert.rejects(audio('speak', {items:s.files[0].items}), /never to spend/);
-  await audio('saveSettings', {settings:{languages:[{code:'en'}, {code:'fr', speed:.9}, {code:'it'}], limit:5, pron:[{from:'Trip', to:'Tripp'}]}});
+  await audio('saveSettings', {settings:{languages:[{code:'en'}, {code:'fr', speed:.9}, {code:'it'}, {code:'es'}], limit:5, pron:[{from:'Trip', to:'Tripp'}]}});
   await assert.rejects(audio('speak', {items:s.files[0].items}), /would cost money/);
   assert.ok((await audio('speak', {items:s.files[0].items, paidOk:true})).ms > 0);
   const c2 = await audio('count', {bookId:B.id});

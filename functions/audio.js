@@ -138,7 +138,7 @@ module.exports = ({db, FieldValue, call, onRequest, settingsRef, booksCol, pages
       const L = l && SP.LANGS[l.code]; if (!L || seen.has(l.code)) continue; seen.add(l.code);
       langs.push({code:l.code, locale:[L.locale, ...L.alt].includes(l.locale) ? l.locale : L.locale, speed:ref01(l.speed, .5, 2, 1), phone:cleanVoice(l.phone), cloud:cleanVoice(l.cloud)});
     }
-    return {languages:langs, quickVoice:cleanVoice(d.quickVoice), starred:refs(d.starred), hidden:refs(d.hidden), shown:refs(d.shown),
+    return {v:2, languages:langs, quickVoice:cleanVoice(d.quickVoice), starred:refs(d.starred), hidden:refs(d.hidden), shown:refs(d.shown),
       names:(Array.isArray(d.names) ? d.names : []).slice(0, 200).map(n => ({v:cleanVoice(n && n.v), name:String(n && n.name || '').trim().slice(0, 40)})).filter(n => n.v && n.name), limit:ref01(d.limit, 0, 100, 0),
       pron:(Array.isArray(d.pron) ? d.pron : []).slice(0, 300).map(p => ({from:String(p.from || '').trim().slice(0, 80), to:String(p.to || '').trim().slice(0, 120), lang:SP.LANGS[p.lang] ? p.lang : null})).filter(p => p.from && p.to)};
   }

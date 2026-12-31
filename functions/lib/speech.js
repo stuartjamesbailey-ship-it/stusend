@@ -20,12 +20,14 @@ const LANGS = {
 const langOf = locale => { const l = String(locale || '').toLowerCase().slice(0, 2); return l === 'nb' ? 'no' : l; };
 
 const DEFAULTS = () => ({
-  languages:['en', 'fr', 'it'].map(code => ({code, locale:LANGS[code].locale, speed:1, phone:null, cloud:null})),
+  languages:['en', 'fr', 'es', 'it'].map(code => ({code, locale:LANGS[code].locale, speed:1, phone:null, cloud:null})),
   quickVoice:null, starred:[], hidden:[], shown:[], names:[], pron:[], limit:0
 });
 function audioSettings(saved){
   const d = DEFAULTS(), s = Object.assign(d, saved || {});
   s.languages = (s.languages || []).filter(l => l && LANGS[l.code]);
+  if (saved && !saved.v && !s.languages.some(l => l.code === 'es')) s.languages.push(DEFAULTS().languages.find(l => l.code === 'es'));   // Spanish joined the starting list later
+  s.v = 2;
   if (!s.languages.some(l => l.code === 'en')) s.languages.unshift(DEFAULTS().languages[0]);   // English is always there: Quick audio needs it
   return s;
 }
@@ -96,40 +98,39 @@ function carryMarks(oldParas, marks, newParas){
 }
 
 /* ---------- which language is this? ----------
-   Small everyday words settle most sentences; a compact statistical detector (tinyld) decides the rest. All of it runs here. */
-const COMMON = {
-  en:'a the and of to is in it for on with that as at are was this which you by from where very please before every not have has will they we your i an be or if his her their there what when who how my me do does can could would should been but our its about into over after more than'.split(' '),
-  fr:'le la les des du de un une et est dans pour sur avec que qui au aux ne pas je vous nous on se où il elle en par plus merci très ce cette ces son sa ses mon ma mes tout toute mais ou donc être avoir fait était sont suis à y leur chez sans sous entre comme quand voici oui bonjour ce soir demain hier peux dois vais va allons leurs'.split(' '),
-  it:'il lo la le gli i di del della dei delle degli dal dalla al alla alle ai e è un una uno in per con che chi non si ci sono sei dove dov grazie mille molto favore vorrei questo questa questi da ma anche più come nel nella nei ho hai ha abbiamo mi ti sul sulla quando sì buongiorno perché ogni tutto stasera oggi domani ieri andiamo vado posso devo suo sua suoi loro noi'.split(' '),
-  es:'el la los las de del un una y es en por para con que no se me te lo su sus al más pero como muy está son soy hay este esta estos gracias dónde qué cuando ya también sin sobre entre'.split(' '),
-  de:'der die das den dem des und ist in im ein eine einen zu mit von auf für nicht sich auch es ich sie wir ihr bei aus nach wie wo was wenn aber oder als sind war hat haben bitte danke sehr'.split(' '),
-  pt:'o a os as de do da dos das um uma e é em no na nos nas por para com que não se eu você ele ela muito obrigado onde quando mais mas como este esta são está ao à também foi'.split(' ')
-};
-const COMMON_SETS = Object.fromEntries(Object.entries(COMMON).map(([k, v]) => [k, new Set(v)]));
+   Only the languages listed in Settings are considered. Each word is looked up in a list of every language's 1,500 commonest words
+   (words.json): the commoner it is in a language, the more it counts. A compact statistical detector (tinyld) helps with words that
+   aren't in any list. No AI, and nothing leaves the server. */
+const WORDS = require('./words.json');
+const ranks = {};
+const rankOf = c => ranks[c] = ranks[c] || new Map((WORDS[c] || '').split(' ').map((w, i) => [w, i]));
+const SCRIPT = {el:/\p{Script=Greek}/gu, ja:/[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/gu};      // languages with an alphabet of their own
+const LETTERS = {es:/[ñ¿¡]|[íóúá]/g, it:/[ìò]|zz|gli/g, fr:/[çêëîïôûœ]|eau|oux/g, de:/[äß]|sch/g, pt:/[ãõ]|ção|nh/g, pl:/[ąęłńśźż]/g, cs:/[ěřůčšž]/g, tr:/[ğış]/g, sv:/å|ä/g, da:/[æø]|å/g, no:/[æø]|å/g, fi:/ää|yy|kk/g};
+const ELIDED = {fr:/^(l|d|j|qu|n|s|c|m|t|jusqu|lorsqu|puisqu|aujourd)$/, it:/^(l|dell|nell|all|un|c|dall|sull|quest|dov|com|quell|d|s|m|t|v|cos)$/, en:/^(don|isn|doesn|didn|can|won|wouldn|couldn|it|that|you|we|they|i|he|she|there|what|let|who)$/};
+const MISS = Math.log(1 / 9000);
 function detect(text, codes, hint){
   codes = codes.filter(c => LANGS[c]);
   if (codes.length < 2) return codes[0] || 'en';
-  const toks = text.toLowerCase().replace(/[’`]/g, "'").match(/[\p{L}]+(?:'(?=[\p{L}]))?/gu) || [];
-  const score = Object.fromEntries(codes.map(c => [c, 0]));
+  text = String(text).toLowerCase().replace(/[’`]/g, "'");
+  const letters = (text.match(/\p{L}/gu) || []).length || 1;
+  for (const c of codes) if (SCRIPT[c] && (text.match(SCRIPT[c]) || []).length > letters * .4) return c;
+  codes = codes.filter(c => !SCRIPT[c]);
+  if (codes.length < 2) return codes[0] || 'en';
+  const toks = (text.match(/\p{L}+(?:'(?=\p{L}))?/gu) || []).slice(0, 400), score = Object.fromEntries(codes.map(c => [c, 0]));
+  let known = 0;
   for (const raw of toks){
-    const elided = raw.endsWith("'"), w = raw.replace("'", '');
-    if (elided){
-      if (score.fr != null && /^(l|d|j|qu|n|s|c|m|t|jusqu|lorsqu)$/.test(w)) score.fr += .8;
-      if (score.it != null && /^(l|dell|nell|all|un|c|dall|sull|quest|dov|com|quell|d|s)$/.test(w)) score.it += .8;
-      if (score.en != null && /^(don|isn|doesn|didn|can|won|it|that|you|we|they|i|he|she|there|what|let)$/.test(w)) score.en += .8;
-    } else { const has = codes.filter(c => COMMON_SETS[c] && COMMON_SETS[c].has(w)); for (const c of has) score[c] += 1 / has.length; }   // a word that's common in several languages says less
+    const w = raw.replace("'", '');
+    if (raw.endsWith("'")){ for (const c of codes) score[c] += ELIDED[c] && ELIDED[c].test(w) ? 0 : -3; known++; continue; }
+    const r = codes.map(c => rankOf(c).get(w));
+    if (r.every(x => x === undefined)) continue;                                  // a name, or just an unusual word
+    known++;
+    codes.forEach((c, i) => { score[c] += r[i] === undefined ? MISS : Math.log(1 / (r[i] + 12)); });
   }
-  const rank = Object.entries(score).sort((a, b) => b[1] - a[1]);
-  const [first, second] = rank;
-  if (first[1] >= 2 && first[1] >= second[1] * 1.6 + .5 && COMMON[first[0]]) return first[0];
+  for (const c of codes) score[c] += Math.min(6, 1.5 * (LETTERS[c] ? (text.match(LETTERS[c]) || []).length : 0));
   const guess = detectAll(text, {only:codes});
-  if (guess.length && (toks.length >= 4 || guess[0].accuracy > .5)){
-    if (first[1] > 0 && first[1] > second[1] && COMMON[first[0]] && first[0] !== guess[0].lang && COMMON[guess[0].lang]) return first[0];
-    return guess[0].lang;
-  }
-  if (first[1] > second[1]) return first[0];
-  if (hint && codes.includes(hint)) return hint;
-  return guess.length ? guess[0].lang : codes[0];
+  for (const g of guess) if (score[g.lang] !== undefined) score[g.lang] += g.accuracy * (known ? 2.5 : 5);
+  if (hint && score[hint] !== undefined) score[hint] += known ? .5 : 1.5;          // when it's close, go with the paragraph before
+  return codes.reduce((a, c) => score[c] > score[a] + 1e-9 ? c : a, codes[0]);
 }
 
 /* ---------- which voice reads it? ---------- */
