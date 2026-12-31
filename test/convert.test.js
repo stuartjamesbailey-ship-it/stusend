@@ -107,3 +107,11 @@ test('Gemini tidy: falls through unknown models, restores pictures, handles limi
     await assert.rejects(tidy(null, {html:'<p>x</p>'}), /Gemini API key/);
   } finally { global.fetch = real; }
 });
+
+test('languages are spotted without any AI', () => {
+  const {detect} = require('../functions/lib/speech');
+  const T = {en:['Second thought, a bit longer.', 'Officials in Lyon said two people were injured.', 'How much is it?', 'Order a caffè at the bar and pay before you leave.', 'See you tomorrow!'],
+    fr:['Combien ça coûte ?', 'Merci beaucoup.', 'C’est la première fois que je visite Florence.', 'Il pleut depuis hier.'], it:['Quanto costa?', 'Vorrei un caffè.', 'È la prima volta che visito Parigi.', 'Piove da ieri.']};
+  for (const l in T) for (const t of T[l]) assert.equal(detect(t, ['en', 'fr', 'it']), l, t);
+  assert.equal(detect('Second thought, a bit longer.', ['en', 'fr', 'it', 'es', 'de', 'pt']), 'en');
+});

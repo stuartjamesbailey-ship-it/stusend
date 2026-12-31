@@ -7,6 +7,7 @@ name: Deploy StuSend
 on:
   push:
     branches: [main]
+    paths-ignore: ['android/**', '.github/workflows/android.yml', 'README.md']
   workflow_dispatch:
 
 concurrency:
@@ -33,7 +34,7 @@ jobs:
       - name: Check and test
         run: |
           node --check functions/index.js
-          node --test test/*.test.js
+          node --test test/*.test.js test/*.test.mjs
 
       - name: Authenticate to Google Cloud
         id: auth
@@ -74,6 +75,10 @@ jobs:
             -d @patch.json "$URL?updateMask=authorizedDomains" > /dev/null
           rm -f cfg.json patch.json site.json
 
+      # Google keeps each service off until someone turns it on. If this account isn't allowed to, StuSend shows a link to do it by hand.
+      - name: Switch on Google's Text-to-Speech
+        run: gcloud services enable texttospeech.googleapis.com --project "$PROJECT" && echo "It's on" || echo "::warning::Couldn't switch on Text-to-Speech from here; StuSend's Settings has a link to do it"
+
       - name: Deploy (StuSend only)
         run: >
           npx --yes firebase-tools@latest
@@ -82,3 +87,8 @@ jobs:
           --only "hosting:stusend-4a248,functions:stusend"
           --non-interactive
           --force
+
+      # Asks Google for its list of voices and a few words of speech, to be sure the answers are what StuSend expects.
+      - name: Check the cloud voices
+        continue-on-error: true
+        run: node test/check-voices.js "$(gcloud auth print-access-token)"

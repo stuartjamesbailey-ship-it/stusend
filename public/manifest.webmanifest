@@ -1,7 +1,7 @@
 {
   "name": "StuSend",
   "short_name": "StuSend",
-  "description": "Send articles, text and documents to your Kindle",
+  "description": "Send articles, text and documents to your Kindle, or make them into audio",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
