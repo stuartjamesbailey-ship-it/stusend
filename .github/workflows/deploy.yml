@@ -95,3 +95,17 @@ jobs:
           R=$(curl -s -w ' [%{http_code}]' -X POST "https://$SITE.web.app/api/app" -H 'Content-Type: application/json' -d '{"action":"pair","code":"NOTACODE"}'); echo "$R"
           grep -q '"error"' <<< "$R" || { echo "::error::The Android app can't reach StuSend"; exit 1; }
           curl -sL -o /tmp/app.apk -w 'Download: %{http_code}, %{size_download} bytes\n' https://github.com/${{ github.repository }}/releases/latest/download/StuSend-Audio.apk
+
+      # The Firebase key in the page is public, as it's meant to be. It must only open Firebase: if it also opened a service that costs money,
+      # anyone could run up a bill. These only ask for lists, which are free.
+      - name: Check the page's public key can't be used for anything that costs money
+        run: |
+          K=$(grep -o "apiKey:'[^']*'" public/index.html | cut -d"'" -f2); BAD=0
+          for T in "Text-to-Speech https://texttospeech.googleapis.com/v1/voices?languageCode=it-IT" "Gemini https://generativelanguage.googleapis.com/v1beta/models?pageSize=1"; do
+            N=${T%% *}; U=${T#* }
+            for REF in "" "https://$SITE.web.app/" "https://stutrack-4a248.firebaseapp.com/"; do
+              C=$(curl -s -o /tmp/k.json -w '%{http_code}' ${REF:+-H "Referer: $REF"} "$U&key=$K"); W=$(grep -o '"reason": *"[A-Z_]*"' /tmp/k.json | head -1 | cut -d'"' -f4)
+              echo "$N, asked from '${REF:-nowhere}': $C ${W}"; [ "$C" = 200 ] && BAD=1
+            done
+          done
+          [ $BAD = 0 ] && echo "The public key opens neither" || echo "::error::The public key works for a service that can cost money. Restrict it in Google Cloud: APIs and Services, Credentials."
