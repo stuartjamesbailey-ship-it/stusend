@@ -10,4 +10,12 @@ TTS.deps.token = async () => process.argv[2];
     const a = await TTS.readAloud([{name, text:say, speed:1, gap:0}]), b = await TTS.readAloud([{name, text:say, speed:.7, gap:0}]);
     console.log(name, `${a.ms} ms; at 0.7 speed ${b.ms} ms; ${a.mp3.length % TTS.FRAME_BYTES === 0 ? 'joins cleanly' : 'ODD LENGTH'}`);
   }
+  // the ▶ buttons play Google's own recordings from its documentation; are they all still there?
+  const mine = v.filter(x => /^(en-GB|en-US|en-AU|en-IN|fr-FR|fr-CA|es-ES|es-US|it-IT)$/.test(x.locale)), gone = {}; let ok = 0, head = null;
+  for (let i = 0; i < mine.length; i += 12) await Promise.all(mine.slice(i, i + 12).map(async x => {
+    const r = await fetch(TTS.sampleUrl(x.name), {method:'HEAD'}).catch(() => ({status:0, headers:new Map()}));
+    if (r.status === 200){ ok++; head = head || ['content-type', 'content-length', 'cross-origin-resource-policy', 'access-control-allow-origin'].map(h => `${h}: ${r.headers.get(h)}`).join(', '); }
+    else { const k = `${x.locale} ${x.tier}`; (gone[k] = gone[k] || []).push(x.label); }
+  }));
+  console.log(`Google's samples: ${ok} of ${mine.length} |`, head, '| missing', Object.entries(gone).map(([k, l]) => `${k}: ${l.length > 6 ? l.length : l.join(' ')}`).join('; ') || 'none');
 })().catch(e => { console.log('::warning::' + e.message); process.exit(1); });

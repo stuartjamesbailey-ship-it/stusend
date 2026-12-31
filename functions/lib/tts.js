@@ -50,6 +50,9 @@ async function google(path, body, tries = 3){
   }
 }
 
+// Google's own recording of a voice, from its documentation: free to listen to, and nothing to do with the allowance
+const sampleUrl = name => `https://docs.cloud.google.com/static/text-to-speech/docs/audio/${name}.wav`;
+
 let voiceCache = null;
 // → [{name, locale, gender, tier, label}], leaving out the very expensive and special-purpose voices
 async function listVoices(){
@@ -126,4 +129,4 @@ async function readAloud(items, onRead){
   return {mp3, starts, ms:Math.floor(mp3.length / FRAME_BYTES) * FRAME_MS};
 }
 
-module.exports = {TIERS, GBP, quote, costGBP, monthKey, listVoices, readAloud, wavSamples, deps, RATE, FRAME_BYTES, FRAME_MS, FRAME_SAMPLES};
+module.exports = {sampleUrl, TIERS, GBP, quote, costGBP, monthKey, listVoices, readAloud, wavSamples, deps, RATE, FRAME_BYTES, FRAME_MS, FRAME_SAMPLES};
