@@ -15,6 +15,8 @@ Turn web articles, pasted text and documents into something to read on a Kindle 
 
 **StuSend Audio** (`android/`) is a small companion app. Only an app can save audio in the phone's own voices, so the website queues the work and the app does it. Quick audio, and books using phone or mixed voices, are made there; cloud-only books are made in the browser.
 
+An audio book can also be sent to the Kindle as a transcript, to follow while listening: added gaps, and paragraphs marked “Don’t read this”, are in italics.
+
 Live at **https://stusend-4a248.web.app**
 
 ## How it fits in the shared project

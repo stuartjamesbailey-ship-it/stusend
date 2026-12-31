@@ -39,6 +39,8 @@ a{color:inherit}
 .ss-toc ol ol{margin:.6em 0 0}
 .ss-toc ol ol li{margin:0 0 .6em}
 .ss-toc ol ol a{font-weight:normal}
+.ss-aside{color:#555;margin-left:1.4em}
+.ss-pause{color:#555;font-size:.85em;text-align:center;margin:0 0 .8em}
 .ss-part{text-align:center;margin-top:35%}
 `.trim();
 

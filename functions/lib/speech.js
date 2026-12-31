@@ -37,34 +37,39 @@ const quiet = () => { const vc = new VirtualConsole(); vc.on('error', () => {});
 const BLOCK = new Set('p,h1,h2,h3,h4,h5,h6,ul,ol,li,dl,dt,dd,blockquote,figure,figcaption,table,caption,thead,tbody,tfoot,tr,td,th,div,section,article,aside,header,footer,pre,hr'.split(','));
 const hash = t => crypto.createHash('sha1').update(t).digest('hex').slice(0, 10);
 
+const docOf = html => new JSDOM(`<!DOCTYPE html><body>${html || ''}</body>`, {virtualConsole:quiet()}).window.document;
 // → [{k:'p'|'h'|'li'|'cap', t:text, h:short fingerprint}]
-function paragraphs(html){
-  const doc = new JSDOM(`<!DOCTYPE html><body>${html || ''}</body>`, {virtualConsole:quiet()}).window.document;
+const paragraphs = html => paragraphsIn(docOf(html)).map(({k, t, h}) => ({k, t, h}));
+// the same, with `el` (the block it's in) and `nodes` (the pieces of text it's made from)
+function paragraphsIn(doc){
   const out = [];
-  let buf = '';
-  const flush = kind => {
-    for (const bit of buf.split(/\n\s*\n/)){
-      const t = bit.replace(/[^\S\n]+/g, ' ').replace(/ ?\n ?/g, '\n').trim();
-      if (/[\p{L}\p{N}]/u.test(t)) out.push({k:kind, t, h:hash(t)});
+  let buf = '', from = [];                                   // from: which text node each stretch of buf came from
+  const add = (text, node) => { if (node) from.push({at:buf.length, to:buf.length + text.length, node}); buf += text; };
+  const flush = (kind, el) => {
+    let at = 0;
+    for (const bit of buf.split(/(\n\s*\n)/)){
+      const end = at + bit.length, t = bit.replace(/[^\S\n]+/g, ' ').replace(/ ?\n ?/g, '\n').trim();
+      if (/[\p{L}\p{N}]/u.test(t)) out.push({k:kind, t, h:hash(t), el, nodes:from.filter(f => f.at < end && f.to > at && f.node.textContent.trim()).map(f => f.node)});
+      at = end;
     }
-    buf = '';
+    buf = ''; from = [];
   };
-  const walk = (node, kind) => {
+  const walk = (node, kind, el) => {
     for (const c of node.childNodes){
-      if (c.nodeType === 3){ buf += c.textContent.replace(/\s+/g, ' '); continue; }
+      if (c.nodeType === 3){ add(c.textContent.replace(/\s+/g, ' '), c); continue; }
       if (c.nodeType !== 1) continue;
       const tag = c.tagName.toLowerCase();
-      if (tag === 'br'){ buf += '\n'; continue; }
+      if (tag === 'br'){ add('\n'); continue; }
       if (tag === 'img') continue;
       if (tag === 'sup' && /^\W*\d{1,3}\W*$/.test(c.textContent)) continue;      // footnote numbers
-      if (!BLOCK.has(tag)){ walk(c, kind); continue; }
-      flush(kind);
-      if (tag === 'tr'){ buf = [...c.children].map(x => x.textContent.replace(/\s+/g, ' ').trim()).filter(Boolean).join(', '); flush('p'); continue; }
+      if (!BLOCK.has(tag)){ walk(c, kind, el); continue; }
+      flush(kind, el);
+      if (tag === 'tr'){ add([...c.children].map(x => x.textContent.replace(/\s+/g, ' ').trim()).filter(Boolean).join(', ')); flush('p', c); continue; }
       const k = /^h[1-6]$/.test(tag) ? 'h' : tag === 'li' ? 'li' : tag === 'figcaption' || tag === 'caption' ? 'cap' : kind;
-      walk(c, k); flush(k);
+      walk(c, k, c); flush(k, c);
     }
   };
-  walk(doc.body, 'p'); flush('p');
+  walk(doc.body, 'p', doc.body); flush('p', doc.body);
   return out;
 }
 
@@ -249,6 +254,38 @@ function buildScript(book, pages, settings, {phoneVoices, quick} = {}){
   return {title:book.title, source, files, total:tally(files.flatMap(f => f.items)), pages:perPage, chapters:perChapter};
 }
 
+/* ---------- an audio book's words, to follow on the Kindle ----------
+   Each page as it's written, with the pauses you've added and anything marked "Don't read this" in italics. */
+const textIn = n => n.nodeType === 3 ? [n] : [...n.childNodes].flatMap(textIn);
+function transcript(book, pages, settings){
+  const a = book.audio || {}, codes = settings.languages.map(l => l.code), usual = a.gap != null ? Number(a.gap) : .6, total = {};
+  const done = pages.map(p => {
+    const doc = docOf(p.html), list = paragraphsIn(doc);
+    const read = readPage(p, {source:a.source || 'phone', bookVoice:a.voice, settings}).paras;
+    list.forEach((x, i) => {
+      const r = read[i], tag = x.el.tagName.toLowerCase(), row = tag === 'tr';
+      const alone = x.el !== doc.body && list.filter(y => y.el === x.el).length === 1;
+      if (!r.skip) total[r.lang] = (total[r.lang] || 0) + x.t.length;
+      if (alone) x.el.setAttribute('lang', r.lang === 'no' ? 'nb' : r.lang);
+      if (r.mark.skip){
+        const em = n => { const e = doc.createElement('em'); n.replaceWith(e); e.append(n); return e; };
+        const put = (row ? textIn(x.el).filter(n => n.textContent.trim()) : x.nodes).map(em);
+        if (!row) x.nodes = put;
+        if (alone && !row) x.el.classList.add('ss-aside');
+      } else if (r.gap != null && r.gap > usual){                              // only the pauses you've put in, not the usual breath between paragraphs
+        const n = Math.round(r.gap * 10) / 10, e = doc.createElement('em'); e.textContent = `Pause: ${n} second${n === 1 ? '' : 's'}`; e.setAttribute('lang', 'en');
+        const last = x.el.lastElementChild;
+        if (alone && /^(p|div|h\d|pre)$/.test(tag) && !x.el.closest('li, td, th, figure, dl') && !x.el.querySelector('p, div, ul, ol, table, blockquote')){ const para = doc.createElement('p'); para.className = 'ss-pause'; para.append(e); x.el.after(para); }
+        else if (row) last.append(doc.createElement('br'), e);
+        else { let at = x.nodes[x.nodes.length - 1]; while (at.parentNode && !BLOCK.has(at.parentNode.tagName.toLowerCase())) at = at.parentNode; at.after(doc.createElement('br'), e); }
+      }
+    });
+    return Object.assign({}, p, {html:doc.body.innerHTML});
+  });
+  const lang = Object.keys(total).sort((x, y) => total[y] - total[x])[0] || 'en';
+  return {pages:done, lang:lang === 'no' ? 'nb' : lang};
+}
+
 /* ---------- long paragraphs are read in pieces ----------
    Google takes 5,000 bytes at a time and dislikes very long sentences, so split at sentence ends, then at commas. */
 function splitText(text, max = 2200, maxSentence = 700){
@@ -266,4 +303,4 @@ function splitText(text, max = 2200, maxSentence = 700){
   return out;
 }
 
-module.exports = {LANGS, langOf, DEFAULTS, audioSettings, paragraphs, marksFor, packMarks, carryMarks, detect, engineOf, nameOf, voiceLang, resolve, pronounce, readPage, buildScript, splitText, cloudTier, tally};
+module.exports = {LANGS, langOf, DEFAULTS, audioSettings, paragraphs, marksFor, packMarks, carryMarks, detect, engineOf, nameOf, voiceLang, resolve, pronounce, readPage, buildScript, transcript, splitText, cloudTier, tally};

@@ -141,6 +141,20 @@ test('voices pass down, languages are spotted, and choices survive an edit', asy
   await books('set', {bookId:B.id, audio:{source:'cloud'}});
 });
 
+test('an audio book’s transcript goes to the Kindle, with pauses and unread notes in italics', async () => {
+  const before = await audio('script', {bookId:B.id});
+  const r = await books('send', {bookId:B.id, transcript:true});
+  assert.equal(r.title, 'Trip (transcript)'); assert.equal(sent.at(-1).filename, 'Trip transcript.epub');
+  const z = await require('../functions/node_modules/jszip').loadAsync(sent.at(-1).buffer);
+  const all = (await Promise.all(z.file(/text\/ch/).map(f => f.async('string')))).join('\n');
+  assert.match(all, /<p lang="fr">Le train part de la gare à dix heures et demie\.<\/p>\s*<p class="ss-pause"><em lang="en">Pause: 4 seconds<\/em><\/p>/);
+  assert.match(all, /<p lang="en" class="ss-aside"><em>The train leaves at half past nine\.<\/em><\/p>/);
+  assert.ok(z.file('OEBPS/text/contents.xhtml') && all.includes('Getting there'));
+  const o = await books('open', {bookId:B.id});
+  assert.ok(o.book.transcriptAt && !o.book.lastSentAt);
+  assert.deepEqual(await audio('script', {bookId:B.id}), before, 'the audio itself is unchanged');
+});
+
 test('a cloud book is read, joined and counted; the limit holds', async () => {
   const s = await audio('script', {bookId:B.id});
   assert.equal(s.files.length, 1);

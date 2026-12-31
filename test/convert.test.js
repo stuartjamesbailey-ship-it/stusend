@@ -103,7 +103,13 @@ test('Gemini tidy: falls through unknown models, restores pictures, handles limi
     assert.ok(r.html.includes('src="data:image/png;base64,AAAA"'));
     assert.ok(!r.html.includes('```') && !r.html.includes('Share this'));
     global.fetch = async () => ({status:429, json:async () => ({})});
-    await assert.rejects(tidy('AIzaTESTKEY1234567890123', {html:'<p>x</p>'}), /free Gemini allowance/);
+    await assert.rejects(tidy('AIzaTESTKEY1234567890123', {html:'<p>x</p>'}), /today's Gemini allowance.*Nothing has been charged/);
+    global.fetch = async () => ({status:429, json:async () => ({error:{details:[{violations:[{quotaId:'GenerateRequestsPerMinutePerProjectPerModel-FreeTier', quotaValue:'15'}]}, {retryDelay:'34s'}]}})});
+    await assert.rejects(tidy('AIzaTESTKEY1234567890123', {html:'<p>x</p>'}), /Wait 34 seconds/);
+    global.fetch = async () => ({status:200, json:async () => ({candidates:[{content:{parts:[{text:'<p>Short and sweet.</p>'}]}}]})});
+    const long = '<p>' + 'word '.repeat(100) + '</p>';
+    assert.equal((await tidy('AIzaTESTKEY1234567890123', {html:long, feature:{prompt:'Sum it up in three words', placement:'replace'}})).wordsAfter, 3);
+    await assert.rejects(tidy('AIzaTESTKEY1234567890123', {html:long}), /almost everything/);
     await assert.rejects(tidy(null, {html:'<p>x</p>'}), /Gemini API key/);
   } finally { global.fetch = real; }
 });

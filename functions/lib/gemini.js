@@ -50,6 +50,14 @@ async function callGemini(key, model, html, title, system = INSTRUCTIONS){
   } finally { clearTimeout(t); }
 }
 
+// Google limits both how many commands you can run in a minute and how many in a day, and says which one you've hit.
+function tooMany(body){
+  const about = ((body.error || {}).details || []), v = about.flatMap(x => x.violations || []), wait = parseInt((about.find(x => x.retryDelay) || {}).retryDelay, 10);
+  const day = v.find(x => /PerDay/i.test(x.quotaId || ''));
+  if (day || !v.length) return `You've used today's Gemini allowance${day && Number(day.quotaValue) ? ` (${Number(day.quotaValue).toLocaleString('en-GB')} a day)` : ''}, so it has stopped. Nothing has been charged or changed. It starts again at 8am UK time.`;
+  return `That's a lot for Gemini in one go. Wait ${wait > 0 ? `${wait} seconds` : 'a minute'} and try again; the page hasn't been changed.`;
+}
+
 // feature: optional {prompt, placement:'replace'|'end'|'start'}; without one, this is the built-in tidy.
 async function tidy(key, {html, title, feature}){
   if (!key) throw new UserError('Add a Gemini API key in Settings first.');
@@ -67,7 +75,7 @@ async function tidy(key, {html, title, feature}){
     if (status === 404) { last = body; continue; }                       // model name not available; try the next
     if (status === 400 && /API key/i.test(JSON.stringify(body))) throw new UserError("Gemini didn't accept the API key. Check it in Settings.");
     if (status === 401 || status === 403) throw new UserError("Gemini didn't accept the API key. Check it in Settings.");
-    if (status === 429) throw new UserError("You've used today's free Gemini allowance. It resets at 8am UK time; until then, tidy by hand with ✂.");
+    if (status === 429) throw new UserError(tooMany(body));
     if (status >= 400) throw new UserError(`Gemini couldn't do it (${(body.error && body.error.message) || status}).`);
     const cand = body.candidates && body.candidates[0];
     const text = cand && cand.content && (cand.content.parts || []).map(p => p.text || '').join('');
@@ -80,10 +88,10 @@ async function tidy(key, {html, title, feature}){
       if (!after) throw new UserError('Gemini sent back nothing to add.');
       return {html:out, model, placement:feature.placement, wordsAdded:after};
     }
-    if (after < 20) throw new UserError('Gemini removed almost everything, so StuSend kept your original.');
+    if (!after || (!feature && after < Math.min(20, before / 2))) throw new UserError('Gemini removed almost everything, so StuSend kept your original.');   // your own commands can make a page as short as you like
     return {html:out, model, placement:'replace', wordsBefore:before, wordsAfter:after};
   }
   throw new UserError(`None of the Gemini models StuSend knows about are available to your key${last && last.error ? ` (${last.error.message})` : ''}.`);
 }
 
-module.exports = {tidy};
+module.exports = {tidy, tooMany};
