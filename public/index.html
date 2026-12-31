@@ -445,6 +445,8 @@ details.set>div{padding:0 16px 16px}
         <div class="count" id="bk-count"></div>
         <button class="btn accent wide" id="bk-make" style="margin-top:12px">Make and download</button>
         <div id="bk-progress"></div>
+        <button class="btn ghost wide" id="bk-transcript" style="margin-top:10px">Send transcript to Kindle</button>
+        <p class="hint" style="margin-top:8px">The words to follow as you listen. Gaps you’ve added, and anything marked “Don’t read this”, are in italics.</p>
       </div>
       <div id="bk-msg"></div>
     </div>
@@ -857,7 +859,7 @@ $('ed-text').onclick = () => setMode(MODE === 'text' ? null : 'text');
 $('ed-cut').onclick = () => setMode(MODE === 'cut' ? null : 'cut');
 /* ---------- Gemini: built-in tidy plus your own AI features ---------- */
 let FEATURES = [];
-const PLACES = {replace:'Replace the page with Gemini’s version', end:'Add Gemini’s answer at the end', start:'Add Gemini’s answer at the start'};
+const PLACES = {replace:'Change the page: Gemini’s version replaces it', end:'Add Gemini’s answer at the end', start:'Add Gemini’s answer at the start'};
 const EXAMPLES = {
   vocab:{name:'Vocabulary list', description:'Tricky words and phrases with English meanings, at the end', placement:'end',
     prompt:'The article is in French or Italian (or another language I’m learning). Pick 12 to 15 words or phrases an intermediate learner might not know: idioms, less common vocabulary and tricky verb forms. For each, give it as it appears in the text, its dictionary form if that’s different, and a short English meaning. Put them in a list under the heading “Vocabulary”, in the order they appear. If the article is in English, write one short paragraph saying there’s nothing to add.'},
@@ -897,7 +899,7 @@ $('s-feat-add').onclick = () => editFeature(null);
 // the pop-up for adding or changing a feature; returns the saved feature or null
 async function editFeature(f){
   const isNew = !f;
-  f = f || {name:'', description:'', prompt:'', placement:'end'};
+  f = f || {name:'', description:'', prompt:'', placement:'replace'};
   const radios = Object.entries(PLACES).map(([k, v]) => `<label class="radio"><input type="radio" name="f-place" value="${k}" ${f.placement === k ? 'checked' : ''}><span>${v}</span></label>`).join('');
   const html = `${isNew ? `<div class="examples"><span class="hint" style="margin:0;align-self:center">Start from an example:</span><button class="btn small ghost" type="button" data-ex="vocab">Vocabulary list</button><button class="btn small ghost" type="button" data-ex="parallel">English under each paragraph</button></div>` : ''}
     <label class="f" for="f-name">Name</label><input type="text" id="f-name" maxlength="60" value="${esc(f.name)}" placeholder="e.g. Language learning">
@@ -922,7 +924,7 @@ async function editFeature(f){
       await call('features', {action:'delete', id:f.id}); await loadFeatures(); return null;
     }
     const placed = $('sheet').querySelector('input[name=f-place]:checked');
-    const saved = await call('features', {action:'save', id:f.id, name:$('f-name').value, description:$('f-desc').value, prompt:$('f-prompt').value, placement:placed ? placed.value : 'end'});
+    const saved = await call('features', {action:'save', id:f.id, name:$('f-name').value, description:$('f-desc').value, prompt:$('f-prompt').value, placement:placed ? placed.value : 'replace'});
     await loadFeatures();
     show('s-gemini-msg', 'ok', `Saved “${esc(saved.name)}”.`);
     return saved;
@@ -1385,7 +1387,7 @@ function renderBook(){
   const {book, pages} = BOOK, audio = isAudio(), shut = new Set(keep.get('shut-' + book.id, []));
   $('bk-title').textContent = book.title;
   const words = pages.reduce((a, p) => a + (p.words || 0), 0);
-  $('bk-meta').innerHTML = [plural(pages.length, 'page'), book.chapters.length ? plural(book.chapters.length, 'chapter') : null, ...(audio ? [COUNT ? `about ${listenTime(COUNT.total.seconds)}` : null, COUNT ? `${COUNT.total.chars.toLocaleString('en-GB')} characters` : null, book.lastMadeAt ? 'made ' + day(book.lastMadeAt) : null]
+  $('bk-meta').innerHTML = [plural(pages.length, 'page'), book.chapters.length ? plural(book.chapters.length, 'chapter') : null, ...(audio ? [COUNT ? `about ${listenTime(COUNT.total.seconds)}` : null, COUNT ? `${COUNT.total.chars.toLocaleString('en-GB')} characters` : null, book.lastMadeAt ? 'made ' + day(book.lastMadeAt) : null, book.transcriptAt ? 'transcript sent ' + day(book.transcriptAt) : null]
     : [words ? `${words.toLocaleString('en-GB')} words` : null, words ? `about ${mins(words)}` : null, book.lastSentAt ? 'sent ' + day(book.lastSentAt) : null])].filter(Boolean).map(c => `<span class="chip">${c}</span>`).join('');
   document.querySelectorAll('#bk-type button').forEach(b => { b.classList.toggle('on', b.dataset.type === book.type); b.setAttribute('aria-pressed', b.dataset.type === book.type); });
   let n = 0;
@@ -1512,21 +1514,23 @@ document.querySelectorAll('#bk-type button').forEach(b => b.onclick = async () =
 });
 $('bk-contents').onchange = () => { BOOK.book.contents = $('bk-contents').checked; setBook({contents:BOOK.book.contents}); };
 $('bk-img').onchange = () => { BOOK.book.includeImages = $('bk-img').checked; setBook({includeImages:BOOK.book.includeImages}); };
-$('bk-send').onclick = async () => {
+const sendBook = async (btn, transcript) => {
   show('bk-msg');
   if (needsSetup()) return show('bk-msg', 'err', 'Add your Kindle and email details in Settings first.');
-  const btn = $('bk-send'); busy(btn, true, 'Making the book…');
+  busy(btn, true, transcript ? 'Sending the transcript…' : 'Making the book…');
   try {
     await settle();
-    const r = await call('books', {action:'send', bookId:BOOK.book.id, includeImages:$('bk-img').checked}, 320000);
+    const r = await call('books', transcript ? {action:'send', bookId:BOOK.book.id, transcript:true} : {action:'send', bookId:BOOK.book.id, includeImages:$('bk-img').checked}, 320000);
     const bits = [plural(r.pages, 'page'), mb(r.bytes)];
     if (r.images) bits.push(plural(r.images, 'picture'));
     if (r.imagesFailed) bits.push(`${r.imagesFailed} couldn't be fetched`);
     show('bk-msg', 'ok', `<b>Sent “${esc(r.title)}”</b><br>${bits.join(' · ')}. It should appear on your Kindle in a few minutes.`);
-    BOOK.book.lastSentAt = Date.now(); renderBook(); loadHome();
+    BOOK.book[transcript ? 'transcriptAt' : 'lastSentAt'] = Date.now(); renderBook(); loadHome();
   } catch(e){ show('bk-msg', 'err', errHtml(e)); }
   busy(btn, false);
 };
+$('bk-send').onclick = () => sendBook($('bk-send'));
+$('bk-transcript').onclick = () => sendBook($('bk-transcript'), true);
 
 /* ---------- editing a saved page's text, with the same editor as a new one ----------
    bookId 'inbox' is the Pages tab, which edits in place; a book lends its own space (host) and hides the rest (main). */

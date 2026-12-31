@@ -241,7 +241,7 @@ const capture = onRequest({memory:'1GiB', timeoutSeconds:180}, async (req, res) 
 
 /* ---------- pages and books ----------
    stusend/data/users/{uid}/books/{bookId}                {title, type:'text'|'audio', chapters:[{id, title, voice}], contents, includeImages, audio:{source, voice, gap, titles, split},
-                                                           pageCount, words, createdAt, updatedAt, lastSentAt, lastMadeAt, deletedAt}
+                                                           pageCount, words, createdAt, updatedAt, lastSentAt, lastMadeAt, transcriptAt, deletedAt}
    stusend/data/users/{uid}/books/{bookId}/pages/{pageId} {order, chapterId, title, author, siteName, published, sourceUrl, lang, words, htmlGz, audio:{voice, lang, marks}, sentAt, sendError, madeAt}
    The Pages tab is the special book "inbox": pages wait there until they go into a book, if they ever do.  */
 const NOW = () => FieldValue.serverTimestamp();
@@ -252,7 +252,7 @@ const millis = t => t && t.toMillis ? t.toMillis() : t || null;
 const bookOut = doc => {
   const b = doc.data();
   return {id:doc.id, title:b.title, inbox:doc.id === 'inbox', type:b.type || 'text', chapters:b.chapters || [], contents:b.contents !== false, includeImages:b.includeImages != null ? b.includeImages : null,
-    audio:bookAudio(b.audio), pageCount:b.pageCount || 0, words:b.words || 0, updatedAt:millis(b.updatedAt), lastSentAt:millis(b.lastSentAt), lastMadeAt:millis(b.lastMadeAt)};
+    audio:bookAudio(b.audio), pageCount:b.pageCount || 0, words:b.words || 0, updatedAt:millis(b.updatedAt), lastSentAt:millis(b.lastSentAt), lastMadeAt:millis(b.lastMadeAt), transcriptAt:millis(b.transcriptAt)};
 };
 const bookAudio = a => Object.assign({source:'phone', voice:null, gap:.6, titles:true, split:false}, a || {});
 const PAGE_FIELDS = ['title', 'author', 'siteName', 'sourceUrl', 'words', 'order', 'chapterId', 'lang', 'sentAt', 'sendError', 'madeAt', 'addedAt', 'stub', 'format', 'audio'];   // everything but the page itself
@@ -565,11 +565,16 @@ const books = call({memory:'1GiB', timeoutSeconds:300}, async (d, user) => {
       const {settings, creds} = await loadCreds(uid);
       const pics = d.includeImages != null ? !!d.includeImages : b.includeImages != null ? b.includeImages : settings.defaultImages !== false;
       const names = new Map((b.chapters || []).map(c => [c.id, c.title]));
-      const pages = docs.map(doc => { const x = doc.data(); return Object.assign(asArt(x), {chapter:names.get(x.chapterId) || null, chapterId:x.chapterId}); });
-      const r = await buildBook({title:b.title, author:'StuSend', contents:b.contents !== false, includeImages:pics, pages});
-      await mail.sendToKindle(creds, {to:settings.kindleEmail, subject:b.title, filename:safeName(b.title, 'epub'), buffer:r.buffer, contentType:'application/epub+zip'});
-      await ref.update({lastSentAt:NOW()});
-      return {ok:true, to:settings.kindleEmail, title:b.title, pages:pages.length, bytes:r.buffer.length, images:r.images, imagesFailed:r.imagesFailed};
+      let pages = docs.map(doc => { const x = doc.data(); return Object.assign(asArt(x), {chapter:names.get(x.chapterId) || null, chapterId:x.chapterId, audio:x.audio}); });
+      let title = b.title, lang, contents = b.contents !== false;
+      if (d.transcript){                                                         // an audio book's words, to follow while listening
+        const t = SP.transcript(b, pages, SP.audioSettings(settings.audio));
+        pages = t.pages; lang = t.lang; title = `${b.title} (transcript)`; contents = pages.length > 1;
+      }
+      const r = await buildBook({title, author:'StuSend', lang, contents, includeImages:pics, pages});
+      await mail.sendToKindle(creds, {to:settings.kindleEmail, subject:title, filename:safeName(title, 'epub'), buffer:r.buffer, contentType:'application/epub+zip'});
+      await ref.update({[d.transcript ? 'transcriptAt' : 'lastSentAt']:NOW()});
+      return {ok:true, to:settings.kindleEmail, title, pages:pages.length, bytes:r.buffer.length, images:r.images, imagesFailed:r.imagesFailed};
     }
     default: throw new X.UserError('Unknown book action.');
   }
