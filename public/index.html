@@ -4,7 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>StuSend</title>
-<meta name="theme-color" content="#1f2a2e">
+<meta name="theme-color" content="#ffffff">
+<meta name="robots" content="noindex, nofollow">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/icon-180.png">
@@ -82,8 +83,13 @@ textarea{min-height:180px;resize:vertical;line-height:1.4}
 code.bm{display:block;font-size:11.5px;background:#f1ece0;border-radius:8px;padding:8px;word-break:break-all;margin:6px 0;max-height:70px;overflow:auto}
 .spin{display:inline-block;width:14px;height:14px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:sp .7s linear infinite;vertical-align:-2px;margin-right:7px}
 @keyframes sp{to{transform:rotate(360deg)}}
-.signin{text-align:center;padding:40px 10px}
-.signin h1{font-family:var(--serif);font-weight:600;font-size:26px;margin:14px 0 6px}
+/* signed out: a white page with a small grey square in the corner (the area you can tap is bigger than it looks) */
+html:has(body.out),body.out{background:#fff}
+body.out header{display:none}
+#signin{position:fixed;right:env(safe-area-inset-right);bottom:env(safe-area-inset-bottom);width:48px;height:48px;padding:0;border:0;background:none;cursor:pointer}
+#signin::after{content:"";position:absolute;right:14px;bottom:14px;width:10px;height:10px;background:#d4d4d4}
+#signin:focus-visible{outline:2px solid #999;outline-offset:-6px}
+#signin-msg{position:fixed;right:calc(52px + env(safe-area-inset-right));bottom:calc(10px + env(safe-area-inset-bottom));font-size:12px;color:#767676}
 .hidden{display:none!important}
 /* formatting toolbar */
 .fmt{display:flex;gap:4px;margin-top:8px;flex-wrap:wrap}
@@ -266,7 +272,7 @@ details.set>div{padding:0 16px 16px}
 .sheet .pick.danger b{color:var(--err)}
 </style>
 </head>
-<body>
+<body class="out">
 <header>
   <div class="top">
     <div class="brand"><img src="/icon.svg" alt=""><span>StuSend</span></div>
@@ -285,12 +291,9 @@ details.set>div{padding:0 16px 16px}
 
 <main>
   <!-- signed out -->
-  <section id="v-signin" class="signin hidden">
-    <img src="/icon.svg" width="72" height="72" alt="" style="border-radius:18px">
-    <h1>Read it or hear it, away from the screen</h1>
-    <p class="hint" style="font-size:14px;margin-bottom:20px">Links, pasted text and documents, tidied up for your Kindle or your ears.</p>
-    <button class="btn primary" id="signin">Sign in with Google</button>
-    <div id="signin-msg"></div>
+  <section id="v-signin" class="hidden">
+    <button id="signin" aria-label="Sign in"></button>
+    <div id="signin-msg" role="status"></div>
   </section>
 
   <!-- pages: bring something in, and everything saved -->
@@ -634,24 +637,38 @@ function setSrc(s){
 document.querySelectorAll('#seg button').forEach(b => b.onclick = () => setSrc(b.dataset.src));
 
 /* ---------- auth ---------- */
+const signinSays = t => { $('signin-msg').textContent = t; };
+const NOT_YOU = 'That account can’t be used here.';
 $('signin').onclick = async () => {
-  const prov = new Au.GoogleAuthProvider();
+  signinSays('');
+  const prov = new Au.GoogleAuthProvider(); prov.setCustomParameters({prompt:'select_account'});
+  const why = e => /admin-restricted|user-disabled|operation-not-allowed/.test(e.code || '') ? NOT_YOU : errText(e);
   try { await Au.signInWithPopup(auth, prov); }
   catch(e){
-    if (/popup/.test(e.code || '')) { try { await Au.signInWithRedirect(auth, prov); } catch(e2){ show('signin-msg', 'err', esc(errText(e2))); } }
-    else show('signin-msg', 'err', esc(errText(e)));
+    if (/popup-closed|cancelled-popup/.test(e.code || '')) return;                                  // you changed your mind
+    if (/popup-blocked|not-supported/.test(e.code || '')){ try { await Au.signInWithRedirect(auth, prov); } catch(e2){ signinSays(why(e2)); } }
+    else signinSays(why(e));
   }
 };
 $('signout').onclick = () => Au.signOut(auth);
 
+// The page stays white until someone has signed in. The first time on a device it also waits for the server to agree that it's you.
+const showApp = on => { document.body.classList.toggle('out', !on); document.querySelector('meta[name=theme-color]').content = on ? '#1f2a2e' : '#ffffff'; };
 Au.onAuthStateChanged(auth, async u => {
   $('tabs').classList.toggle('hidden', !u);
   $('who').textContent = u ? u.email : '';
-  if (!u) return view('signin');
-  view('pages');
-  loadHome(); loadKey();
-  try { SETTINGS = await call('getSettings'); fillSettings(); }
-  catch(e){ show('send-msg', 'err', esc(errText(e))); }
+  if (!u){ showApp(false); return view('signin'); }
+  const known = keep.get('me', null) === u.uid;
+  const open = () => { showApp(true); view('pages'); loadHome(); loadKey(); };
+  if (known) open(); else { view(null); }
+  let bad = null;
+  try { SETTINGS = await call('getSettings'); }
+  catch(e){
+    if (/permission-denied/.test(e.code || '')){ keep.set('me', null); await Au.signOut(auth); return signinSays(NOT_YOU); }
+    bad = e;
+  }
+  if (!known){ if (!bad) keep.set('me', u.uid); open(); }
+  if (bad) show('send-msg', 'err', esc(errText(bad))); else fillSettings();
   handleIncoming();
 });
 // come back to the page after being elsewhere (the Android app, say) and see what's changed
@@ -1669,18 +1686,29 @@ async function pickVoice({title, source, code, none}){
 const SAMPLES = {en:'Good evening. The last train to Rugby leaves at ten past nine.', fr:'Bonsoir. Le dernier train part à neuf heures dix.', it:'Buonasera. L’ultimo treno parte alle nove e dieci.', es:'Buenas tardes. El último tren sale a las nueve y diez.', de:'Guten Abend. Der letzte Zug fährt um zehn nach neun.', pt:'Boa noite. O último comboio parte às nove e dez.', nl:'Goedenavond. De laatste trein vertrekt om tien over negen.'};
 let player = null;
 const samples = new Map();
-async function hear(ref, text, speed, btn){
+// A sample only needs the start of a paragraph: every character sent is counted, whether or not you listen to the end
+const opening = t => {
+  if (t.length <= 160) return t;
+  let out = ''; for (const s of t.split(/(?<=[.!?…]["”»’)]*\s)/)){ if (out && (out + s).length > 160) break; out += s; if (out.length >= 80) break; }
+  return out.length <= 200 ? out.trim() : out.slice(0, 160).replace(/\s+\S*$/, '') + '…';
+};
+// keep: hold on to it on this device, so hearing the same voice again doesn't count again
+async function hear(ref, text, speed, btn, keepIt){
   if (player && !player.paused){ player.pause(); if (player.btn === btn){ btn.textContent = '▶'; return; } if (player.btn) player.btn.textContent = '▶'; }
   const k = [ref, text, speed].join('|');
   btn.innerHTML = '<span class="spin" style="margin:0"></span>';
   try {
-    if (!samples.has(k)){ const r = await call('audio', {action:'speak', items:[{name:vName(ref), text, speed}]}, 100000); samples.set(k, URL.createObjectURL(new Blob([b64(r.mp3)], {type:'audio/mpeg'}))); }
+    if (!samples.has(k)){
+      let part = await cache.get('sample|' + k);
+      if (!part){ const r = await call('audio', {action:'speak', sample:true, items:[{name:vName(ref), text, speed}]}, 100000); part = {blob:new Blob([b64(r.mp3)], {type:'audio/mpeg'}), at:Date.now(), keep:!!keepIt}; cache.put('sample|' + k, part); if (VIEW === 'settings') call('audio', {action:'usage'}).then(u => { AUDIO.usage = u; renderUsage(); }).catch(() => {}); }
+      samples.set(k, URL.createObjectURL(part.blob));
+    }
     player = new Audio(samples.get(k)); player.btn = btn; btn.textContent = '■';
     player.onended = () => { btn.textContent = '▶'; };
     await player.play();
   } catch(e){ btn.textContent = '▶'; toast(errText(e)); }
 }
-document.addEventListener('click', e => { const b = e.target.closest('[data-hear]'); if (!b) return; const ref = b.dataset.hear, c = langCode(vName(ref)); hear(ref, SAMPLES[c] || SAMPLES.en, (langSet(c) || {}).speed || 1, b); });
+document.addEventListener('click', e => { const b = e.target.closest('[data-hear]'); if (!b) return; const ref = b.dataset.hear, c = langCode(vName(ref)); hear(ref, SAMPLES[c] || SAMPLES.en, (langSet(c) || {}).speed || 1, b, true); });
 const b64 = s => { const bin = atob(s), out = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i); return out; };
 
 /* ---------- an audio book's options ---------- */
@@ -1738,7 +1766,7 @@ const cache = {
   async run(mode, fn){ try { const d = await cache.open(); return await new Promise((ok, no) => { const t = d.transaction('parts', mode), q = fn(t.objectStore('parts')); t.oncomplete = () => { ok(q && q.result); d.close(); }; t.onerror = () => { no(t.error); d.close(); }; }); } catch { return undefined; } },
   get:k => cache.run('readonly', s => s.get(k)),
   put:(k, v) => cache.run('readwrite', s => s.put(v, k)),
-  tidy:() => cache.run('readwrite', s => { s.openCursor().onsuccess = e => { const c = e.target.result; if (c){ if (c.value.at < Date.now() - 7 * 86400e3) c.delete(); c.continue(); } }; })
+  tidy:() => cache.run('readwrite', s => { s.openCursor().onsuccess = e => { const c = e.target.result; if (c){ if (!c.value.keep && c.value.at < Date.now() - 7 * 86400e3) c.delete(); c.continue(); } }; })
 };
 const keyOf = async items => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(items))))].map(b => b.toString(16).padStart(2, '0')).join('');
 const fileName = n => (n || 'Audio').replace(/[\\/:*?"<>|#%&{}$!'@+`=]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 90) || 'Audio';
@@ -1847,7 +1875,7 @@ const paraClass = i => { const el = $('ap-paras').querySelector(`[data-i="${i}"]
 const paraHtml = x => `<div class="tx">${esc(x.t)}</div><div class="pc">
   <select class="sel" data-pv aria-label="Voice for this paragraph">${voiceOptions({source:AP.source, value:apValue(x), none:apNone(x), code:x.lang, skip:true})}</select>
   ${AUDIO.settings.languages.length > 1 ? `<select class="sel lang" data-pl aria-label="Language of this paragraph"><option value="">${esc(x.mark.lang ? 'Spot it' : langName(x.lang))}</option>${AUDIO.settings.languages.map(l => `<option value="${l.code}" ${x.mark.lang === l.code ? 'selected' : ''}>${esc(langName(l.code))}${x.mark.lang === l.code ? ' (set)' : ''}</option>`).join('')}</select>` : ''}
-  ${vEngine(x.voice) === 'cloud' && !x.skip ? '<button class="btn small ghost icon" data-ph aria-label="Hear this paragraph">▶</button>' : ''}
+  ${vEngine(x.voice) === 'cloud' && !x.skip ? '<button class="btn small ghost icon" data-ph aria-label="Hear the start of this paragraph">▶</button>' : ''}
   ${x.mark.gap == null ? '<button class="btn small ghost" data-pgap>+ Gap</button>' : ''}</div>
   ${x.mark.gap != null ? `<div class="gapline"><span class="gap" style="justify-content:center">Gap of <input type="text" inputmode="decimal" class="num" data-pgv value="${x.mark.gap}" aria-label="Gap in seconds"> seconds <button class="btn small ghost" data-pgx aria-label="Remove the gap">✕</button></span></div>` : ''}`;
 function redrawPara(i){ const el = $('ap-paras').querySelector(`[data-i="${i}"]`); if (el && !el.contains(document.activeElement)) el.innerHTML = paraHtml(AP.paras[i]); paraClass(i); }
@@ -1874,7 +1902,7 @@ $('ap-paras').addEventListener('click', e => {
   const el = e.target.closest('[data-i]'); if (!el) return; const i = +el.dataset.i, x = AP.paras[i];
   if (e.target.closest('[data-pgap]')){ x.mark.gap = 3; el.innerHTML = paraHtml(x); const g = el.querySelector('[data-pgv]'); g.focus(); g.select(); saveAP(); }
   else if (e.target.closest('[data-pgx]')){ delete x.mark.gap; el.innerHTML = paraHtml(x); saveAP(); }
-  else if (e.target.closest('[data-ph]')) hear(x.voice, x.t, x.speed, e.target.closest('[data-ph]'));
+  else if (e.target.closest('[data-ph]')) hear(x.voice, opening(x.t), x.speed, e.target.closest('[data-ph]'));
 });
 $('ap-voice').onchange = async () => { let v = $('ap-voice').value || null; if (v === '__more'){ v = await pickVoice({title:'Voice for this page', source:AP.source, none:'Same as the chapter or book'}); if (v === undefined) return renderAudioPage(); } AP.voice = v; $('ap-voice').innerHTML = voiceOptions({source:AP.source, value:v, none:'Same as the chapter or book'}); saveAP(); };
 $('ap-lang').onchange = () => { AP.lang = $('ap-lang').value || null; saveAP(); };
@@ -1956,6 +1984,7 @@ function renderUsage(){
   const u = AUDIO.usage, f = n => n.toLocaleString('en-GB');
   $('s-usage-sum').textContent = u.spent > 0 ? `about ${gbp(u.spent)}` : 'free so far';
   $('s-usage').innerHTML = `<p class="hint" style="margin-top:0">This month (${new Date(u.month + '-15').toLocaleDateString('en-GB', {month:'long', year:'numeric'})}). Your phone’s voices are always free and aren’t counted.</p>` + Object.entries(u.tiers).map(([t, x]) => { const n = u.used[t], pc = Math.min(100, n / x.free * 100); return `<div class="field" style="display:block"><div class="hrow"><b>${esc(x.name)}</b><span class="ps">${f(n)} of ${f(x.free)}</span></div><div class="bar"><div class="${pc > 85 ? 'hot' : ''}" style="width:${n ? Math.max(1, pc) : 0}%"></div></div><span class="ps">${n < x.free ? `About ${listenTime((x.free - n) / 15)} of listening left` : `${f(n - x.free)} characters past the free allowance`}</span></div>`; }).join('') +
+    (used => { const other = used - u.samples - u.books; return used ? `<p class="hint">Used by: ${[u.books ? `audio books ${f(u.books)}` : null, u.samples ? `samples ${f(u.samples)}` : null, other > 0 ? `${f(other)} from before StuSend kept track of what it was for` : null].filter(Boolean).join(', ')}.</p>` : ''; })(Object.values(u.used).reduce((a, n) => a + n, 0)) +
     `<div class="field"><span>Spent past the allowance</span><b>${u.spent > 0 ? 'about ' + gbp(u.spent) : '£0'}</b></div>`;
 }
 $('s-limit').onchange = () => { const n = Math.min(100, Math.max(0, num(String($('s-limit').value).replace('£', '')) ?? 0)); $('s-limit').value = n; AUDIO.settings.limit = n; saveAudioSettings(true); toast(n ? `StuSend will ask first, and stop at £${n} a month.` : 'StuSend won’t go past the free allowance.'); };

@@ -1,7 +1,7 @@
 // Runs the whole of StuSend on this computer, with a pretend database, mail server and Google, for trying out changes:
 //   node test/local.js        then open http://localhost:5050
 const http = require('node:http'), fs = require('node:fs'), path = require('node:path');
-process.env.OWNER_EMAIL = 'me@example.com'; process.env.EXTRA_EMAILS = ''; process.env.GCLOUD_PROJECT = 'test';
+process.env.OWNER_HASH = require('crypto').createHash('sha256').update('me@example.com').digest('hex'); process.env.GCLOUD_PROJECT = 'test';
 const F = require('./fake-firestore');
 require('../functions/lib/mail').sendToKindle = async () => {};
 const TTS = require('../functions/lib/tts');

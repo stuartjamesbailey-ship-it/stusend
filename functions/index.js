@@ -27,8 +27,8 @@ setGlobalOptions({region:'europe-west2', maxInstances:2});
 initializeApp();
 const db = getFirestore();
 
-const OWNER_EMAIL = defineString('OWNER_EMAIL', {description:'Google account email of the StuSend owner'});
-const EXTRA_EMAILS = defineString('EXTRA_EMAILS', {default:'', description:'Other Google accounts allowed to use StuSend, comma-separated'});
+const OWNER_HASH = defineString('OWNER_HASH', {description:'SHA-256 of the one Google account allowed to use StuSend, in lower case'});
+const isAllowed = email => crypto.createHash('sha256').update(String(email || '').trim().toLowerCase()).digest('hex') === OWNER_HASH.value().trim().toLowerCase();
 
 const settingsRef = uid => db.doc(`stusend/data/users/${uid}`);
 const secretRef = uid => db.doc(`stusend/secrets/users/${uid}`);
@@ -44,8 +44,7 @@ function who(req){
   const tok = req.auth && req.auth.token;
   const email = ((tok && tok.email) || '').toLowerCase();
   if (!email || !tok.email_verified) throw new HttpsError('unauthenticated', 'Sign in first.');
-  const allowed = [OWNER_EMAIL.value(), ...EXTRA_EMAILS.value().split(',')].map(s => s.trim().toLowerCase()).filter(Boolean);
-  if (!allowed.includes(email)) throw new HttpsError('permission-denied', `${email} isn't allowed to use StuSend.`);
+  if (!isAllowed(email)) throw new HttpsError('permission-denied', 'That account can’t use this.');
   return {uid:req.auth.uid, email};
 }
 
@@ -170,13 +169,16 @@ const send = call({memory:'1GiB', timeoutSeconds:540}, async (d, user) => {
 const keyHash = k => crypto.createHash('sha256').update(String(k)).digest('hex');
 const keysCol = () => db.collection('stusend/keys/items');
 
+const MAX_PARKED = 40;
 async function park(html, url){
   const packed = zlib.gzipSync(Buffer.from(html, 'utf8'), {level:9});
   if (packed.length > 1000000) throw new X.UserError('That page is too big.');
+  // anyone could post here, as the bookmarklet runs before you've signed in, so it only ever holds a few pages, for an hour
+  const old = await captureCol().where('at', '<', Date.now() - 3600e3).limit(50).get();
+  await Promise.all(old.docs.map(d => d.ref.delete()));
+  if ((await captureCol().count().get()).data().count >= MAX_PARKED) throw new X.UserError('Too many pages are waiting to be opened in StuSend. Try again in an hour, or paste the link instead.');
   const id = crypto.randomUUID();
   await captureCol().doc(id).set({html:packed, url, at:Date.now()});
-  const old = await captureCol().where('at', '<', Date.now() - 3600e3).limit(20).get();   // tidy away old captures
-  await Promise.all(old.docs.map(d => d.ref.delete()));
   return id;
 }
 
@@ -208,8 +210,7 @@ const capture = onRequest({memory:'1GiB', timeoutSeconds:180}, async (req, res) 
       if (!k.exists) throw new X.UserError('This bookmarklet has been replaced. Make a new one in StuSend’s Settings.');
       const {uid, email, kind} = k.data();
       if (kind === 'app') throw new X.UserError('That key is for the Android app.');
-      const allowed = [OWNER_EMAIL.value(), ...EXTRA_EMAILS.value().split(',')].map(x => x.trim().toLowerCase()).filter(Boolean);
-      if (!allowed.includes(String(email).toLowerCase())) throw new X.UserError('That account isn’t allowed to use StuSend.');
+      if (!isAllowed(email)) throw new X.UserError('That account isn’t allowed to use StuSend.');
       const art = X.fromHtml(html, url);
       const dest = String(b.dest);
       if (dest === 'kindle'){
@@ -398,7 +399,6 @@ async function listBooks(uid){
 async function listPages(uid, bookId){ const q = await pagesCol(uid, bookId).select(...PAGE_FIELDS).get(); return q.docs.map(pageMeta); }
 
 /* ---------- listening: see audio.js ---------- */
-const isAllowed = email => [OWNER_EMAIL.value(), ...EXTRA_EMAILS.value().split(',')].map(s => s.trim().toLowerCase()).filter(Boolean).includes(String(email).toLowerCase());
 const audio = require('./audio')({db, FieldValue, call, onRequest, settingsRef, booksCol, pagesCol, keysCol, keyHash, isAllowed,
   helpers:{getBook, fullPages, loadPage, bookOut, bookAudio, ungz, millis, cleanVoice}});
 

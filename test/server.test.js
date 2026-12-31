@@ -2,7 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const zlib = require('node:zlib');
-process.env.OWNER_EMAIL = 'me@example.com'; process.env.EXTRA_EMAILS = ''; process.env.GCLOUD_PROJECT = 'test';
+process.env.OWNER_HASH = require('crypto').createHash('sha256').update('me@example.com').digest('hex'); process.env.GCLOUD_PROJECT = 'test';
 const F = require('./fake-firestore');
 const mail = require('../functions/lib/mail');
 const sent = [];
@@ -167,11 +167,13 @@ test('a cloud book is read, joined and counted; the limit holds', async () => {
   assert.equal(mp3.length % 192, 0); assert.equal(r.starts.length, s.files[0].items.length);
   assert.equal(r.ms, mp3.length / 192 * 24);
   let u = await audio('usage');
-  assert.equal(u.used.hd, c.total.cloudChars);
+  assert.equal(u.used.hd, c.total.cloudChars); assert.equal(u.books, c.total.cloudChars); assert.equal(u.samples, 0);
+  await audio('speak', {sample:true, items:[{name:'en-GB-Chirp3-HD-Kore', text:'Hello there.'}]});
+  const u2 = await audio('usage'); assert.equal(u2.samples, 12); assert.equal(u2.used.hd, u.used.hd + 12); u = u2;
   googleFails = true;
   await assert.rejects(audio('speak', {items:s.files[0].items}), /nope/);
   googleFails = false;
-  assert.equal((await audio('usage')).used.hd, u.used.hd, 'nothing is counted when Google refuses');
+  assert.deepEqual((await audio('usage')), u, 'nothing is counted when Google refuses');
   const key = [...F.store.keys()].find(k => k.includes('/usage/'));
   F.store.get(key).hd = 1e6 - 10;
   await assert.rejects(audio('speak', {items:s.files[0].items}), /never to spend/);
@@ -222,6 +224,14 @@ test('the Android app pairs, collects jobs and reports back', async () => {
 });
 
 test('other people are kept out', async () => {
-  await assert.rejects(S.books.run({data:{action:'home'}, auth:{uid:'x', token:{email:'someone@else.com', email_verified:true}}}), /isn't allowed/);
+  await assert.rejects(S.books.run({data:{action:'home'}, auth:{uid:'x', token:{email:'someone@else.com', email_verified:true}}}), /can’t use this/);
   await assert.rejects(S.audio.run({data:{action:'settings'}}), /Sign in/);
+});
+
+test('the bookmarklet’s drop-off only holds so much', async () => {
+  const post = () => new Promise(ok => { let code = 200; const res = {set(){ return res; }, status(c){ code = c; return res; }, send(t){ ok([code, t]); return res; }, redirect(c, to){ ok([c, to]); }, on(){}, getHeader(){}, setHeader(){}};
+    S.capture({method:'POST', body:{url:'https://example.com/a', html:'<p>Hello there</p>', send:'choose'}, get(){}, headers:{}, on(){}}, res); });
+  let last; for (let i = 0; i < 45; i++) last = await post();
+  assert.equal(last[0], 413); assert.match(last[1], /Too many pages/);
+  assert.ok([...F.store.keys()].filter(k => k.startsWith('stusend/captures/items/')).length <= 40);
 });

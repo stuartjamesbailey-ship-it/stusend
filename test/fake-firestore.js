@@ -34,6 +34,7 @@ class Query {
   constructor(col, f = []){ this.col = col; this.f = f; }
   where(k, op, v){ return new Query(this.col, [...this.f, q => q.filter(([, d]) => { const x = val(d[k]), y = Array.isArray(v) ? v : val(v); if (x === undefined) return false; return op === '==' ? x === y : op === '<' ? x < y : op === '>' ? x > y : op === 'in' ? y.includes(x) : (() => { throw new Error('op ' + op); })(); })]); }
   orderBy(k, dir = 'asc'){ return new Query(this.col, [...this.f, q => q.filter(([, d]) => d[k] !== undefined).sort((a, b) => (val(a[1][k]) < val(b[1][k]) ? -1 : val(a[1][k]) > val(b[1][k]) ? 1 : 0) * (dir === 'desc' ? -1 : 1))]); }
+  count(){ return {get:async () => { const n = (await this.get()).docs.length; return {data:() => ({count:n})}; }}; }
   limit(n){ return new Query(this.col, [...this.f, q => q.slice(0, n)]); }
   select(...ks){ return new Query(this.col, [...this.f, q => q.map(([p, d]) => [p, Object.fromEntries(ks.filter(k => d[k] !== undefined).map(k => [k, d[k]]))])]); }
   async get(){

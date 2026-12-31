@@ -23,7 +23,7 @@ module.exports = ({db, FieldValue, call, onRequest, settingsRef, booksCol, pages
   }
   async function usage(uid){
     const s = await usageRef(uid).get(), u = s.exists ? s.data() : {};
-    return {month:TTS.monthKey(), used:Object.fromEntries(Object.keys(TTS.TIERS).map(t => [t, u[t] || 0])), spent:TTS.costGBP(u), tiers:TTS.TIERS};
+    return {month:TTS.monthKey(), used:Object.fromEntries(Object.keys(TTS.TIERS).map(t => [t, u[t] || 0])), spent:TTS.costGBP(u), tiers:TTS.TIERS, samples:u.samples || 0, books:u.books || 0};
   }
 
   /* ---------- scripts ---------- */
@@ -44,7 +44,7 @@ module.exports = ({db, FieldValue, call, onRequest, settingsRef, booksCol, pages
 
   /* ---------- the cloud voices, with the allowance and spending limit checked first ---------- */
   const pounds = n => '£' + n.toFixed(2);
-  async function speak(uid, list, {paidOk} = {}){
+  async function speak(uid, list, {paidOk, sample} = {}){
     const items = (Array.isArray(list) ? list : []).slice(0, 60).map(it => ({name:String(it.name || ''), text:String(it.text || '').trim(), speed:Number(it.speed) || 1, gap:Number(it.gap) || 0})).filter(it => it.text);
     if (!items.length) throw new X.UserError('There was nothing to read.');
     if (items.reduce((a, it) => a + it.text.length, 0) > 12000 && items.length > 1) throw new X.UserError('That’s too much to read in one go.');
@@ -54,7 +54,8 @@ module.exports = ({db, FieldValue, call, onRequest, settingsRef, booksCol, pages
       if (!TTS.TIERS[t] || !/^[a-z]{2,3}-[A-Z]{2}-[\w-]+$/.test(it.name)) throw new X.UserError('StuSend doesn’t know that voice.');
       add[t] = (add[t] || 0) + it.text.length;
     }
-    const {settings} = await state(uid), ref = usageRef(uid);
+    const {settings} = await state(uid), ref = usageRef(uid), what = sample ? 'samples' : 'books';        // so Settings can say what used it
+    const chars = o => Object.values(o).reduce((a, n) => a + n, 0);
     // count it before asking Google, so two devices at once can't slip past the limit between them
     await db.runTransaction(async t => {
       const s = await t.get(ref), q = TTS.quote(s.exists ? s.data() : {}, add);
@@ -64,13 +65,14 @@ module.exports = ({db, FieldValue, call, onRequest, settingsRef, booksCol, pages
           : 'That would go past this month’s free allowance, and StuSend is set never to spend anything. You can change that in Settings.');
         if (!paidOk) throw new X.UserError('That would cost money this month, so StuSend stopped. Start again and it will ask you first.');
       }
-      t.set(ref, Object.fromEntries(Object.entries(add).map(([k, n]) => [k, FieldValue.increment(n)])), {merge:true});
+      t.set(ref, Object.fromEntries([...Object.entries(add), [what, chars(add)]].map(([k, n]) => [k, FieldValue.increment(n)])), {merge:true});
     });
     const done = {};
     try { return await TTS.readAloud(items, it => { const t = SP.cloudTier(it.name); done[t] = (done[t] || 0) + it.text.length; }); }
     catch(e){
       // give back whatever Google never read
       const back = Object.fromEntries(Object.entries(add).map(([k, n]) => [k, FieldValue.increment(-(n - (done[k] || 0)))]));
+      back[what] = FieldValue.increment(-(chars(add) - chars(done)));
       await ref.set(back, {merge:true}).catch(() => {});
       throw e;
     }
@@ -179,7 +181,7 @@ module.exports = ({db, FieldValue, call, onRequest, settingsRef, booksCol, pages
         await pref.update({audio:{voice:cleanVoice(d.voice), lang:SP.LANGS[d.lang] ? d.lang : null, marks:SP.packMarks(paras, list)}});
         return onePage(uid, d.bookId, d.pageId);
       }
-      case 'speak': { const r = await speak(uid, d.items, {paidOk:d.paidOk}); return {mp3:r.mp3.toString('base64'), starts:r.starts, ms:r.ms}; }
+      case 'speak': { const r = await speak(uid, d.items, {paidOk:d.paidOk, sample:!!d.sample}); return {mp3:r.mp3.toString('base64'), starts:r.starts, ms:r.ms}; }
       case 'made': { const {ref} = await getBook(uid, d.bookId); await ref.update({lastMadeAt:NOW()}); return bookOut(await ref.get()); }
       case 'queue': return queue(uid, d);
       case 'jobs': return listJobs(uid);

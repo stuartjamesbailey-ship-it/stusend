@@ -27,7 +27,7 @@ Live at **https://stusend-4a248.web.app**
 | Hosting | its own site, `stusend-4a248` |
 | Functions | codebase `stusend`, all named `stusend-…`, region europe-west2 |
 | Data | the shared (default) database under `stusend/…`, read and written only by the functions, so no rules changes anywhere |
-| Sign-in | the project's Google sign-in; only `OWNER_EMAIL` (and any `EXTRA_EMAILS`) in `functions/.env` can use it |
+| Sign-in | the project's Google sign-in; only the one account whose fingerprint is in `functions/.env` can use it. Signed out, the site is a blank white page with a small grey square to sign in with |
 
 The Gmail app password is stored in `stusend/secrets/users/{uid}`, which only the functions can read. It never goes back to the browser.
 
