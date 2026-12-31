@@ -88,3 +88,10 @@ jobs:
       - name: Check the cloud voices
         continue-on-error: true
         run: node test/check-voices.js "$(gcloud auth print-access-token)"
+
+      # The Android app talks to /api/app. Without a key it should be turned away politely by StuSend itself, which shows the way in is open.
+      - name: Check the Android app can reach StuSend
+        run: |
+          R=$(curl -s -w ' [%{http_code}]' -X POST "https://$SITE.web.app/api/app" -H 'Content-Type: application/json' -d '{"action":"pair","code":"NOTACODE"}'); echo "$R"
+          grep -q '"error"' <<< "$R" || { echo "::error::The Android app can't reach StuSend"; exit 1; }
+          curl -sL -o /tmp/app.apk -w 'Download: %{http_code}, %{size_download} bytes\n' https://github.com/${{ github.repository }}/releases/latest/download/StuSend-Audio.apk
