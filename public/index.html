@@ -860,6 +860,7 @@ $('ed-cut').onclick = () => setMode(MODE === 'cut' ? null : 'cut');
 /* ---------- Gemini: built-in tidy plus your own AI features ---------- */
 let FEATURES = [];
 const PLACES = {replace:'Change the page: Gemini’s version replaces it', end:'Add Gemini’s answer at the end', start:'Add Gemini’s answer at the start'};
+const MODELS = {lite:'<b>Flash-Lite</b>: quick, with the most free goes a day. Fine for most things', flash:'<b>Flash</b>: better at careful rewording and translation, but slower, with far fewer free goes a day'};
 const EXAMPLES = {
   vocab:{name:'Vocabulary list', description:'Tricky words and phrases with English meanings, at the end', placement:'end',
     prompt:'The article is in French or Italian (or another language I’m learning). Pick 12 to 15 words or phrases an intermediate learner might not know: idioms, less common vocabulary and tricky verb forms. For each, give it as it appears in the text, its dictionary form if that’s different, and a short English meaning. Put them in a list under the heading “Vocabulary”, in the order they appear. If the article is in English, write one short paragraph saying there’s nothing to add.'},
@@ -890,7 +891,7 @@ const aiName = v => v === 'tidy' ? 'Tidy' : ((FEATURES.find(f => f.id === v) || 
 
 function renderFeatures(){
   renderAIChoices();
-  $('s-feats').innerHTML = FEATURES.length ? FEATURES.map(f => `<li><div style="flex:1;min-width:0"><b>${esc(f.name)}</b><span>${esc(f.description || PLACES[f.placement])}</span></div><button class="btn small ghost" data-feat="${f.id}">Edit</button></li>`).join('')
+  $('s-feats').innerHTML = FEATURES.length ? FEATURES.map(f => `<li><div style="flex:1;min-width:0"><b>${esc(f.name)}</b><span>${esc(f.description || PLACES[f.placement])}${f.model === 'flash' ? ' · Flash' : ''}</span></div><button class="btn small ghost" data-feat="${f.id}">Edit</button></li>`).join('')
     : '<li class="hint">None yet.</li>';
 }
 $('s-feats').addEventListener('click', e => { const b = e.target.closest('[data-feat]'); if (b) editFeature(FEATURES.find(f => f.id === b.dataset.feat)); });
@@ -899,7 +900,8 @@ $('s-feat-add').onclick = () => editFeature(null);
 // the pop-up for adding or changing a feature; returns the saved feature or null
 async function editFeature(f){
   const isNew = !f;
-  f = f || {name:'', description:'', prompt:'', placement:'replace'};
+  f = f || {name:'', description:'', prompt:'', placement:'replace', model:'lite'};
+  const models = Object.entries(MODELS).map(([k, v]) => `<label class="radio"><input type="radio" name="f-model" value="${k}" ${(f.model || 'lite') === k ? 'checked' : ''}><span>${v}</span></label>`).join('');
   const radios = Object.entries(PLACES).map(([k, v]) => `<label class="radio"><input type="radio" name="f-place" value="${k}" ${f.placement === k ? 'checked' : ''}><span>${v}</span></label>`).join('');
   const html = `${isNew ? `<div class="examples"><span class="hint" style="margin:0;align-self:center">Start from an example:</span><button class="btn small ghost" type="button" data-ex="vocab">Vocabulary list</button><button class="btn small ghost" type="button" data-ex="parallel">English under each paragraph</button></div>` : ''}
     <label class="f" for="f-name">Name</label><input type="text" id="f-name" maxlength="60" value="${esc(f.name)}" placeholder="e.g. Language learning">
@@ -908,6 +910,7 @@ async function editFeature(f){
     <textarea id="f-prompt" placeholder="Write it as you'd ask a person. Gemini gets the page along with this.">${esc(f.prompt)}</textarea>
     <p class="hint" style="margin:4px 0 0">You don’t need to say how to format the reply: StuSend tells Gemini that part.</p>
     <label class="f">What happens to Gemini’s answer?</label>${radios}
+    <label class="f">Which Gemini model?</label>${models}
     ${isNew ? '' : '<button class="pick" type="button" data-pick="__delete" style="margin-top:10px;color:var(--err)"><b>Delete this command</b></button>'}`;
   const p = ask({title:isNew ? 'Add AI command' : 'Edit AI command', html, ok:'Save'});
   $('sheet').querySelectorAll('[data-ex]').forEach(b => b.onclick = () => {
@@ -923,8 +926,8 @@ async function editFeature(f){
       if (!sure) return null;
       await call('features', {action:'delete', id:f.id}); await loadFeatures(); return null;
     }
-    const placed = $('sheet').querySelector('input[name=f-place]:checked');
-    const saved = await call('features', {action:'save', id:f.id, name:$('f-name').value, description:$('f-desc').value, prompt:$('f-prompt').value, placement:placed ? placed.value : 'replace'});
+    const placed = $('sheet').querySelector('input[name=f-place]:checked'), model = $('sheet').querySelector('input[name=f-model]:checked');
+    const saved = await call('features', {action:'save', id:f.id, name:$('f-name').value, description:$('f-desc').value, prompt:$('f-prompt').value, placement:placed ? placed.value : 'replace', model:model ? model.value : 'lite'});
     await loadFeatures();
     show('s-gemini-msg', 'ok', `Saved “${esc(saved.name)}”.`);
     return saved;
@@ -934,7 +937,7 @@ async function editFeature(f){
 $('ed-gemini').onclick = async () => {
   if (!PREP || PREP.kind === 'file') return;
   const list = `<button class="pick" data-pick="__tidy"><b>✨ Tidy</b><span>Strips leftover clutter and mends broken paragraphs; keeps the wording</span></button>` +
-    FEATURES.map(f => `<button class="pick" data-pick="${f.id}"><b>${esc(f.name)}</b><span>${esc(f.description || PLACES[f.placement])}</span></button>`).join('') +
+    FEATURES.map(f => `<button class="pick" data-pick="${f.id}"><b>${esc(f.name)}</b><span>${esc(f.description || PLACES[f.placement])}${f.model === 'flash' ? ' · Flash' : ''}</span></button>`).join('') +
     `<button class="pick add" data-pick="__add"><b>+ Add AI command</b><span>Your own instructions for Gemini</span></button>`;
   const pick = await ask({title:'Gemini', html:'<p class="hint" style="margin-top:0">This sends the page to Google’s Gemini.</p>' + list, ok:null});
   if (!pick) return;
@@ -947,7 +950,7 @@ async function runGemini(feature){
   const btn = $('ed-gemini'); busy(btn, true, feature ? `${feature.name}…` : 'Tidying…');
   $('ed-hint').textContent = 'Sending this page to Gemini…';
   try {
-    const r = await call('tidy', {html:PREP.html, title:$('pv-title').value || PREP.title, featureId:feature ? feature.id : undefined}, 130000);
+    const r = await call('tidy', {html:PREP.html, title:$('pv-title').value || PREP.title, featureId:feature ? feature.id : undefined}, 300000);
     const b = fbody();
     if (b){
       snapshot();
@@ -982,7 +985,7 @@ async function doPreview(given, thenSend){
   if (EDIT.mode === 'page') closePageEditor();
   const b = $('preview'); busy(b, true, req.ai ? `${aiName(req.ai)}…` : req.captureId ? 'Reading the page…' : SRC === 'url' ? 'Fetching…' : 'Reading…');
   try {
-    PREP = await call('prepare', req, 200000);
+    PREP = await call('prepare', req, 360000);
     PREP_REQ = Object.assign({}, req); delete PREP_REQ.ai;   // AI has been applied already
     if (PREP.sourceUrl && SRC === 'url') $('url').value = PREP.sourceUrl;
     $('pv-img').checked = !SETTINGS || SETTINGS.defaultImages !== false;
@@ -1002,7 +1005,7 @@ async function doSend(payload, btn){
   try {
     let r;
     if (EDIT.mode === 'page' && payload.prepared){ await saveEdits(); r = await call('books', {action:'sendPage', bookId:EDIT.bookId, pageId:EDIT.pageId, includeImages:payload.includeImages}, 320000); }
-    else r = await call('send', payload, 320000);
+    else r = await call('send', payload, 540000);
     const bits = [mb(r.bytes)];
     if (r.images) bits.push(plural(r.images, 'picture'));
     if (r.imagesFailed) bits.push(`${r.imagesFailed} couldn't be fetched`);
@@ -1087,7 +1090,7 @@ $('v-choose').addEventListener('click', async e => {
     if (ai){
       busy(btn, true, `${aiName(ai)}…`);
       try {
-        const r = await call('tidy', {html:a.html, title:a.title, featureId:ai === 'tidy' ? undefined : ai}, 130000);
+        const r = await call('tidy', {html:a.html, title:a.title, featureId:ai === 'tidy' ? undefined : ai}, 300000);
         a = Object.assign({}, a, {html:r.placement === 'end' ? a.html + '<hr>' + r.html : r.placement === 'start' ? r.html + '<hr>' + a.html : r.html, ai:{name:aiName(ai)}});
       } catch(err){ busy(btn, false); return show('ch-msg', 'err', esc(errText(err))); }
       busy(btn, false);
@@ -1109,7 +1112,7 @@ $('v-choose').addEventListener('click', async e => {
     const ai = aiChoice('ch-ai-on', 'ch-ai-cmd');
     if (ai){
       btn.innerHTML = `<span class="spin"></span>${esc(aiName(ai))}…`;
-      const r = await call('tidy', {html:prepared.html, title:prepared.title, featureId:ai === 'tidy' ? undefined : ai}, 130000);
+      const r = await call('tidy', {html:prepared.html, title:prepared.title, featureId:ai === 'tidy' ? undefined : ai}, 300000);
       prepared.html = r.placement === 'end' ? prepared.html + '<hr>' + r.html : r.placement === 'start' ? r.html + '<hr>' + prepared.html : r.html;
       btn.innerHTML = `<span class="spin"></span>${kind === 'kindle' ? 'Sending…' : 'Adding…'}`;
     }
@@ -1344,12 +1347,12 @@ async function addToBook(payload, btn){
   const where = await pickBook(); if (!where) return;
   busy(btn, true, payload.ai ? `${aiName(payload.ai)}, then adding…` : 'Adding…');
   try {
-    let r = await call('books', Object.assign({action:'addPage'}, payload, where), 250000);
+    let r = await call('books', Object.assign({action:'addPage'}, payload, where), 540000);
     if (r.duplicate){
       busy(btn, false);
       if (!await ask({title:'Already in this book', html:`<p class="hint" style="margin-top:0">“${esc(r.title)}” is already in it. Add it again?</p>`, ok:'Add again'})) return;
       busy(btn, true, 'Adding…');
-      r = await call('books', Object.assign({action:'addPage', force:true}, payload, where), 250000);
+      r = await call('books', Object.assign({action:'addPage', force:true}, payload, where), 540000);
     }
     loadHome(); doneWith();
     toast(`Added to “${r.book.title}”: ${plural(r.book.pageCount, 'page')} now.`, {text:'Open the book', go:() => openBook(r.book.id)});
@@ -1579,14 +1582,14 @@ $('pv-save').onclick = async () => {
 /* Make sure what's on screen is a saved page, and say which one. A page that came from the same link is asked about first. */
 async function savedPage(payload){
   if (EDIT.mode === 'page'){ await saveEdits(); return EDIT.pageId; }
-  let r = await call('books', Object.assign({action:'addPage', bookId:'inbox'}, payload), 250000);
+  let r = await call('books', Object.assign({action:'addPage', bookId:'inbox'}, payload), 540000);
   if (r.duplicate){
     const pick = await menu('Already in your saved pages', [['new', 'Replace it with this version'], ['both', 'Keep both'], ['old', 'Use the one that’s there']], `<p class="hint" style="margin-top:0">“${esc(r.title)}” came from the same link.</p>`);
     if (!pick) return null;
     if (pick === 'old') return r.pageId;
-    if (pick === 'both') r = await call('books', Object.assign({action:'addPage', bookId:'inbox', force:true}, payload), 250000);
+    if (pick === 'both') r = await call('books', Object.assign({action:'addPage', bookId:'inbox', force:true}, payload), 540000);
     else {
-      const a = payload.prepared || await call('prepare', payload, 200000);
+      const a = payload.prepared || await call('prepare', payload, 360000);
       await call('books', {action:'updatePage', bookId:'inbox', pageId:r.pageId, title:a.title, author:a.author || '', html:a.html});
     }
   }
