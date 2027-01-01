@@ -90,6 +90,11 @@ jobs:
         continue-on-error: true
         run: node test/check-voices.js "$(gcloud auth print-access-token)" ${{ github.event_name == 'workflow_dispatch' && 'say' || '' }}
 
+      # Google's price list is where Settings gets each free limit and price from, so check it still looks the way StuSend expects.
+      - name: Check Google's price list
+        continue-on-error: true
+        run: node test/check-prices.js "$(gcloud auth print-access-token)"
+
       # Asks each web scraper with a made-up key, to be sure their addresses and ways of saying no are what StuSend expects.
       - name: Check the web scrapers
         continue-on-error: true
