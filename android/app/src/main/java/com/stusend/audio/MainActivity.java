@@ -7,6 +7,7 @@ import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.content.res.Configuration;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
@@ -30,7 +31,14 @@ import org.json.JSONObject;
 
 /** The one screen: connect, what's waiting, what's been made, and new versions. Everything else is done on the website. */
 public class MainActivity extends Activity {
-  private static final int INK = 0xff1f2a2e, MUTED = 0xff5e5d56, ACCENT = 0xffb9560f, CARD = 0xfffffdf8, LINE = 0xffe3dccb, SOFT = 0xffe8e1d1;
+  // light or dark, whichever the phone is set to; Android starts this screen again if that changes. The same colours as the website
+  private int INK, MUTED, ACCENT, CARD, LINE, SOFT, ON, WRONG, NEWS, NEWS_LINE, NEWS_INK;
+  private void colours() {
+    boolean dark = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
+    INK = dark ? 0xffebe5d8 : 0xff1f2a2e; MUTED = dark ? 0xffa8a396 : 0xff5e5d56; ACCENT = dark ? 0xffe8965a : 0xffb9560f; CARD = dark ? 0xff1e2324 : 0xfffffdf8;
+    LINE = dark ? 0xff363d3f : 0xffe3dccb; SOFT = dark ? 0xff2f3637 : 0xffe8e1d1; ON = dark ? 0xff17130f : 0xffffffff; WRONG = dark ? 0xfff2a093 : 0xff9b2a1f;
+    NEWS = dark ? 0xff38291c : 0xfffbe9da; NEWS_LINE = dark ? 0xff5c4128 : 0xffeecfb4; NEWS_INK = dark ? 0xfff1bd94 : 0xff7a3e10;
+  }
   private LinearLayout page;
   private JSONArray jobs;
   private String message;
@@ -40,6 +48,7 @@ public class MainActivity extends Activity {
 
   @Override protected void onCreate(Bundle b) {
     super.onCreate(b);
+    colours();
     Note.channels(this);
     ScrollView s = new ScrollView(this);
     s.setFillViewport(true);
@@ -117,7 +126,7 @@ public class MainActivity extends Activity {
   }
   private void installUpdate() {
     if (!getPackageManager().canRequestPackageInstalls()) {
-      new AlertDialog.Builder(this).setTitle("One thing first").setMessage("Android needs your permission for StuSend Audio to install its own new versions. Switch on “Allow from this source”, then come back and tap Update again.")
+      new AlertDialog.Builder(this).setTitle("One thing first").setMessage("Android needs your permission for StuSend Audio to install its own new versions. Switch on “Allow from this source”, then come back and tap Update again.\n\nIf Android won’t let you because of Advanced Protection, update from your computer with the cable, the same way you installed it.")
         .setPositiveButton("Open settings", (d, w) -> startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getPackageName())))).setNegativeButton("Not now", null).show();
       return;
     }
@@ -133,11 +142,11 @@ public class MainActivity extends Activity {
     LinearLayout top = row(); TextView h = text("StuSend Audio", 24, INK, true); top.addView(h, new LinearLayout.LayoutParams(0, -2, 1)); top.addView(text(BuildConfig.VERSION_NAME, 13, MUTED, false)); page.addView(top);
 
     if (update != null) {
-      LinearLayout c = card(); c.setBackground(box(0xfffbe9da, 0xffeecfb4));
-      c.addView(text("There’s a new version (" + update.name + ")", 16, 0xff7a3e10, true));
+      LinearLayout c = card(); c.setBackground(box(NEWS, NEWS_LINE));
+      c.addView(text("There’s a new version (" + update.name + ")", 16, NEWS_INK, true));
       if (updating >= 0) c.addView(bar(updating)); else c.addView(button("Update", true, v -> installUpdate()));
     }
-    if (message != null) { LinearLayout c = card(); c.addView(text(message, 15, message.startsWith("You have") ? INK : 0xff9b2a1f, false)); }
+    if (message != null) { LinearLayout c = card(); c.addView(text(message, 15, message.startsWith("You have") ? INK : WRONG, false)); }
 
     if (Store.key(this) == null) {
       LinearLayout c = card();
@@ -160,7 +169,7 @@ public class MainActivity extends Activity {
       c.addView(button("Stop", false, v -> startService(new Intent(this, MakeService.class).setAction("stop"))));
       return;
     }
-    if (MakeService.wrong != null) c.addView(text(MakeService.wrong, 15, 0xff9b2a1f, false));
+    if (MakeService.wrong != null) c.addView(text(MakeService.wrong, 15, WRONG, false));
     int n = jobs == null ? 0 : jobs.length();
     c.addView(text(jobs == null ? "Looking for things to make…" : n == 0 ? "Nothing waiting" : n == 1 ? "1 thing waiting" : n + " things waiting", 18, INK, true));
     if (jobs != null && n == 0) c.addView(text("Choose Quick audio on a page in StuSend, or Make on my phone in an audio book, and it will turn up here.", 15, MUTED, false));
@@ -168,7 +177,7 @@ public class MainActivity extends Activity {
       JSONObject j = jobs.optJSONObject(i); String id = j.optString("id"), err = j.optString("error", "");
       LinearLayout r = row(); LinearLayout t = column();
       t.addView(text(j.optString("title"), 16, INK, false));
-      if ("failed".equals(j.optString("status"))) t.addView(text("Didn’t work last time: " + err, 13, 0xff9b2a1f, false));
+      if ("failed".equals(j.optString("status"))) t.addView(text("Didn’t work last time: " + err, 13, WRONG, false));
       else t.addView(text(j.optString("kind").equals("book") ? "Audio book" : "Quick audio", 13, MUTED, false));
       r.addView(t, new LinearLayout.LayoutParams(0, -2, 1));
       Button x = small("Cancel", v -> background(() -> { Api.call(this, "cancel", new JSONObject().put("id", id)); jobs = Api.call(this, "jobs", null).getJSONArray("jobs"); }, null)); r.addView(x);
@@ -219,7 +228,7 @@ public class MainActivity extends Activity {
   private View line() { View v = new View(this); v.setBackgroundColor(LINE); LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, Math.max(1, dp(1))); p.setMargins(0, dp(9), 0, dp(7)); v.setLayoutParams(p); return v; }
   private ProgressBar bar(int pc) { ProgressBar b = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal); b.setMax(100); b.setProgress(pc); b.setIndeterminate(pc == 0); LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2); p.setMargins(0, dp(8), 0, dp(6)); b.setLayoutParams(p); return b; }
   private Button button(String s, boolean main, View.OnClickListener l) {
-    Button b = new Button(this); b.setText(s); b.setAllCaps(false); b.setTextSize(16); b.setTypeface(Typeface.DEFAULT, Typeface.BOLD); b.setTextColor(main ? 0xffffffff : INK); b.setBackground(box(main ? ACCENT : SOFT, main ? ACCENT : SOFT)); b.setStateListAnimator(null); b.setMinHeight(dp(50));
+    Button b = new Button(this); b.setText(s); b.setAllCaps(false); b.setTextSize(16); b.setTypeface(Typeface.DEFAULT, Typeface.BOLD); b.setTextColor(main ? ON : INK); b.setBackground(box(main ? ACCENT : SOFT, main ? ACCENT : SOFT)); b.setStateListAnimator(null); b.setMinHeight(dp(50));
     LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, ViewGroup.LayoutParams.WRAP_CONTENT); p.topMargin = dp(10); b.setLayoutParams(p); b.setOnClickListener(l); return b;
   }
   private Button small(String s, View.OnClickListener l) { Button b = button(s, false, l); b.setTextSize(14); b.setMinHeight(dp(44)); b.setMinimumHeight(dp(44)); b.setPadding(dp(16), 0, dp(16), 0); LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-2, -2); p.setMargins(0, dp(6), dp(8), 0); b.setLayoutParams(p); return b; }

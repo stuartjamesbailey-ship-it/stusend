@@ -3,6 +3,7 @@
   <color name="paper">#F4EFE4</color>
   <color name="ink">#1F2A2E</color>
   <color name="accent">#B9560F</color>
+  <color name="icon">#1F2A2E</color>
   <style name="App" parent="android:Theme.Material.Light.NoActionBar">
     <item name="android:windowBackground">@color/paper</item>
     <item name="android:colorAccent">@color/accent</item>

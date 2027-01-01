@@ -85,3 +85,16 @@ adb logcat -c; adb install -r /tmp/release.apk || fail "The real build wouldn't 
 adb shell am start -W -n com.stusend.audio/.MainActivity > /dev/null; sleep 6; shot release
 adb shell uiautomator dump /sdcard/ui.xml > /dev/null; adb shell cat /sdcard/ui.xml | grep -q "Connect to StuSend" || fail "The real build didn't open"
 echo "It opens"
+
+echo "Light and dark, following the phone"
+# the colour behind everything, a little way in from the left edge and halfway down
+behind() { adb exec-out screencap -p > /tmp/c.png; ffmpeg -v error -y -i /tmp/c.png -vf "crop=2:2:8:in_h/2" -frames:v 1 -f rawvideo -pix_fmt rgb24 - | od -An -tu1 -N3 | tr -s ' '; }
+open_app() { adb shell am start -W -n com.stusend.audio/.MainActivity > /dev/null; sleep 4; }
+adb shell cmd uimode night no; open_app; L=$(behind); adb shell cmd uimode night yes; sleep 4; open_app; D=$(behind); shot dark; adb shell cmd uimode night no; sleep 4; open_app; A=$(behind)
+echo "Light:$L  dark:$D  light again:$A"
+python3 - "$L" "$D" "$A" <<'PY' || fail "The colours don't follow the phone"
+import sys
+l, d, a = [sum(map(int, x.split())) / 3 for x in sys.argv[1:4]]
+assert l > 200 and d < 60 and a > 200, (l, d, a)
+PY
+adb shell uiautomator dump /sdcard/ui.xml > /dev/null; adb shell cat /sdcard/ui.xml | grep -q "Connect to StuSend" || fail "It didn't survive the change"
