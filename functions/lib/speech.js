@@ -3,7 +3,11 @@
    The website shows the result, the cloud voices read it (lib/tts.js) and so does the Android app.
 
    Voices are written as "phone:<name>" or "cloud:<name>". A choice can be made on the book, a chapter, a page or a
-   paragraph; the nearest one that speaks the paragraph's language wins, and otherwise that language's default is used.  */
+   paragraph; the nearest one that speaks the paragraph's language wins, and otherwise that language's default is used.
+
+   There are five types of voice: the phone's own, and Google's four (natural, studio, neural and WaveNet), which are also its four free
+   allowances, so they have the same keys as in lib/allowance.js. Each language has a female and a male default of every type. "cloud:@f.neural"
+   means "the female neural default for whatever language this is"; u instead of f or m means whichever of the two that language usually uses.  */
 const crypto = require('crypto');
 const {JSDOM, VirtualConsole} = require('jsdom');
 const {detectAll} = require('tinyld');
@@ -20,21 +24,31 @@ const LANGS = {
 };
 const langOf = locale => { const l = String(locale || '').toLowerCase().slice(0, 2); return l === 'nb' ? 'no' : l; };
 
-const NEW_LANG = code => ({code, locale:LANGS[code].locale, speed:1, main:'f', phoneF:null, phoneM:null, cloudF:null, cloudM:null});
-const DEFAULTS = () => ({languages:['en', 'fr', 'es', 'it'].map(NEW_LANG), quickVoice:null, starred:[], hidden:[], shown:[], notes:[], pron:[]});
+const CLOUD_TYPES = ['hd', 'studio', 'neural', 'basic'], TYPES = ['phone', ...CLOUD_TYPES];
+const SLOTS = TYPES.flatMap(t => [t + 'F', t + 'M']);                         // phoneF, phoneM, hdF, hdM and so on: a language's default voices
+const NEW_LANG = code => ({code, locale:LANGS[code].locale, speed:1, main:'f', ...Object.fromEntries(SLOTS.map(k => [k, null]))});
+// type: what new audio books start with, and what reads a cloud book when no voice has been chosen
+const DEFAULTS = () => ({type:'hd', languages:['en', 'fr', 'es', 'it'].map(NEW_LANG), quickVoice:null, starred:[], hidden:[], notes:[], pron:[]});
 const MEN = /-(Achird|Algenib|Algieba|Alnilam|Charon|Enceladus|Fenrir|Iapetus|Orus|Puck|Rasalgethi|Sadachbia|Sadaltager|Schedar|Umbriel|Zubenelgenubi)$/;
 function audioSettings(saved){
   const d = DEFAULTS(), s = Object.assign(d, saved || {});
   s.languages = (s.languages || []).filter(l => l && LANGS[l.code]).map(l => {
-    if (!('phone' in l) && !('cloud' in l)) return l;
-    // there used to be one default voice of each kind, and voices could be renamed
-    const {phone, cloud, ...rest} = l, man = MEN.test(cloud || '');
-    return Object.assign(NEW_LANG(l.code), rest, {phoneF:phone || null, [man ? 'cloudM' : 'cloudF']:cloud || null, main:man ? 'm' : 'f'});
+    if ('phone' in l || 'cloud' in l){
+      // there used to be one default voice of each kind, and voices could be renamed
+      const {phone, cloud, ...rest} = l, man = MEN.test(cloud || '');
+      l = Object.assign(rest, {phoneF:phone || null, [man ? 'cloudM' : 'cloudF']:cloud || null, main:man ? 'm' : 'f'});
+    }
+    // then one male and one female cloud default, whatever type they were; now each goes with its own type
+    const {cloudF, cloudM, ...rest} = l, out = Object.assign(NEW_LANG(l.code), rest);
+    for (const [who, v] of [['F', cloudF], ['M', cloudM]]) if (v && !out[cloudTier(v) + who]) out[cloudTier(v) + who] = v;
+    return out;
   });
+  if (!TYPES.includes(s.type)) s.type = 'hd';
+  delete s.shown;                                                          // the older cloud voices used to be hidden until you showed them
   if (s.names){ s.notes = [...(s.notes || []), ...s.names.map(n => ({v:n.v, note:n.name}))]; delete s.names; }
   if (saved && !saved.v && !s.languages.some(l => l.code === 'es')) s.languages.push(NEW_LANG('es'));   // Spanish joined the starting list later
   s.allowance = AL.clean(s.allowance); delete s.limit;                     // there used to be a monthly spending limit; now every job past the stop is asked about
-  s.v = 3;
+  s.v = 4;
   if (!s.languages.some(l => l.code === 'en')) s.languages.unshift(NEW_LANG('en'));   // English is always there: Quick audio needs it
   return s;
 }
@@ -304,20 +318,32 @@ const voiceLang = (ref, phoneVoices) => {
   return langOf(n);
 };
 const allowed = (source, ref) => source === 'mixed' || engineOf(ref) === source;
-// "cloud:@m" and "phone:@f" mean whichever male or female voice is the default for the language being read
-const stand = ref => (/^(phone|cloud):@([mf])$/.exec(ref || '') || []).slice(1);
-const CLOUD_DEFAULT = {f:'Chirp3-HD-Kore', m:'Chirp3-HD-Charon'};
-function defaultVoice(L, engine, who = L.main || 'f'){
-  const own = L[engine + (who === 'm' ? 'M' : 'F')];
-  return own || (engine === 'cloud' ? `cloud:${L.locale}-${CLOUD_DEFAULT[who]}` : 'phone:');
+// A stand-in for a default voice → [type, 'f'|'m'|'u'], or [] if it's an actual voice. Without a type ("cloud:@m", from before there were types) it's natural
+const STAND = /^(phone|cloud):@([fmu])(?:\.(hd|studio|neural|basic))?$/;
+const stand = ref => { const m = STAND.exec(ref || ''); return m ? [m[1] === 'phone' ? 'phone' : m[3] || 'hd', m[2]] : []; };
+const NATURAL = {f:'Chirp3-HD-Kore', m:'Chirp3-HD-Charon'};
+/* The actual voice behind a default. If you haven't picked one in Settings: Kore or Charon for natural, and for the other types the first that Google
+   has (cloudVoices, from lib/tts.js). Some types don't exist in some languages (there's no Italian studio voice, say), and then a natural one reads it.
+   The website does the same sum, in defaultRef. */
+function defaultVoice(L, type, who, cloudVoices){
+  if (who !== 'f' && who !== 'm') who = L.main || 'f';
+  const own = L[type + (who === 'm' ? 'M' : 'F')];
+  if (own) return own;
+  if (type === 'phone') return 'phone:';
+  if (type !== 'hd'){
+    const list = (cloudVoices || []).filter(v => v.locale === L.locale && v.tier === type).sort((a, b) => /Standard/.test(a.name) - /Standard/.test(b.name));
+    const v = list.find(x => x.gender === (who === 'm' ? 'male' : 'female')) || list[0];
+    return v ? 'cloud:' + v.name : defaultVoice(L, 'hd', who);
+  }
+  return `cloud:${L.locale}-${NATURAL[who]}`;
 }
-function resolve({source, levels, mark, lang, settings, phoneVoices}){
+function resolve({source, levels, mark, lang, settings, phoneVoices, cloudVoices}){
   const L = settings.languages.find(l => l.code === lang) || {code:lang, locale:(LANGS[lang] || LANGS.en).locale, speed:1};
-  const speed = Number(L.speed) || 1, real = ref => { const [engine, who] = stand(ref); return engine ? defaultVoice(L, engine, who) : ref; };
+  const speed = Number(L.speed) || 1, real = ref => { const [type, who] = stand(ref); return type ? defaultVoice(L, type, who, cloudVoices) : ref; };
   if (mark && mark.voice && allowed(source, mark.voice)) return {voice:real(mark.voice), from:'box', speed, locale:L.locale};
   for (const [from, ref] of levels) if (ref && allowed(source, ref) && (stand(ref).length || voiceLang(ref, phoneVoices) === lang)) return {voice:real(ref), from, speed, locale:L.locale};
   // in a mixed book, the phone reads anything you haven't chosen a voice for
-  return {voice:defaultVoice(L, source === 'cloud' ? 'cloud' : 'phone'), from:'default', speed, locale:L.locale};
+  return {voice:defaultVoice(L, source !== 'cloud' ? 'phone' : CLOUD_TYPES.includes(settings.type) ? settings.type : 'hd', 'u', cloudVoices), from:'default', speed, locale:L.locale};
 }
 
 /* ---------- words → what's actually said ---------- */
@@ -340,12 +366,12 @@ const CPM = 900;                                                             // 
 const pageLang = (page, codes) => { const a = page.audio || {}; return a.lang || (codes.includes(langOf(page.lang)) ? langOf(page.lang) : null); };
 
 // The boxes of one page with everything worked out; the page editor shows exactly this.
-function readPage(page, {source, bookVoice, chapterVoice, settings, phoneVoices, quick}){
+function readPage(page, {source, bookVoice, chapterVoice, settings, phoneVoices, cloudVoices, quick}){
   const codes = quick ? ['en'] : settings.languages.map(l => l.code), a = page.audio || {};
   const {paras, boxes} = pageBoxes(quick ? {html:page.html} : page);
   const levels = quick ? [['quick', settings.quickVoice]] : [['page', a.voice], ['chapter', chapterVoice], ['book', bookVoice]];
   const base = quick ? 'en' : pageLang(page, codes);
-  const say = (lang, mark) => Object.assign({lang}, resolve({source, levels, mark, lang, settings, phoneVoices}));
+  const say = (lang, mark) => Object.assign({lang}, resolve({source, levels, mark, lang, settings, phoneVoices, cloudVoices}));
   // a short sentence is easier to place knowing what's around it, so each paragraph is looked at first
   let hint = base; const around = paras.map(p => { const l = detect(p.t, codes, hint); if (p.t.length > 40) hint = l; return l; });
   const list = boxes.map(b => {
@@ -379,6 +405,7 @@ function readings({boxes, paras}, {gap, settings}){
 }
 
 const cloudTier = name => /Chirp/i.test(name) ? 'hd' : /Neural2|Polyglot/i.test(name) ? 'neural' : /Studio/i.test(name) ? 'studio' : 'basic';
+const typeOf = ref => engineOf(ref) === 'phone' ? 'phone' : stand(ref)[0] || cloudTier(nameOf(ref));
 function tally(items){
   const s = {chars:0, phone:0, cloud:{}, cloudChars:0, seconds:0};
   for (const it of items){
@@ -389,7 +416,7 @@ function tally(items){
   return s;
 }
 
-function buildScript(book, pages, settings, {phoneVoices, quick} = {}){
+function buildScript(book, pages, settings, {phoneVoices, cloudVoices, quick} = {}){
   const a = book.audio || {}, source = quick ? 'phone' : a.source || 'phone', gap = a.gap != null ? Number(a.gap) : .6, titles = a.titles !== false;
   const chapters = [{id:null, title:null}, ...(book.chapters || [])];
   const known = new Set(chapters.map(c => c.id));
@@ -400,12 +427,12 @@ function buildScript(book, pages, settings, {phoneVoices, quick} = {}){
     if (!mine.length) continue;
     const part = {title:c.title, items:[], marks:[]};
     mine.forEach((p, n) => {
-      const r = readPage(p, {source, bookVoice:a.voice, chapterVoice:c.voice, settings, phoneVoices, quick});
+      const r = readPage(p, {source, bookVoice:a.voice, chapterVoice:c.voice, settings, phoneVoices, cloudVoices, quick});
       const start = part.items.length;
       part.marks.push({title:p.title || 'Untitled', at:start});
       if (titles && c.title && n === 0){
         const codes = settings.languages.map(l => l.code), lang = detect(c.title, codes, 'en');
-        const cr = Object.assign({lang}, resolve({source, levels:[['chapter', c.voice], ['book', a.voice]], lang, settings, phoneVoices}));
+        const cr = Object.assign({lang}, resolve({source, levels:[['chapter', c.voice], ['book', a.voice]], lang, settings, phoneVoices, cloudVoices}));
         part.items.push(item(cr, sentenceEnd(spoken(c.title, settings.pron, lang)), 1.2, {page:p.id}));
       }
       if (titles) part.items.push(item(r.title, r.title.text, 1, {page:p.id}));
@@ -490,4 +517,4 @@ function splitText(text, max = 2200, maxSentence = 700){
   return out;
 }
 
-module.exports = {LANGS, langOf, DEFAULTS, audioSettings, paragraphs, sentences, pageBoxes, saveBoxes, reBox, hash, detect, engineOf, nameOf, voiceLang, resolve, pronounce, readPage, buildScript, transcript, splitText, cloudTier, tally};
+module.exports = {LANGS, TYPES, SLOTS, langOf, DEFAULTS, audioSettings, paragraphs, sentences, pageBoxes, saveBoxes, reBox, hash, detect, engineOf, nameOf, voiceLang, typeOf, resolve, pronounce, readPage, buildScript, transcript, splitText, cloudTier, tally};

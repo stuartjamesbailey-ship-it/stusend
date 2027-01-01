@@ -9,9 +9,9 @@ Turn web articles, pasted text and documents into something to read on a Kindle 
 
 **Books** hold pages, in collapsible chapters if you like. A book is one of two kinds, and can be duplicated as the other.
 - **Text**: sent to the Kindle as one EPUB, with an optional clickable contents page.
-- **Audio**: read by the phone's voices, Google's cloud voices, or a mixture. A voice can be set for the book, a chapter, a page or a paragraph; the nearest one that speaks the paragraph's language is used, and otherwise that language's default. Paragraphs can be skipped or followed by a gap. Languages are spotted by a small piece of code, not AI. The result is an MP3 with a chapter marker at every page (or one MP3 per chapter), for Pocket Casts or anything else.
+- **Audio**: read by the phone's voices, Google's cloud voices, or a mixture. A voice can be set for the book, a chapter, a page or a sentence; the nearest one that speaks the sentence's language is used, and otherwise that language's default. Next to every voice is its type (phone, natural, neural, WaveNet or studio), with what's left of its free allowance. Paragraphs can be skipped or followed by a gap. Languages are spotted by a small piece of code, not AI. The result is an MP3 with a chapter marker at every page (or one MP3 per chapter), for Pocket Casts or anything else.
 
-**Settings**: Kindle and email, voices and languages (star, hide, note, male and female defaults, speed), the four free allowances and where to warn and stop, pronunciation, the Android app, things deleted in the last week, Gemini commands, web scrapers.
+**Settings**: Kindle and email, voices and languages (the default type, a male and a female default of every type for each language, star, hide, note, speed), the four free allowances and where to warn and stop, pronunciation, the Android app, things deleted in the last week, Gemini commands, web scrapers.
 
 **StuSend Audio** (`android/`) is a small companion app. Only an app can save audio in the phone's own voices, so the website queues the work and the app does it. Quick audio, and books using phone or mixed voices, are made there; cloud-only books are made in the browser.
 
@@ -21,7 +21,7 @@ Turn web articles, pasted text and documents into something to read on a Kindle 
 
 An audio book can also be sent to the Kindle as a transcript, to follow while listening: added gaps, and anything that isn't read aloud, are in italics.
 
-**Audio pages** are edited as boxes, one for each sentence (`pageBoxes`, `saveBoxes` in `lib/speech.js`). Boxes are worked out from the page until something is changed, then kept beside it in `boxesGz`. The page's HTML stays the truth: every edit is written back into it, touching only the words that changed, and boxes are only believed while their words match. Neighbouring sentences in the same voice are still read in one go. Voices can be `cloud:@m` or `phone:@f`, meaning the male or female default for whichever language is being read. ▶ plays Google's own recordings from its documentation.
+**Audio pages** are edited as boxes, one for each sentence (`pageBoxes`, `saveBoxes` in `lib/speech.js`). Boxes are worked out from the page until something is changed, then kept beside it in `boxesGz`. The page's HTML stays the truth: every edit is written back into it, touching only the words that changed, and boxes are only believed while their words match. Neighbouring sentences in the same voice are still read in one go. Voices can be `cloud:@m.neural` or `phone:@f`, meaning that type's male or female default for whichever language is being read; `u` means whichever of the two that language usually uses. Until a default is chosen in Settings it's Kore or Charon for natural, and the first in Google's list for the others. Where Google doesn't make a type in a language, a natural voice stands in. The server (`defaultVoice`) and the page (`defaultRef`) do the same sum. ▶ plays Google's own recordings from its documentation.
 
 **Files**: pages and books can be saved as `.stusend.json` and brought back (`exportPage`, `importBook`, `importPage`).
 

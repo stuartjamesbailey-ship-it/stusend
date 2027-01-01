@@ -25,6 +25,8 @@ module.exports = ({db, FieldValue, call, onRequest, settingsRef, booksCol, pages
     const phoneApp = st.phoneApp || null;
     return {settings:SP.audioSettings(st.audio), phoneApp, phoneVoices:(phoneApp && phoneApp.voices) || []};
   }
+  // Google's list of voices, for the types whose defaults come from it. It's kept for 12 hours; books the phone reads don't need it
+  const cloudList = source => source === 'phone' ? [] : TTS.listVoices().catch(() => []);
   // this month's count: how each of the four pots stands, what's been spent past them, and what used it
   async function usage(uid, settings){
     const [s, al] = await Promise.all([usageRef(uid).get(), settings ? settings.allowance : state(uid).then(x => x.settings.allowance)]), u = s.exists ? s.data() : {};
@@ -36,8 +38,8 @@ module.exports = ({db, FieldValue, call, onRequest, settingsRef, booksCol, pages
   const asPage = doc => { const x = doc.data(); return {id:doc.id, title:x.title, lang:x.lang, chapterId:x.chapterId || null, audio:x.audio || {}, html:ungz(x.htmlGz), boxes:boxesIn(x)}; };
   async function bookScript(uid, bookId){
     const {snap} = await getBook(uid, bookId), st = await state(uid), b = snap.data();
-    const pages = (await fullPages(uid, snap)).map(asPage);
-    return {book:b, script:SP.buildScript({title:b.title, audio:bookAudio(b.audio), chapters:b.chapters || []}, pages, st.settings, {phoneVoices:st.phoneVoices})};
+    const [full, cloudVoices] = await Promise.all([fullPages(uid, snap), cloudList(bookAudio(b.audio).source)]), pages = full.map(asPage);
+    return {book:b, script:SP.buildScript({title:b.title, audio:bookAudio(b.audio), chapters:b.chapters || []}, pages, st.settings, {phoneVoices:st.phoneVoices, cloudVoices})};
   }
   const revOf = page => SP.hash(page.html + JSON.stringify(page.boxes || (page.audio || {}).marks || ''));
   async function onePage(uid, bookId, pageId){
@@ -45,7 +47,7 @@ module.exports = ({db, FieldValue, call, onRequest, settingsRef, booksCol, pages
     const {pref, data} = await loadPage(uid, snap.id, pageId);
     const b = snap.data(), a = bookAudio(b.audio), page = Object.assign(asPage(await pref.get()), {title:data.title});
     const chapter = (b.chapters || []).find(c => c.id === data.chapterId);
-    const r = SP.readPage(page, {source:a.source, bookVoice:a.voice, chapterVoice:chapter && chapter.voice, settings:st.settings, phoneVoices:st.phoneVoices});
+    const r = SP.readPage(page, {source:a.source, bookVoice:a.voice, chapterVoice:chapter && chapter.voice, settings:st.settings, phoneVoices:st.phoneVoices, cloudVoices:await cloudList(a.source)});
     return {id:pref.id, rev:revOf(page), title:data.title, voice:page.audio.voice || null, lang:page.audio.lang || null, source:a.source, gap:a.gap, chapterVoice:(chapter && chapter.voice) || null, bookVoice:a.voice || null,
       boxes:r.boxes.map(({text, from_, to_, locale, ...x}) => x)};
   }
@@ -173,13 +175,14 @@ module.exports = ({db, FieldValue, call, onRequest, settingsRef, booksCol, pages
   const ref01 = (v, lo, hi, dflt) => { const n = Number(v); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : dflt; };
   const refs = list => [...new Set((Array.isArray(list) ? list : []).map(cleanVoice).filter(Boolean))].slice(0, 500);
   function cleanSettings(d){
+    d = SP.audioSettings(Object.assign({}, d, {v:d.v || 4, languages:Array.isArray(d.languages) ? d.languages : []}));      // a page that's been open since before an update sends them the old way
     const langs = [], seen = new Set();
-    for (const l of Array.isArray(d.languages) ? d.languages : []){
+    for (const l of d.languages){
       const L = l && SP.LANGS[l.code]; if (!L || seen.has(l.code)) continue; seen.add(l.code);
       langs.push({code:l.code, locale:[L.locale, ...L.alt].includes(l.locale) ? l.locale : L.locale, speed:ref01(l.speed, .5, 2, 1), main:l.main === 'm' ? 'm' : 'f',
-        ...Object.fromEntries(['phoneF', 'phoneM', 'cloudF', 'cloudM'].map(k => { const v = cleanVoice(l[k]); return [k, v && v.startsWith(k.slice(0, 5)) && !v.includes('@') ? v : null]; }))});
+        ...Object.fromEntries(SP.SLOTS.map(k => { const v = cleanVoice(l[k]); return [k, v && !v.includes('@') && SP.typeOf(v) === k.slice(0, -1) ? v : null]; }))});
     }
-    return {v:3, languages:langs, quickVoice:cleanVoice(d.quickVoice), starred:refs(d.starred), hidden:refs(d.hidden), shown:refs(d.shown),
+    return {v:4, type:SP.TYPES.includes(d.type) ? d.type : 'hd', languages:langs, quickVoice:cleanVoice(d.quickVoice), starred:refs(d.starred), hidden:refs(d.hidden),
       notes:(Array.isArray(d.notes) ? d.notes : []).slice(0, 300).map(n => ({v:cleanVoice(n && n.v), note:String(n && n.note || '').trim().slice(0, 60)})).filter(n => n.v && n.note), allowance:AL.clean(d.allowance),
       pron:(Array.isArray(d.pron) ? d.pron : []).slice(0, 300).map(p => ({from:String(p.from || '').trim().slice(0, 80), to:String(p.to || '').trim().slice(0, 120), lang:SP.LANGS[p.lang] ? p.lang : null})).filter(p => p.from && p.to)};
   }

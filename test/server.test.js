@@ -462,9 +462,45 @@ test('what the old bookmarklets left behind is cleared away, but not the Android
 test('voices, names and gaps chosen before boxes existed carry over', () => {
   const SP = require('../functions/lib/speech');
   const s = SP.audioSettings({v:2, languages:[{code:'en', locale:'en-GB', speed:1, phone:'phone:en-gb-x-rjs-local', cloud:'cloud:en-GB-Chirp3-HD-Charon'}, {code:'it', locale:'it-IT', speed:.9, phone:null, cloud:'cloud:it-IT-Chirp3-HD-Leda'}], starred:['cloud:it-IT-Chirp3-HD-Puck'], names:[{v:'cloud:it-IT-Chirp3-HD-Puck', name:'Marco'}], limit:5});
-  assert.deepEqual(s.languages.map(l => [l.code, l.main, l.phoneF, l.cloudF, l.cloudM, l.speed]), [['en', 'm', 'phone:en-gb-x-rjs-local', null, 'cloud:en-GB-Chirp3-HD-Charon', 1], ['it', 'f', null, 'cloud:it-IT-Chirp3-HD-Leda', null, .9]]);
+  assert.deepEqual(s.languages.map(l => [l.code, l.main, l.phoneF, l.hdF, l.hdM, l.speed]), [['en', 'm', 'phone:en-gb-x-rjs-local', null, 'cloud:en-GB-Chirp3-HD-Charon', 1], ['it', 'f', null, 'cloud:it-IT-Chirp3-HD-Leda', null, .9]]);
   assert.deepEqual(s.notes, [{v:'cloud:it-IT-Chirp3-HD-Puck', note:'Marco'}]); assert.equal(s.names, undefined); assert.equal(s.limit, undefined); assert.equal(s.allowance.stop, 95);
   const html = '<p>Buonasera a tutti. Come state?</p><p>A note for me.</p><p>Fine della lezione.</p>', h = SP.paragraphs(html).map(p => p.h);
   const b = SP.pageBoxes({html, audio:{marks:[{i:0, h:h[0], voice:'cloud:it-IT-Chirp3-HD-Puck', gap:4}, {i:1, h:h[1], skip:true}]}}).boxes;
   assert.deepEqual(b.map(x => [x.t, x.voice || null, x.gap ?? null, !!x.skip]), [['Buonasera a tutti.', 'cloud:it-IT-Chirp3-HD-Puck', null, false], ['Come state?', 'cloud:it-IT-Chirp3-HD-Puck', 4, false], ['A note for me.', null, null, true], ['Fine della lezione.', null, null, false]]);
+});
+
+test('the five types of voice: each language has its own defaults of every type', () => {
+  const SP = require('../functions/lib/speech');
+  // the one cloud default of each sex there used to be goes with the type it belongs to, and nothing starts off hidden any more
+  let s = SP.audioSettings({v:3, languages:[{code:'en', locale:'en-GB', speed:1, main:'f', cloudF:'cloud:en-GB-Neural2-C', cloudM:'cloud:en-GB-Chirp3-HD-Puck', phoneF:'phone:x'}], shown:['cloud:en-GB-Studio-B'], hidden:['cloud:en-GB-Chirp3-HD-Leda']});
+  const en = s.languages[0]; assert.deepEqual([s.type, en.neuralF, en.neuralM, en.hdF, en.hdM, en.phoneF, 'cloudF' in en, 'shown' in s, s.hidden.length], ['hd', 'cloud:en-GB-Neural2-C', null, null, 'cloud:en-GB-Chirp3-HD-Puck', 'phone:x', false, false, 1]);
+  const V = (name, gender) => ({name, gender, locale:name.slice(0, 5), tier:SP.cloudTier(name)});
+  const cloudVoices = [V('en-GB-Neural2-A', 'female'), V('en-GB-Neural2-B', 'male'), V('en-GB-Standard-A', 'female'), V('en-GB-Wavenet-F', 'female'), V('en-GB-Wavenet-B', 'male'), V('es-ES-Studio-F', 'male'), V('it-IT-Neural2-E', 'female')];
+  const who = (voice, lang, over = {}) => SP.resolve({source:'mixed', levels:[['book', voice]], mark:null, lang, settings:Object.assign({}, s, over), phoneVoices:[], cloudVoices}).voice;
+  s = SP.audioSettings({v:4, languages:[{code:'en', locale:'en-GB', main:'m', neuralF:'cloud:en-GB-Neural2-C'}, {code:'it', locale:'it-IT'}, {code:'es', locale:'es-ES'}]});
+  assert.equal(who('cloud:@f.neural', 'en'), 'cloud:en-GB-Neural2-C', 'the one chosen in Settings'); assert.equal(who('cloud:@m.neural', 'en'), 'cloud:en-GB-Neural2-B', 'otherwise Google’s first');
+  assert.equal(who('cloud:@u.neural', 'en'), 'cloud:en-GB-Neural2-B', 'whichever the language usually uses'); assert.equal(who('cloud:@u.neural', 'it'), 'cloud:it-IT-Neural2-E');
+  assert.equal(who('cloud:@f.basic', 'en'), 'cloud:en-GB-Wavenet-F', 'WaveNet before Standard'); assert.equal(who('cloud:@f.studio', 'es'), 'cloud:es-ES-Studio-F', 'the only one there is');
+  assert.equal(who('cloud:@m.studio', 'it'), 'cloud:it-IT-Chirp3-HD-Charon', 'no such type in Italian, so a natural one'); assert.equal(who('cloud:@m', 'en'), 'cloud:en-GB-Chirp3-HD-Charon'); assert.equal(who('phone:@u', 'en'), 'phone:');
+  // a cloud book with no voice chosen uses the default type; a mixed one uses the phone
+  const none = (source, type) => SP.resolve({source, levels:[], mark:null, lang:'en', settings:Object.assign({}, s, {type}), phoneVoices:[], cloudVoices}).voice;
+  assert.deepEqual([none('cloud', 'hd'), none('cloud', 'neural'), none('cloud', 'phone'), none('mixed', 'neural')], ['cloud:en-GB-Chirp3-HD-Charon', 'cloud:en-GB-Neural2-B', 'cloud:en-GB-Chirp3-HD-Charon', 'phone:']);
+});
+
+test('the default type of voice: what new audio books start with, and which allowance they use', async () => {
+  const save = async over => (await audio('saveSettings', {settings:Object.assign((await audio('settings')).settings, over)})).settings, make = (type, title = 'T') => books('create', {title, type});
+  const text = '<p>This is an ordinary English sentence about the weather.</p>', fill = async b => { await books('addPage', Object.assign({bookId:b.id}, page('One', text))); return (await audio('count', {bookId:b.id})).total.cloud; };
+  let b = await make('audio'); assert.equal(b.audio.source, 'cloud'); assert.deepEqual(Object.keys(await fill(b)), ['hd']);
+  await books('set', {bookId:b.id, audio:{voice:'cloud:@u.studio'}}); assert.deepEqual(Object.keys((await audio('count', {bookId:b.id})).total.cloud), ['studio']);
+  const p = (await books('open', {bookId:b.id})).pages[0], r = await audio('page', {bookId:b.id, pageId:p.id}); assert.deepEqual([r.bookVoice, r.boxes[0].voice, r.boxes[0].from], ['cloud:@u.studio', 'cloud:en-GB-Studio-B', 'book']);
+  await books('set', {bookId:b.id, audio:{voice:'cloud:@u.nonsense'}}); assert.equal((await books('open', {bookId:b.id})).book.audio.voice, null);
+  // the choices are kept, each voice only where it belongs
+  let s = await save({type:'phone', languages:[{code:'en', locale:'en-GB', main:'m', studioM:'cloud:en-GB-Studio-B', studioF:'cloud:en-GB-Neural2-A', hdF:'cloud:@f', cloudM:'cloud:en-GB-Neural2-D'}]});
+  assert.deepEqual([s.type, s.languages[0].studioM, s.languages[0].studioF, s.languages[0].hdF, s.languages[0].neuralM], ['phone', 'cloud:en-GB-Studio-B', null, null, 'cloud:en-GB-Neural2-D']);
+  assert.equal((await make('audio')).audio.source, 'phone'); assert.equal((await save({type:'made up'})).type, 'hd');
+  // a text book turned into an audio one starts with the default too, unless you'd already chosen
+  b = await make('text'); await F.db.doc(`${U}/books/${b.id}`).update({audio:{source:'phone', voice:null, gap:.6, titles:true, split:false}});
+  assert.equal((await books('duplicate', {bookId:b.id, type:'audio'})).audio.source, 'cloud');
+  assert.equal((await books('set', {bookId:b.id, type:'audio'})).audio.source, 'cloud'); await books('set', {bookId:b.id, audio:{source:'phone'}}); await books('set', {bookId:b.id, type:'text'});
+  assert.equal((await books('set', {bookId:b.id, type:'audio'})).audio.source, 'phone');
 });

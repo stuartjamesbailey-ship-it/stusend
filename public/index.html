@@ -272,7 +272,7 @@ a.btn{text-decoration:none;display:inline-block}
 .bx-t{border:0!important;padding:3px 5px!important;min-height:0!important;resize:none!important;overflow:hidden;font-size:16px;line-height:1.45;border-radius:6px!important;background:none!important;field-sizing:content;display:block;width:100%}
 .bx.h .bx-t{font-weight:600;font-size:18px}
 .bx.off .bx-t{color:var(--off);font-style:italic}
-.bx-c{display:grid;grid-template-columns:auto 156px 30px 30px;gap:4px;align-items:center}
+.bx-c{display:grid;grid-template-columns:auto 148px 150px 30px 30px;gap:4px;align-items:center}
 .sel.xs{font-size:12.5px;padding:3px 4px;min-height:30px;border-radius:7px;width:100%}
 .ib{border:1px solid var(--line);background:var(--field);border-radius:7px;width:30px;height:30px;padding:0;cursor:pointer;color:var(--muted);font-size:14px;line-height:1}
 .ib svg.ic{width:17px;height:17px;vertical-align:-4px}
@@ -286,7 +286,8 @@ a.btn{text-decoration:none;display:inline-block}
 .gapl input.num{width:54px!important;padding:3px 6px!important;font-size:14px}
 .gapl .ib{width:24px;height:24px;font-size:12px}
 /* on a phone, a box's controls go in a row along its top edge, so the words get the full width */
-@container (max-width:620px){.bxw{contain-intrinsic-size:auto 112px}.bx{grid-template-columns:minmax(0,1fr);gap:5px}.bx-c{order:-1;grid-template-columns:88px minmax(0,1fr) 34px 34px;gap:6px}.bx-c .sel.xs{min-height:34px;font-size:13px}.bx-c .ib{width:34px;height:34px}.bx-c span.lg{display:none}.bx-c:has(span.lg){grid-template-columns:minmax(0,1fr) 34px 34px}.gapl{margin-left:74px}}
+@container (max-width:700px){.bxw{contain-intrinsic-size:auto 152px}.bx{grid-template-columns:minmax(0,1fr);gap:5px}.bx-c{order:-1;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) 34px 34px;gap:6px}.bx-c .sel.xs{min-height:34px;font-size:13px}.bx-c .ib{width:34px;height:34px}.gapl{margin-left:74px}
+  .bx-c .lg{grid-column:1/3}.bx-c .vt,.bx-c .vc{order:1}.bx-c .vc{grid-column:2/5}.bx-c span.lg{display:none}.bx-c:has(span.lg) :is(.vt,.vc){order:0;grid-column:auto}}
 .saved{font-size:12.5px;color:var(--muted)}
 .field.tall{display:block}.field.tall .sel{width:100%;margin-top:6px}
 .para .gap{display:flex;align-items:center;gap:5px;font-size:13px;color:var(--muted)}
@@ -295,7 +296,6 @@ a.btn{text-decoration:none;display:inline-block}
 .vrow:first-child{border-top:0}
 .vrow .vn{flex:1;min-width:0;overflow-wrap:anywhere}
 .vrow .vn small{display:block;color:var(--muted);font-size:12.5px}
-.vrow.off .vn{opacity:.5}
 .vrow input[type=text]{padding:7px 9px;font-size:15px;margin-top:4px}
 .vpair{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px;margin-top:8px}
 .vpair label{font-size:12.5px;color:var(--muted);min-width:0}
@@ -305,8 +305,14 @@ a.btn{text-decoration:none;display:inline-block}
 .chk{display:flex;gap:10px;align-items:flex-start;border-top:1px solid var(--line);padding:10px 0;cursor:pointer}
 .chk:first-of-type{border-top:0}
 .chk input{width:20px;height:20px;accent-color:var(--accent);flex:none;margin-top:1px}
-.langs>.lang{border-top:1px solid var(--line);padding:12px 0}
-.langs>.lang:first-child{border-top:0;padding-top:0}
+.langs{border-top:1px solid var(--line)}
+.lang{border-bottom:1px solid var(--line)}.lang:last-child{border-bottom:0}
+.lang>summary{list-style:none;cursor:pointer;padding:13px 2px;display:flex;align-items:center;gap:8px}
+.lang>summary::-webkit-details-marker{display:none}
+.lang>summary::before{content:"▸";color:var(--muted);width:12px}.lang[open]>summary::before{content:"▾"}
+.lang>summary .ps{margin-left:auto;text-align:right}
+.lang>div{padding:0 0 14px}
+.vtype{border-top:1px solid var(--line);padding:9px 0 11px}.vtype .vpair{margin-top:4px}
 .pron{display:grid;grid-template-columns:1fr 1fr auto;gap:6px;margin-top:8px}
 .pron input{min-width:0}
 .sticky{position:sticky;bottom:0;background:var(--card);padding:10px 0 calc(4px + env(safe-area-inset-bottom));margin-top:6px}
@@ -481,7 +487,8 @@ details.set>div{padding:0 16px 16px}
         <h2>Make as audio</h2>
         <div class="seg" id="bk-source" style="margin:4px 0 2px"><button data-source="phone">Phone</button><button data-source="cloud">Cloud</button><button data-source="mixed">Mixed</button></div>
         <p class="hint" id="bk-source-hint" style="margin-bottom:6px"></p>
-        <div class="field tall"><label for="bk-voice">Voice<small>For the whole book, unless a chapter, page or sentence has its own</small></label><select class="sel" id="bk-voice"></select></div>
+        <div class="field tall"><span>Voice<small>For the whole book, unless a chapter, page or sentence has its own. Brackets show the free characters left this month</small></span>
+          <div class="vpair" style="grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)"><label>Type<select class="sel" id="bk-vtype"></select></label><label>Voice<select class="sel" id="bk-voice"></select></label></div><p class="hint" id="bk-vhint"></p></div>
         <div class="field"><span>Gap between paragraphs<small>In seconds</small></span><input type="text" inputmode="decimal" class="num" id="bk-gap"></div>
         <label class="switch"><span>Read titles aloud</span><input type="checkbox" id="bk-titles"><span class="tg"></span></label>
         <label class="switch"><span>One file for each chapter<small>Otherwise it’s one file, with a marker at every page</small></span><input type="checkbox" id="bk-split"><span class="tg"></span></label>
@@ -502,6 +509,7 @@ details.set>div{padding:0 16px 16px}
     <div class="card">
       <div class="aphead">
         <label class="apt">Title<input type="text" id="ap-title" maxlength="300"></label>
+        <label>Type of voice<select class="sel" id="ap-vtype"></select></label>
         <label>Voice for this page<select class="sel" id="ap-voice"></select></label>
         <label>Language<select class="sel" id="ap-lang"></select></label>
         <div class="btns"><button class="btn small ghost hidden" id="ap-ai">✨ Gemini</button><button class="btn small ghost hidden" id="ap-undo">↶ Undo Gemini</button></div>
@@ -564,6 +572,7 @@ details.set>div{padding:0 16px 16px}
     </div></details>
     <details class="card set" id="set-voices"><summary>Voices and languages</summary><div>
       <div id="s-voices-msg"></div>
+      <div class="field tall"><label for="s-type">Default type of voice<small>For new audio books, and cloud ones where you haven’t chosen</small></label><select class="sel" id="s-type"></select><p class="hint" id="s-type-hint"></p></div>
       <div class="langs" id="s-langs"><p class="hint">Loading…</p></div>
       <div class="field"><span>Add a language</span><select class="sel" id="s-lang-add"></select></div>
       <div class="field tall"><label for="s-quick">Quick audio voice<small>English, read by your phone</small></label><select class="sel" id="s-quick"></select></div>
@@ -1162,7 +1171,7 @@ function ask({title, html = '', input = false, value = '', ok = 'OK', danger = f
     $('ask-no').onclick = () => done(null);
     $('modal').onclick = e => { if (e.target === $('modal')) done(null); };
     if (ok) $('ask-ok').onclick = () => done(input ? $('ask-in').value.trim() : true);
-    $('sheet').querySelectorAll('[data-pick]').forEach(b => b.onclick = () => done(b.dataset.pick));
+    $('sheet').onclick = e => { const b = e.target.closest('[data-pick]'); if (b) done(b.dataset.pick); };
     if (input){ const i = $('ask-in'); i.focus(); i.select(); i.onkeydown = e => { if (e.key === 'Enter') $('ask-ok').click(); }; }
   });
 }
@@ -1484,7 +1493,7 @@ async function chapterAct(id, act){
   if (act === 'up' || act === 'down'){ const j = i + (act === 'up' ? -1 : 1); if (!chs[j]) return; [chs[i], chs[j]] = [chs[j], chs[i]]; return arranged(); }
   if (act === 'more') act = await menu(c.title, chapterItems(c));
   if (act === 'rename'){ const t = await ask({title:'Rename chapter', input:true, value:c.title, ok:'Save'}); if (t){ c.title = t; arranged(); } }
-  if (act === 'voice'){ const v = await pickVoice({title:'Voice for this chapter', source:book.audio.source, none:'Same as the book'}); if (v !== undefined){ c.voice = v; arranged(); } }
+  if (act === 'voice'){ await loadAudio(); const a = book.audio, v = await pickVoice({title:'Voice for this chapter', type:typeOf([c.voice, a.voice].find(r => r && fits(a.source, r))) || usualType(a.source), none:'Same as the book'}); if (v !== undefined){ if (await mixIfNeeded(v)) renderAudioOptions(); c.voice = v; arranged(); } }
   if (act === 'ungroup'){ BOOK.pages.forEach(p => { if (p.chapterId === id) p.chapterId = null; }); chs.splice(i, 1); arranged(); }
   if (act === 'del'){
     const mine = BOOK.pages.filter(p => p.chapterId === id);
@@ -1619,7 +1628,15 @@ async function keepPage(payload, btn, then){
 }
 
 /* ---------- voices ----------
-   A voice is "phone:<name>" or "cloud:<name>". AUDIO holds the audio settings, the phone's voices (as the Android app reported them) and the allowance. */
+   A voice is "phone:<name>" or "cloud:<name>". AUDIO holds the audio settings, the phone's voices (as the Android app reported them) and the allowance.
+   There are five types: the phone's, and four of Google's, each with a free allowance of its own. Wherever a voice can be chosen, its type is next to it. */
+const TYPES = {
+  phone:{n:'Phone', hint:'Your phone’s own voices. Always free, with no limit.'},
+  hd:{n:'Natural', hint:'Google’s newest and most lifelike voices, which it calls Chirp 3 HD. The best choice for most things.'},
+  neural:{n:'Neural', hint:'An older type, which Google calls Neural2. Clear, but less lifelike than Natural.'},
+  basic:{n:'WaveNet', hint:'Older and plainer, with the biggest free allowance. Google’s Standard voices are here too, as they share it.'},
+  studio:{n:'Studio', hint:'An older type, made for narration. By far the dearest once its free allowance has gone.'}
+};
 let AUDIO = null, CLOUD = null, cloudErr = null, COUNT = null, MAKING = null, audioLoad = null;
 async function loadAudio(fresh){
   if (AUDIO && !fresh) return AUDIO;
@@ -1637,66 +1654,104 @@ function loadCloudVoices(again){
 const vEngine = r => String(r || '').split(':')[0], vName = r => String(r || '').slice(String(r || '').indexOf(':') + 1);
 const langCode = l => { l = String(l || '').slice(0, 2).toLowerCase(); return l === 'nb' ? 'no' : l; };
 const allVoices = () => [...(AUDIO.phoneVoices || []).map(v => ({ref:'phone:' + v.name, locale:v.locale, network:v.network, tier:'phone'})), ...(CLOUD || []).map(v => ({ref:'cloud:' + v.name, locale:v.locale, gender:v.gender, tier:v.tier, label:v.label}))];
-const isDef = r => /^(phone|cloud):@[mf]$/.test(r || '');                       // "whichever male or female voice is the default"
-function voiceLabel(ref){
+// "cloud:@f.neural" is the female neural default for whichever language is being read; u instead of f or m is the one that language usually uses
+const isDef = r => /^(phone|cloud):@[fmu]/.test(r || ''), whoOf = r => isDef(r) ? vName(r)[1] : null, standIn = (type, who) => type === 'phone' ? `phone:@${who}` : `cloud:@${who}.${type}`;
+const typeOf = r => { if (!r) return null; const n = vName(r); return vEngine(r) === 'phone' ? 'phone' : isDef(r) ? n.split('.')[1] || 'hd' : /Chirp/i.test(n) ? 'hd' : /Neural2|Polyglot/i.test(n) ? 'neural' : /Studio/i.test(n) ? 'studio' : 'basic'; };
+const cloudType = () => { const t = AUDIO.settings.type; return TYPES[t] && t !== 'phone' ? t : 'hd'; }, usualType = source => source === 'cloud' ? cloudType() : 'phone';
+// bare: for where the type is already shown beside it, so natural voices are just "Kore"
+function voiceLabel(ref, bare){
   if (!ref) return '';
-  const n = vName(ref);
-  if (isDef(ref)) return `Default ${n[1].toUpperCase()}`;
-  if (vEngine(ref) === 'cloud'){ const v = (CLOUD || []).find(x => x.name === n), m = /^[a-z]{2,3}-[A-Z]{2}-(.+?)-([^-]+)$/.exec(n); return v ? v.label : m ? m[2] : n; }
+  const n = vName(ref), who = whoOf(ref);
+  if (who) return (bare ? '' : TYPES[typeOf(ref)].n + ': ') + (who === 'u' ? 'usual voice' : `Default ${who.toUpperCase()}`);
+  if (vEngine(ref) === 'cloud'){ const m = /^[a-z]{2,3}-[A-Z]{2}-(.+?)-([^-]+)$/.exec(n), kind = m && ({'Chirp3-HD':bare ? '' : 'Natural', Studio:'Studio', Neural2:'Neural', Wavenet:'WaveNet', Standard:'Standard'}[m[1]] ?? m[1]); return m ? `${kind} ${m[2]}`.trim() : n; }
   if (!n) return 'phone’s own voice';
   const m = /-x-([a-z0-9]+)/i.exec(n); return `Phone ${m ? m[1].toUpperCase() : n}`;
 }
 const noteOf = r => ((AUDIO && AUDIO.settings.notes || []).find(n => n.v === r) || {}).note || '';
-const voiceText = r => voiceLabel(r) + (noteOf(r) ? ` (${noteOf(r)})` : '');
-const brief = r => [voiceLabel(r), noteOf(r)].filter(Boolean).join(', ');        // for inside brackets
-const voiceNote = v => [v.tier === 'phone' ? (v.network ? 'needs the internet' : 'works offline') : ({hd:'Natural', studio:'Studio', neural:'Neural', basic:'Basic'})[v.tier], v.gender, v.locale].filter(Boolean).join(' · ');
+const voiceText = (r, bare) => voiceLabel(r, bare) + (noteOf(r) ? ` (${noteOf(r)})` : '');
+const brief = (r, bare) => [voiceLabel(r, bare), noteOf(r)].filter(Boolean).join(', ');        // for inside brackets
+const voiceNote = v => [TYPES[v.tier].n, v.tier === 'phone' ? (v.network ? 'needs the internet' : 'works offline') : v.gender, accent(v.locale) !== v.locale && accent(v.locale)].filter(Boolean).join(' · ');
 const isStar = r => AUDIO.settings.starred.includes(r);
-// the phone's voices and Google's natural ones show unless you hide them; the older cloud voices are hidden unless you show them
-const isShown = v => AUDIO.settings.shown.includes(v.ref) || (!AUDIO.settings.hidden.includes(v.ref) && (v.tier === 'phone' || v.tier === 'hd'));
+const isHidden = r => AUDIO.settings.hidden.includes(r);                      // only ever because you've hidden it
 const fits = (source, ref) => source === 'mixed' || vEngine(ref) === source;
 const langName = c => (AUDIO.langs[c] || {}).name || c;
 const langSet = c => AUDIO.settings.languages.find(l => l.code === c);
-// the voice a default stands for: engine 'phone' or 'cloud', who 'm' or 'f'
-function defaultRef(engine, code, who){
+// the voice a default stands for. The server does the same sum (defaultVoice in lib/speech.js). own false: what it would be if you hadn't picked one
+function defaultRef(type, code, who, own = true){
   const l = langSet(code); if (!l) return null;
-  return l[engine + (who === 'm' ? 'M' : 'F')] || (engine === 'cloud' ? `cloud:${l.locale}-Chirp3-HD-${who === 'm' ? 'Charon' : 'Kore'}` : 'phone:');
+  if (who !== 'f' && who !== 'm') who = l.main || 'f';
+  const mine = own && l[type + who.toUpperCase()]; if (mine) return mine;
+  if (type === 'phone') return 'phone:';
+  if (type === 'hd') return `cloud:${l.locale}-Chirp3-HD-${who === 'm' ? 'Charon' : 'Kore'}`;
+  if (!CLOUD) return null;
+  const list = ofType(type, l.locale).sort((a, b) => /Standard/.test(a.name) - /Standard/.test(b.name)), v = list.find(x => x.gender === (who === 'm' ? 'male' : 'female')) || list[0];
+  return v ? 'cloud:' + v.name : defaultRef('hd', code, who);
 }
+const ofType = (type, locale) => (CLOUD || []).filter(v => v.tier === type && v.locale === locale), realRef = (r, code) => isDef(r) ? defaultRef(typeOf(r), code, whoOf(r)) : r;
+// Google doesn't make every type in every language
+const noneIn = (type, code) => type !== 'phone' && !!CLOUD && !!langSet(code) && !ofType(type, langSet(code).locale).length;
+const noneText = code => langSet(code).locale === AUDIO.langs[code].locale ? `none in ${langName(code)}` : `none in ${accent(langSet(code).locale)} ${langName(code)}`;
 const mainOf = code => (langSet(code) || {}).main || 'f';
-/* The choices in a voice drop-down: what it would otherwise be, the male and female defaults, your starred voices, whatever's chosen now, then More.
+/* ---------- the two drop-downs: which type, and which voice of that type ----------
+   The types show what's left of each free allowance. With a language, one Google doesn't make in it says so, and can't be picked. */
+const freeLeft = type => { const p = AUDIO.usage.pots[type]; return p ? Math.max(0, p.free - p.used) : 0; };
+const roughly = n => n >= 1e6 ? `${Math.floor(n / 1e4) / 100}m` : n >= 1e3 ? `${Math.floor(n / 1e3)}k` : String(n);
+const leftText = type => type === 'phone' ? 'always free' : freeLeft(type) ? `${roughly(freeLeft(type))} free` : 'none left free';
+const typeOptions = (type, code) => Object.keys(TYPES).map(t => { const no = code && noneIn(t, code); return `<option value="${t}" ${t === type ? 'selected' : ''} ${no ? 'disabled' : ''}>${TYPES[t].n} (${esc(no ? noneText(code) : leftText(t))})</option>`; }).join('');
+/* The voices: what it would otherwise be, that type's female and male defaults, your starred voices, whatever's chosen now, then More.
    code: just one language, or all of them. none: words for leaving it alone, or null when that means the usual default. */
-function voiceOptions({source, value, none = null, code}){
-  const langs = code ? [code] : AUDIO.settings.languages.map(l => l.code), both = source === 'mixed', engines = both ? ['phone', 'cloud'] : [source], tag = r => both ? `, ${vEngine(r)}` : '';
-  const usual = none ? null : `${source === 'cloud' ? 'cloud' : 'phone'}:@${mainOf(langs[0])}`, alike = langs.every(c => mainOf(c) === mainOf(langs[0]));
-  const opt = (r, label, v = r) => `<option value="${esc(v)}" ${v === (value || '') ? 'selected' : ''}>${esc(label)}</option>`;
-  const defs = engines.flatMap(e => ['f', 'm'].map(w => {
-    const ref = `${e}:@${w}`, real = code && defaultRef(e, code, w);
-    if (e === 'phone' && w === 'm' && langs.every(c => !(langSet(c) || {}).phoneM) && value !== ref && usual !== ref) return '';      // the phone has only one voice of its own
-    return opt(ref, `${voiceLabel(ref)}${tag(ref)}${real ? ` (${brief(real)})` : ''}`, ref === usual && alike ? '' : ref);
-  })).join('');
-  const stars = allVoices().filter(v => langs.includes(langCode(v.locale)) && fits(source, v.ref) && isStar(v.ref)), line = v => opt(v.ref, voiceText(v.ref) + tag(v.ref));
-  const extra = value && !isDef(value) && !stars.some(v => v.ref === value) ? opt(value, voiceText(value) + tag(value)) : '';
-  return (none ? opt('', none) : alike ? '' : opt('', 'Your defaults')) + defs + extra +
-    (code ? stars.map(line).join('') : langs.map(c => { const l = stars.filter(v => langCode(v.locale) === c); return l.length ? `<optgroup label="${esc(langName(c))}">${l.map(line).join('')}</optgroup>` : ''; }).join('')) + '<option value="__more">More voices…</option>';
+function voiceOptions({type, source, value, none = null, code}){
+  const langs = code ? [code] : AUDIO.settings.languages.map(l => l.code), main = mainOf(langs[0]), alike = langs.every(c => mainOf(c) === main);
+  const usual = !none && !value && type === usualType(source) ? '' : standIn(type, 'u');
+  let who = value ? whoOf(value) : none ? null : 'u'; if (who === 'u' && alike) who = main;
+  const opt = (v, label, on) => `<option value="${esc(v)}" ${on ? 'selected' : ''}>${esc(label)}</option>`, line = r => opt(r, voiceText(r, true), r === value);
+  const defs = ['f', 'm'].map(w => {
+    if (type === 'phone' && w === 'm' && who !== 'm' && main !== 'm' && langs.every(c => !(langSet(c) || {}).phoneM)) return '';      // the phone has only one voice of its own
+    const real = code && defaultRef(type, code, w); return opt(alike && w === main ? usual : standIn(type, w), `Default ${w.toUpperCase()}${real ? ` (${brief(real, typeOf(real) === type)})` : ''}`, who === w);
+  }).join('');
+  const stars = allVoices().filter(v => v.tier === type && langs.includes(langCode(v.locale)) && isStar(v.ref)), extra = value && !isDef(value) && !stars.some(v => v.ref === value) ? line(value) : '';
+  return (none ? opt('', none, !value) : '') + (alike ? '' : opt(usual, 'Each language’s usual voice', who === 'u')) + defs + extra +
+    (code ? stars.map(v => line(v.ref)).join('') : langs.map(c => { const l = stars.filter(v => langCode(v.locale) === c); return l.length ? `<optgroup label="${esc(langName(c))}">${l.map(v => line(v.ref)).join('')}</optgroup>` : ''; }).join('')) + '<option value="__more">More voices…</option>';
+}
+// changing the type keeps it male or female
+function retyped(type, from){
+  const v = from && !isDef(from) && allVoices().find(x => x.ref === from), g = from && (whoOf(from) || (v && v.gender && v.gender[0]));
+  return standIn(type, g || 'u');
 }
 // one actual voice, for Settings
-function oneVoice({engine, code, value, gender, none}){
-  const list = allVoices().filter(v => langCode(v.locale) === code && vEngine(v.ref) === engine && isStar(v.ref) && (!gender || !v.gender || v.gender === gender)), refs = [...new Set([value, ...list.map(v => v.ref)].filter(Boolean))];
-  return `<option value="">${esc(none)}</option>` + refs.map(r => `<option value="${esc(r)}" ${r === value ? 'selected' : ''}>${esc(voiceText(r))}</option>`).join('') + '<option value="__more">More voices…</option>';
+function oneVoice({type, code, value, who}){
+  const auto = defaultRef(type, code, who, false), sex = who === 'm' ? 'male' : 'female', l = langSet(code);
+  const list = allVoices().filter(v => v.tier === type && langCode(v.locale) === code && (type === 'phone' || v.locale === l.locale || isStar(v.ref)) && !isHidden(v.ref) && (!v.gender || v.gender === sex)).sort((a, b) => isStar(b.ref) - isStar(a.ref));
+  const refs = [...new Set([value, ...list.map(v => v.ref)].filter(r => r && r !== auto))];
+  return `<option value="">${esc(auto ? type === 'phone' ? 'Phone’s own' : voiceText(auto, typeOf(auto) === type) : 'Google’s first')}</option>` + refs.map(r => `<option value="${esc(r)}" ${r === value ? 'selected' : ''}>${isStar(r) ? '★ ' : ''}${esc(voiceText(r, true))}</option>`).join('') + '<option value="__more">Listen and choose…</option>';
 }
 const playBtn = v => v.tier === 'phone' ? '' : `<button class="btn small ghost icon" type="button" data-hear="${esc(v.ref)}" aria-label="Play Google’s sample">▶</button>`;
-/* The full list, to choose one voice from → a ref, null for "none", or undefined if cancelled */
-async function pickVoice({title, source, code, none, gender, real}){
-  await loadAudio(); if (source !== 'phone') await loadCloudVoices();
+/* The full list, one type at a time, to choose a voice from → a ref, null for "none", or undefined if cancelled.
+   fixed: the type can't be changed. real: an actual voice, not one of the defaults */
+async function pickVoice({title, type, code, none, gender, fixed, real}){
+  await loadAudio(); if (!fixed || type !== 'phone') await loadCloudVoices();
   const langs = AUDIO.settings.languages.filter(l => !code || l.code === code);
-  const body = langs.map(l => {
-    const list = allVoices().filter(v => langCode(v.locale) === l.code && fits(source, v.ref) && (!gender || !v.gender || v.gender === gender) && (isStar(v.ref) || (isShown(v) && (v.locale === l.locale || v.tier === 'phone'))));
-    list.sort((a, b) => isStar(b.ref) - isStar(a.ref) || (a.locale === l.locale ? 0 : 1) - (b.locale === l.locale ? 0 : 1));
-    return `<div class="vgroup">${esc(langName(l.code))}</div>` + (list.map(v => `<div class="vrow"><span class="vn">${isStar(v.ref) ? '★ ' : ''}${esc(voiceText(v.ref))}<small>${esc(voiceNote(v))}</small></span>${playBtn(v)}<button class="btn small" type="button" data-pick="${esc(v.ref)}">Use</button></div>`).join('') || `<p class="hint">${source === 'phone' ? 'No phone voices yet. They appear here once the Android app is connected.' : 'None shown. You can show more in Settings.'}</p>`);
-  }).join('');
-  const defs = real ? '' : (source === 'mixed' ? ['cloud:@f', 'cloud:@m', 'phone:@f', 'phone:@m'] : [`${source}:@f`, `${source}:@m`]).map(r => `<button class="btn small ghost" type="button" data-pick="${r}">${voiceLabel(r)}${source === 'mixed' ? `, ${vEngine(r)}` : ''}</button>`).join('');
-  const r = await ask({title, ok:null, html:(none ? `<button class="pick" type="button" data-pick="__none"><b>${esc(none)}</b></button>` : '') + (defs ? `<div class="btns">${defs}</div>` : '') + (source !== 'phone' && cloudErr ? `<div class="msg err">${errHtml(cloudErr)}</div>` : '') + body});
+  const draw = () => (real ? '' : `<div class="btns" style="margin-top:10px">${['f', 'm'].map(w => `<button class="btn small ghost" type="button" data-pick="${standIn(type, w)}">Default ${w.toUpperCase()}${code && defaultRef(type, code, w) ? ` (${esc(brief(defaultRef(type, code, w), true))})` : ''}</button>`).join('')}</div>`) +
+    (type !== 'phone' && cloudErr ? `<div class="msg err">${errHtml(cloudErr)}</div>` : '') + langs.map(l => {
+      const all = allVoices().filter(v => v.tier === type && langCode(v.locale) === l.code && (!gender || !v.gender || v.gender === gender) && (isStar(v.ref) || v.locale === l.locale || type === 'phone')), list = all.filter(v => isStar(v.ref) || !isHidden(v.ref));
+      list.sort((a, b) => isStar(b.ref) - isStar(a.ref) || (a.locale === l.locale ? 0 : 1) - (b.locale === l.locale ? 0 : 1));
+      return `<div class="vgroup">${esc(langName(l.code))}</div>` + (list.map(v => `<div class="vrow"><span class="vn">${isStar(v.ref) ? '★ ' : ''}${esc(voiceText(v.ref, true))}<small>${esc(voiceNote(v))}</small></span>${playBtn(v)}<button class="btn small" type="button" data-pick="${esc(v.ref)}">Use</button></div>`).join('') ||
+        `<p class="hint">${type === 'phone' ? 'No phone voices yet. They appear here once the Android app is connected.' : all.length ? 'You’ve hidden these. You can show them again in Settings.' : `Google has no ${gender ? gender + ' ' : ''}${TYPES[type].n} voices in ${esc(langName(l.code))}.`}</p>`);
+    }).join('');
+  const p = ask({title, ok:null, html:(none ? `<button class="pick" type="button" data-pick="__none"><b>${esc(none)}</b></button>` : '') + (fixed ? '' : `<label class="f" for="vl-type" style="margin-top:0">Type of voice</label><select class="sel" id="vl-type" style="width:100%">${typeOptions(type, code)}</select>`) + `<div id="vl">${draw()}</div>`});
+  if (!fixed) $('vl-type').onchange = () => { if (player) player.pause(); type = $('vl-type').value; $('vl').innerHTML = draw(); };
+  const r = await p;
   if (player) player.pause();
   return !r ? undefined : r === '__none' ? null : r;
+}
+/* A chapter, page or sentence has been given a voice this book doesn't use, such as a phone voice in a cloud book. So the book becomes a mixed one.
+   What reads everything else stays as it was. */
+async function mixIfNeeded(ref){
+  const a = BOOK.book.audio; if (!ref || fits(a.source, ref)) return false;
+  const voice = a.voice && fits(a.source, a.voice) ? a.voice : standIn(usualType(a.source), 'u'), change = {source:'mixed', voice};
+  Object.assign(a, change); if (AP){ AP.source = 'mixed'; AP.bookVoice = voice; }
+  await setBook({audio:change}); toast('This book now mixes phone and cloud voices, so your phone will make it.');
+  return true;
 }
 
 // Google's own recording of each cloud voice, from its documentation. It's free, and nothing to do with the allowance.
@@ -1712,14 +1767,16 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-hear
 const b64 = s => { const bin = atob(s), out = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i); return out; };
 
 /* ---------- an audio book's options ---------- */
-const SOURCE_HINTS = {phone:'Your phone’s own voices: free, with no limit. The StuSend Audio app makes the file.', cloud:'Google’s voices, made here and downloaded. They use your monthly allowance.', mixed:'Your phone’s voices, with cloud voices wherever you choose one. The StuSend Audio app makes the file.'};
+const SOURCE_HINTS = {phone:'Your phone’s own voices: free, with no limit. The StuSend Audio app makes the file.', cloud:'Google’s voices, made here and downloaded. They use your monthly allowance.', mixed:'Phone and cloud voices in one book. The voice below reads anything you haven’t given its own. The StuSend Audio app makes the file.'};
 const num = v => { const n = parseFloat(String(v).replace(',', '.')); return Number.isFinite(n) ? n : null; };
 function renderAudioOptions(){
   if (!BOOK || !isAudio() || !AUDIO) return;
   const a = BOOK.book.audio;
   document.querySelectorAll('#bk-source button').forEach(b => { b.classList.toggle('on', b.dataset.source === a.source); b.setAttribute('aria-pressed', b.dataset.source === a.source); });
   $('bk-source-hint').textContent = SOURCE_HINTS[a.source];
-  $('bk-voice').innerHTML = voiceOptions({source:a.source, value:a.voice && fits(a.source, a.voice) ? a.voice : null});
+  const mine = a.voice && fits(a.source, a.voice) ? a.voice : null, type = typeOf(mine) || usualType(a.source), not = AUDIO.settings.languages.filter(l => noneIn(type, l.code)).map(l => langName(l.code));
+  $('bk-vtype').innerHTML = typeOptions(type); $('bk-voice').innerHTML = voiceOptions({type, source:a.source, value:mine});
+  $('bk-vhint').textContent = type === 'phone' && a.source === 'phone' ? '' : TYPES[type].hint + (not.length ? ` Google has none in ${not.join(' or ')}, so Natural reads ${not.length > 1 ? 'those' : 'that'}.` : '');
   if (document.activeElement !== $('bk-gap')) $('bk-gap').value = a.gap;
   $('bk-titles').checked = a.titles; $('bk-split').checked = a.split;
   renderCount();
@@ -1729,9 +1786,9 @@ function renderCount(){
   $('bk-make').textContent = cloud ? 'Make and download' : job ? 'Queue it again' : 'Make on my phone';
   $('bk-make').disabled = !BOOK.pages.length || !!MAKING;
   if (!COUNT){ $('bk-count').innerHTML = BOOK.pages.length ? '<span class="spin"></span>Counting…' : 'Nothing to read yet.'; return; }
-  const t = COUNT.total, c = COUNT.cost, f = n => n.toLocaleString('en-GB'), left = Math.min(...c.pots.map(p => p.free - p.after + p.add));
-  const cost = !c.stopped ? `Free, with ${f(left)} left this month.` : c.over > 0 ? `<b>That’s ${f(c.over)} more than your free allowance, about ${gbp(c.extra)}.</b> StuSend will ask first.` : `<b>That would take you past your ${COUNT.usage.stop}% stop.</b> It’s still free, but StuSend will ask first.`;
-  $('bk-count').innerHTML = `<b>About ${listenTime(t.seconds)}</b> · ${f(t.chars)} characters${t.cloudChars ? `<br>${t.phone ? `${f(t.phone)} by your phone, free<br>` : ''}${f(t.cloudChars)} by cloud voices. ${cost}` : t.chars ? '<br>Free, as your phone does the reading.' : ''}${job ? `<div class="tags">${jobTag(job)}</div>` : ''}`;
+  const t = COUNT.total, c = COUNT.cost, f = n => n.toLocaleString('en-GB');
+  const cost = !c.stopped ? '' : c.over > 0 ? `<b>That’s ${f(c.over)} more than your free allowance, about ${gbp(c.extra)}.</b> StuSend will ask first.` : `<b>That would take ${esc(c.pots.filter(p => p.stop).map(p => p.name).join(' and '))} past your ${COUNT.usage.stop}% stop.</b> It’s still free, but StuSend will ask first.`;
+  $('bk-count').innerHTML = `<b>About ${listenTime(t.seconds)}</b> · ${f(t.chars)} characters${t.cloudChars ? `<br>${t.phone ? `${f(t.phone)} by your phone, free<br>` : ''}${c.pots.map(p => `${f(p.add)} by ${esc(p.name)}${c.stopped ? '' : `, free. That leaves ${f(p.free - p.after)} this month`}`).join('<br>')}${cost ? '<br>' + cost : ''}` : t.chars ? '<br>Free, as your phone does the reading.' : ''}${job ? `<div class="tags">${jobTag(job)}</div>` : ''}`;
 }
 const gbp = n => n > 0 && n < .01 ? '1p' : n < 1 ? `${Math.max(1, Math.round(n * 100))}p` : '£' + n.toFixed(2);
 let countTimer = null, countRun = 0;
@@ -1746,14 +1803,16 @@ function refreshCount(now){
   }, now ? 0 : 500);
 }
 async function setAudio(change){ Object.assign(BOOK.book.audio, change); renderAudioOptions(); await setBook({audio:change}); refreshCount(true); }
-document.querySelectorAll('#bk-source button').forEach(b => b.onclick = () => setAudio({source:b.dataset.source}));
+document.querySelectorAll('#bk-source button').forEach(b => b.onclick = () => { const v = BOOK.book.audio.voice, source = b.dataset.source; setAudio(source === 'mixed' && whoOf(v) === 'u' ? {source, voice:null} : {source}); });      // a mixed book starts with the phone, unless you've picked an actual voice
+// any type can be picked here: if it's the other kind, the book changes to Phone or Cloud to match
+$('bk-vtype').onchange = () => { const a = BOOK.book.audio, voice = retyped($('bk-vtype').value, a.voice && fits(a.source, a.voice) ? a.voice : null); setAudio(fits(a.source, voice) ? {voice} : {voice, source:vEngine(voice)}); };
 $('bk-titles').onchange = () => setAudio({titles:$('bk-titles').checked});
 $('bk-split').onchange = () => setAudio({split:$('bk-split').checked});
 $('bk-gap').onchange = () => setAudio({gap:Math.min(30, Math.max(0, num($('bk-gap').value) ?? .6))});
 $('bk-voice').onchange = async () => {
   let v = $('bk-voice').value || null;
-  if (v === '__more'){ v = await pickVoice({title:'Voice for the book', source:BOOK.book.audio.source}); if (v === undefined) return renderAudioOptions(); }
-  setAudio({voice:v});
+  if (v === '__more'){ v = await pickVoice({title:'Voice for the book', type:$('bk-vtype').value}); if (v === undefined) return renderAudioOptions(); }
+  setAudio(!v || fits(BOOK.book.audio.source, v) ? {voice:v} : {voice:v, source:vEngine(v)});
 };
 
 /* ---------- making a cloud audio book, here in the browser ----------
@@ -1853,7 +1912,7 @@ async function openAudioPage(id){
   view('apage'); show('ap-msg'); AP = null; apUndo = null; $('ap-undo').classList.add('hidden');
   const p = BOOK.pages.find(x => x.id === id);
   $('ap-title').value = p ? p.title : ''; $('ap-meta').innerHTML = ''; $('ap-boxes').innerHTML = '<p class="hint"><span class="spin"></span>Loading…</p>';
-  try { await loadAudio(); AP = await call('audio', {action:'page', bookId:BOOK.book.id, pageId:id}); renderAudioPage(); }
+  try { await loadAudio(); const [page] = await Promise.all([call('audio', {action:'page', bookId:BOOK.book.id, pageId:id}), loadCloudVoices()]); AP = page; renderAudioPage(); }
   catch(e){ $('ap-boxes').innerHTML = `<p class="hint">${errHtml(e)}</p>`; }
 }
 // who would read this box if it had no choice of its own, worked out the way the server does it
@@ -1862,10 +1921,16 @@ function apInherit(x){
   for (const [from, r] of [['page', AP.voice], ['chapter', AP.chapterVoice], ['book', AP.bookVoice]]) if (r && fits(AP.source, r) && speaks(r)) return {from, r};
   return null;
 }
+// the voice a box has: its own (mine), or else what it would be (usual, and the actual voice that stands for in its language)
+function boxVoice(x){
+  const up = apInherit(x), mine = x.mark.voice && fits(AP.source, x.mark.voice) ? x.mark.voice : null, usual = up ? up.r : standIn(usualType(AP.source), 'u'), real = realRef(usual, x.lang);
+  return {up, mine, usual, real, type:typeOf(mine || real || usual)};
+}
 function boxControls(x){
-  const up = apInherit(x), langs = AUDIO.settings.languages, real = up && (isDef(up.r) ? defaultRef(vEngine(up.r), x.lang, vName(up.r)[1]) : up.r);
+  const {up, mine, real, usual, type} = boxVoice(x), langs = AUDIO.settings.languages;
   return `${langs.length > 1 ? `<select class="sel xs lg" data-b="lang" aria-label="Language">${langs.map(l => `<option value="${l.code}" ${x.lang === l.code ? 'selected' : ''}>${esc(langName(l.code))}</option>`).join('')}</select>` : '<span class="lg"></span>'}
-    <select class="sel xs vc" data-b="voice" aria-label="Voice">${voiceOptions({source:AP.source, value:x.mark.voice && fits(AP.source, x.mark.voice) ? x.mark.voice : null, code:x.lang, none:up ? `Same as the ${up.from} (${brief(real)})` : null})}</select>
+    <select class="sel xs vt" data-b="vtype" aria-label="Type of voice">${typeOptions(type, x.lang)}</select>
+    <select class="sel xs vc" data-b="voice" aria-label="Voice">${voiceOptions({type, source:AP.source, value:mine, code:x.lang, none:up ? `Same as the ${up.from} (${brief(real || usual)})` : null})}</select>
     <button type="button" class="ib${x.skip ? '' : ' on'}" data-b="say" aria-pressed="${!x.skip}" aria-label="Read this aloud" title="${x.skip ? 'Not read aloud' : 'Read aloud'}">${x.skip ? IC.off : IC.on}</button>
     <button type="button" class="ib" data-b="del" aria-label="Delete this box" title="Delete">✕</button>`;
 }
@@ -1886,7 +1951,8 @@ function apMeta(state){
 function renderAudioPage(){
   $('ap-title').value = AP.title;
   const mine = AP.voice && fits(AP.source, AP.voice) ? AP.voice : null, up = [['chapter', AP.chapterVoice], ['book', AP.bookVoice]].find(([, r]) => r && fits(AP.source, r));
-  $('ap-voice').innerHTML = voiceOptions({source:AP.source, value:mine, none:up ? `Same as the ${up[0]} (${brief(up[1])})` : null});
+  const type = typeOf(mine || (up && up[1])) || usualType(AP.source);
+  $('ap-vtype').innerHTML = typeOptions(type); $('ap-voice').innerHTML = voiceOptions({type, source:AP.source, value:mine, none:up ? `Same as the ${up[0]} (${brief(up[1])})` : null});
   $('ap-lang').innerHTML = `<option value="">Spot it for each sentence</option>` + AUDIO.settings.languages.map(l => `<option value="${l.code}" ${AP.lang === l.code ? 'selected' : ''}>All ${esc(langName(l.code))}</option>`).join('');
   $('ap-ai').classList.toggle('hidden', !(SETTINGS && SETTINGS.hasGeminiKey));
   $('ap-boxes').innerHTML = `<button type="button" class="bx-top" data-b="top" aria-label="Insert a box at the start" title="Insert a box">+</button>` + AP.boxes.map(boxHtml).join('');
@@ -1941,9 +2007,12 @@ $('ap-boxes').addEventListener('change', async e => {
   const what = e.target.dataset.b; if (!what) return;
   const x = AP.boxes.find(b => b.id === e.target.closest('[data-id]').dataset.id); let v = e.target.value;
   if (what === 'lang'){ x.mark.lang = v; x.lang = v; if (x.mark.voice && !isDef(x.mark.voice)) delete x.mark.voice; }
-  if (what === 'voice'){
-    if (v === '__more'){ v = await pickVoice({title:'Voice for this sentence', source:AP.source, code:x.lang}); if (v === undefined) return redrawBox(x); }
+  if (what === 'vtype' || what === 'voice'){
+    const {mine, usual, real, type} = boxVoice(x);
+    if (v === '__more'){ v = await pickVoice({title:'Voice for this sentence', type, code:x.lang}); if (v === undefined) return redrawBox(x); }
+    if (what === 'vtype') v = v === typeOf(real || usual) ? null : retyped(v, mine || usual);      // back to the type it would have been anyway: back to following the page or book
     if (v) x.mark.voice = v; else delete x.mark.voice;
+    if (await mixIfNeeded(v)) renderAudioPage();
   }
   if (what === 'secs') x.mark.gap = e.target.value = Math.min(60, Math.max(0, num(v) ?? 2));
   else redrawBox(x);
@@ -1965,7 +2034,12 @@ $('ap-boxes').addEventListener('click', e => {
   saveAP();
 });
 $('ap-title').onchange = () => { const t = $('ap-title').value.trim(); if (!AP || !t) return; AP.title = t; const p = BOOK.pages.find(x => x.id === AP.id); if (p) p.title = t; saveAP(); };
-$('ap-voice').onchange = async () => { let v = $('ap-voice').value || null; if (v === '__more'){ v = await pickVoice({title:'Voice for this page', source:AP.source, none:'Same as the chapter or book'}); if (v === undefined) return renderAudioPage(); } AP.voice = v; renderAudioPage(); saveAP(); };
+const setPageVoice = async v => { AP.voice = v; await mixIfNeeded(v); renderAudioPage(); saveAP(); };
+$('ap-voice').onchange = async () => { let v = $('ap-voice').value || null; if (v === '__more'){ v = await pickVoice({title:'Voice for this page', type:$('ap-vtype').value, none:'Same as the chapter or book'}); if (v === undefined) return renderAudioPage(); } setPageVoice(v); };
+$('ap-vtype').onchange = () => {
+  const t = $('ap-vtype').value, up = [AP.chapterVoice, AP.bookVoice].find(r => r && fits(AP.source, r)) || null;
+  setPageVoice(t === (typeOf(up) || usualType(AP.source)) ? null : retyped(t, AP.voice && fits(AP.source, AP.voice) ? AP.voice : up));
+};
 $('ap-lang').onchange = () => { AP.lang = $('ap-lang').value || null; AP.boxes.forEach(x => { if (AP.lang && !x.mark.lang) x.lang = AP.lang; }); renderAudioPage(); saveAP(); };
 $('ap-back').onclick = async () => { view('book'); await settleAP(); reopen().then(renderAudioOptions).catch(e => show('bk-msg', 'err', errHtml(e))); };
 // an AI command changes the page's text; voices and gaps stay with the sentences they belong to
@@ -2000,25 +2074,29 @@ const SPEEDS = [.6, .7, .8, .9, 1, 1.1, 1.2, 1.3, 1.5];
 function renderAudioSettings(){
   if (!AUDIO) return;
   const S = AUDIO.settings, L = AUDIO.langs;
-  $('s-langs').innerHTML = (cloudErr ? `<div class="msg err">${errHtml(cloudErr)}</div>` : '') + (AUDIO.phoneVoices.length ? '' : '<p class="hint" style="margin-top:0">Your phone’s voices will appear here once the Android app is connected.</p>') + S.languages.map(l => {
-    const alts = [L[l.code].locale, ...L[l.code].alt], speeds = [...new Set([...SPEEDS, l.speed])].sort((a, b) => a - b);
-    return `<div class="lang" data-lang="${l.code}"><div class="hrow"><b>${esc(langName(l.code))}</b><div class="btns"><button class="btn small ghost" data-l="voices">All voices</button>${l.code === 'en' ? '' : '<button class="btn small ghost" data-l="remove">Remove</button>'}</div></div>
-      ${alts.length > 1 ? `<div class="field" style="border:0;padding-bottom:4px"><span>Accent</span><select class="sel" data-ls="locale">${alts.map(a => `<option value="${a}" ${a === l.locale ? 'selected' : ''}>${esc(accent(a))}</option>`).join('')}</select></div>` : ''}
-      <div class="field" style="border:0;padding:6px 0 4px"><span>Speed</span><select class="sel" data-ls="speed">${speeds.map(x => `<option value="${x}" ${x === l.speed ? 'selected' : ''}>${x === 1 ? 'Normal' : x + '×'}</option>`).join('')}</select></div>
-      <div class="field" style="border:0;padding:6px 0 4px"><span>Usual voice<small>When you haven’t chosen one</small></span><select class="sel" data-ls="main"><option value="f" ${l.main === 'm' ? '' : 'selected'}>Default F</option><option value="m" ${l.main === 'm' ? 'selected' : ''}>Default M</option></select></div>
-      <div class="vpair">${[['cloudF', 'Default F, cloud', 'cloud', 'female', 'Kore'], ['cloudM', 'Default M, cloud', 'cloud', 'male', 'Charon'], ['phoneF', 'Default F, phone', 'phone', null, 'Phone’s own voice'], ['phoneM', 'Default M, phone', 'phone', null, 'Phone’s own voice']].map(([k, label, engine, gender, none]) => `<label>${label}<select class="sel" data-ls="${k}">${oneVoice({engine, code:l.code, value:l[k], gender, none})}</select></label>`).join('')}</div></div>`;
+  $('s-type').innerHTML = typeOptions(S.type); $('s-type-hint').textContent = `${TYPES[S.type].hint} The figures in brackets are the free characters you have left this month.`;
+  const open = new Set([...$('s-langs').querySelectorAll('details[open]')].map(d => d.dataset.lang));
+  $('s-langs').innerHTML = (cloudErr ? `<div class="msg err">${errHtml(cloudErr)}</div>` : '') + (AUDIO.phoneVoices.length ? '' : '<p class="hint">Your phone’s voices will appear here once the Android app is connected.</p>') + S.languages.map(l => {
+    const alts = [L[l.code].locale, ...L[l.code].alt], speeds = [...new Set([...SPEEDS, l.speed])].sort((a, b) => a - b), pace = x => x === 1 ? 'Normal' : x + '×';
+    return `<details class="lang" data-lang="${l.code}" ${open.has(l.code) ? 'open' : ''}><summary><b>${esc(langName(l.code))}</b><span class="ps">${esc([alts.length > 1 && accent(l.locale), l.speed !== 1 && pace(l.speed), `usually ${l.main === 'm' ? 'male' : 'female'}`].filter(Boolean).join(', '))}</span></summary><div>
+      ${alts.length > 1 ? `<div class="field" style="border:0;padding:0 0 4px"><span>Accent</span><select class="sel" data-ls="locale">${alts.map(a => `<option value="${a}" ${a === l.locale ? 'selected' : ''}>${esc(accent(a))}</option>`).join('')}</select></div>` : ''}
+      <div class="field" style="border:0;padding:6px 0 4px"><span>Speed</span><select class="sel" data-ls="speed">${speeds.map(x => `<option value="${x}" ${x === l.speed ? 'selected' : ''}>${pace(x)}</option>`).join('')}</select></div>
+      <div class="field" style="border:0;padding:6px 0 10px"><span>Usual voice<small>When you haven’t chosen one</small></span><select class="sel" data-ls="main"><option value="f" ${l.main === 'm' ? '' : 'selected'}>Default F</option><option value="m" ${l.main === 'm' ? 'selected' : ''}>Default M</option></select></div>
+      ${Object.keys(TYPES).map(t => `<div class="vtype"><div class="hrow"><b>${TYPES[t].n}</b><span class="ps">${leftText(t)}</span></div>${noneIn(t, l.code) ? `<p class="hint" style="margin-top:2px">Google has ${esc(noneText(l.code))}, so Natural reads it instead.</p>` : `<div class="vpair">${[['f', 'Default F'], ['m', 'Default M']].map(([w, label]) => { const k = t + w.toUpperCase(); return `<label>${label}<select class="sel" data-ls="${k}" aria-label="${esc(`${langName(l.code)}, ${TYPES[t].n}, ${label}`)}">${oneVoice({type:t, code:l.code, value:l[k], who:w})}</select></label>`; }).join('')}</div>`}</div>`).join('')}
+      <div class="btns" style="margin-top:6px"><button class="btn small ghost" data-l="voices">All ${esc(langName(l.code))} voices</button>${l.code === 'en' ? '' : '<button class="btn small ghost" data-l="remove">Remove</button>'}</div></div></details>`;
   }).join('');
   $('s-lang-add').innerHTML = '<option value="">Choose…</option>' + Object.entries(L).filter(([c]) => !langSet(c)).map(([c, x]) => `<option value="${c}">${esc(x.name)}</option>`).join('');
-  $('s-quick').innerHTML = voiceOptions({source:'phone', value:S.quickVoice, code:'en'});
+  $('s-quick').innerHTML = voiceOptions({type:'phone', source:'phone', value:S.quickVoice, code:'en'});
   renderLimits(); renderUsage(); renderPron(); renderApp();
 }
 const accent = l => ({'en-GB':'British', 'en-US':'American', 'en-AU':'Australian', 'en-IN':'Indian', 'fr-FR':'France', 'fr-CA':'Canada', 'es-ES':'Spain', 'es-US':'United States', 'pt-PT':'Portugal', 'pt-BR':'Brazil', 'nl-NL':'Netherlands', 'nl-BE':'Belgium'})[l] || l;
 $('s-langs').addEventListener('change', async e => {
   const el = e.target.closest('[data-lang]'), k = e.target.dataset.ls; if (!el || !k) return;
   const l = langSet(el.dataset.lang); let v = e.target.value || null;
-  if (v === '__more'){ const cloud = k.startsWith('cloud'), man = k.endsWith('M'); v = await pickVoice({title:`${langName(l.code)}: ${man ? 'male' : 'female'} ${cloud ? 'cloud' : 'phone'} voice`, source:cloud ? 'cloud' : 'phone', code:l.code, gender:cloud ? (man ? 'male' : 'female') : null, real:true, none:cloud ? (man ? 'Charon' : 'Kore') : 'Phone’s own voice'}); if (v === undefined) return renderAudioSettings(); }
+  const slot = /^(\w+)([FM])$/.exec(k), type = slot && slot[1], who = slot && slot[2].toLowerCase();
+  if (v === '__more'){ v = await pickVoice({title:`${langName(l.code)}: ${TYPES[type].n}, Default ${slot[2]}`, type, code:l.code, gender:type === 'phone' ? null : who === 'm' ? 'male' : 'female', fixed:true, real:true, none:type === 'phone' ? 'Phone’s own voice' : voiceLabel(defaultRef(type, l.code, who, false)) || null}); if (v === undefined) return renderAudioSettings(); }
   l[k] = k === 'speed' ? Number(v) : v;
-  if (k === 'locale') for (const c of ['cloudF', 'cloudM']) if (l[c] && !vName(l[c]).startsWith(v)) l[c] = null;
+  if (k === 'locale') for (const c of Object.keys(l)) if (/^(hd|studio|neural|basic)[FM]$/.test(c) && l[c] && !vName(l[c]).startsWith(v)) l[c] = null;      // another accent has its own voices
   renderAudioSettings(); saveAudioSettings();
 });
 $('s-langs').addEventListener('click', async e => {
@@ -2026,34 +2104,39 @@ $('s-langs').addEventListener('click', async e => {
   if (b.dataset.l === 'remove'){ if (!await ask({title:`Remove ${langName(code)}?`, html:`<p class="hint" style="margin-top:0">StuSend will stop looking for ${esc(langName(code))} in your audio books.</p>`, ok:'Remove'})) return; AUDIO.settings.languages = AUDIO.settings.languages.filter(l => l.code !== code); renderAudioSettings(); saveAudioSettings(); }
   else voiceSheet(code);
 });
-$('s-lang-add').onchange = () => { const c = $('s-lang-add').value; if (!c) return; AUDIO.settings.languages.push({code:c, locale:AUDIO.langs[c].locale, speed:1, main:'f', phoneF:null, phoneM:null, cloudF:null, cloudM:null}); renderAudioSettings(); saveAudioSettings(); };
-$('s-quick').onchange = async () => { let v = $('s-quick').value || null; if (v === '__more'){ v = await pickVoice({title:'Quick audio voice', source:'phone', code:'en'}); if (v === undefined) return renderAudioSettings(); } AUDIO.settings.quickVoice = v; renderAudioSettings(); saveAudioSettings(); };
-// every voice for one language: star, note, show or hide, listen
+$('s-lang-add').onchange = () => { const c = $('s-lang-add').value; if (!c) return; AUDIO.settings.languages.push({code:c, locale:AUDIO.langs[c].locale, speed:1, main:'f'}); renderAudioSettings(); saveAudioSettings(); };
+$('s-quick').onchange = async () => { let v = $('s-quick').value || null; if (v === '__more'){ v = await pickVoice({title:'Quick audio voice', type:'phone', code:'en', fixed:true}); if (v === undefined) return renderAudioSettings(); } AUDIO.settings.quickVoice = v; renderAudioSettings(); saveAudioSettings(); };
+$('s-type').onchange = () => { AUDIO.settings.type = $('s-type').value; renderAudioSettings(); saveAudioSettings(); };
+// every voice for one language, one type at a time: star, note, hide, listen
 async function voiceSheet(code){
   await loadCloudVoices();
   const l = langSet(code), S = () => AUDIO.settings; let noting = null;
   const flip = (list, r, on) => { const i = list.indexOf(r); if (on && i < 0) list.push(r); if (!on) for (let k = list.indexOf(r); k >= 0; k = list.indexOf(r)) list.splice(k, 1); };
-  const row = v => `<div class="vrow${isShown(v) || isStar(v.ref) ? '' : ' off'}" data-v="${esc(v.ref)}"><button class="btn small ghost icon star${isStar(v.ref) ? ' on' : ''}" type="button" data-va="star" aria-label="Star" aria-pressed="${isStar(v.ref)}">${isStar(v.ref) ? '★' : '☆'}</button>
-    <span class="vn">${esc(voiceText(v.ref))}<small>${esc(v.tier === 'phone' ? voiceNote(v) : v.gender || '')}</small>${noting === v.ref ? `<input type="text" data-vn maxlength="60" value="${esc(noteOf(v.ref))}" placeholder="e.g. Younger male voice" aria-label="Note">` : ''}</span>${playBtn(v)}
-    <button class="btn small ghost" type="button" data-va="note">${noting === v.ref ? 'Save' : noteOf(v.ref) ? 'Edit note' : 'Add note'}</button><button class="btn small ghost" type="button" data-va="show">${isShown(v) ? 'Hide' : 'Show'}</button></div>`;
+  let type = S().type;
+  const tags = v => ['f', 'm'].filter(w => defaultRef(type, code, w) === v.ref).map(w => `Default ${w.toUpperCase()}`);
+  const row = v => `<div class="vrow" data-v="${esc(v.ref)}">${isHidden(v.ref) ? '' : `<button class="btn small ghost icon star${isStar(v.ref) ? ' on' : ''}" type="button" data-va="star" aria-label="Star" aria-pressed="${isStar(v.ref)}">${isStar(v.ref) ? '★' : '☆'}</button>`}
+    <span class="vn">${esc(voiceText(v.ref, true))}<small>${esc([voiceNote(v), ...tags(v)].join(' · '))}</small>${noting === v.ref ? `<input type="text" data-vn maxlength="60" value="${esc(noteOf(v.ref))}" placeholder="e.g. Younger male voice" aria-label="Note">` : ''}</span>${playBtn(v)}
+    ${isHidden(v.ref) ? '' : `<button class="btn small ghost" type="button" data-va="note">${noting === v.ref ? 'Save' : noteOf(v.ref) ? 'Edit note' : 'Add note'}</button>`}<button class="btn small ghost" type="button" data-va="show">${isHidden(v.ref) ? 'Show' : 'Hide'}</button></div>`;
+  const ofThis = () => allVoices().filter(v => v.tier === type && langCode(v.locale) === code && (type === 'phone' || v.locale === l.locale || isStar(v.ref)));
   const draw = () => {
-    const mine = allVoices().filter(v => langCode(v.locale) === code && (v.tier === 'phone' || v.locale === l.locale || isStar(v.ref)));
-    const group = (t, name) => { const list = mine.filter(v => v.tier === t); return list.length ? `<div class="hrow" style="margin-top:14px"><span class="vgroup" style="margin:0">${esc(name)}</span><button class="btn small ghost" type="button" data-all="${t}">${list.some(isShown) ? 'Hide all' : 'Show all'}</button></div>` + list.map(row).join('') : ''; };
-    return (cloudErr ? `<div class="msg err">${errHtml(cloudErr)}</div>` : '') + '<p class="hint" style="margin-top:0">Starred voices appear in every voice drop-down, next to your defaults. A note is shown in brackets after the name. ▶ plays Google’s own sample, which is free.</p>' +
-      group('phone', 'On your phone') + group('hd', 'Cloud: natural') + group('studio', 'Cloud: studio (older)') + group('neural', 'Cloud: neural (older)') + group('basic', 'Cloud: basic (older)');
+    const list = ofThis(), on = list.filter(v => !isHidden(v.ref)), off = list.filter(v => isHidden(v.ref)), group = (name, vs, all) => vs.length ? `<div class="hrow" style="margin-top:14px"><span class="vgroup" style="margin:0">${esc(name)}</span><button class="btn small ghost" type="button" data-all="${all}">${all === 'hide' ? 'Hide all' : 'Show all'}</button></div>${vs.map(row).join('')}` : '';
+    return (cloudErr ? `<div class="msg err">${errHtml(cloudErr)}</div>` : '') + `<label class="f" for="vs-type" style="margin-top:0">Type of voice</label><select class="sel" id="vs-type" style="width:100%">${typeOptions(type, code)}</select><p class="hint">${esc(TYPES[type].hint)} Starred voices appear in the drop-downs, next to your defaults.${type === 'phone' ? '' : ' ▶ plays Google’s own sample, which is free.'}</p>` +
+      (list.length ? '' : `<p class="hint">${type === 'phone' ? 'No phone voices yet. They appear here once the Android app is connected.' : `Google has ${esc(noneText(code))}.`}</p>`) +
+      group(`${TYPES[type].n} voices`, on, 'hide') + group('Hidden by you', off, 'show');
   };
   const again = () => { const y = $('sheet').scrollTop; $('vs').innerHTML = draw(); $('sheet').scrollTop = y; const n = $('vs').querySelector('[data-vn]'); if (n){ n.focus({preventScroll:true}); n.select(); } };
   const saveNote = () => { const n = $('vs').querySelector('[data-vn]'); if (n && noting){ const t = n.value.trim(); S().notes = S().notes.filter(x => x.v !== noting); if (t) S().notes.push({v:noting, note:t}); saveAudioSettings(); } noting = null; };
   const p = ask({title:`${langName(code)} voices`, html:'<div id="vs"></div>', ok:null, cancel:'Done'}); $('vs').innerHTML = draw();
+  $('vs').onchange = e => { if (e.target.id !== 'vs-type') return; saveNote(); if (player) player.pause(); type = e.target.value; $('vs').innerHTML = draw(); };
   $('vs').onkeydown = e => { if (e.key === 'Enter' && e.target.matches('[data-vn]')){ saveNote(); again(); } };
   $('vs').onclick = e => {
     const all = e.target.closest('[data-all]'), a = e.target.closest('[data-va]'); if (!all && !a) return;
     const was = noting; saveNote();
-    if (all){ const t = all.dataset.all, list = allVoices().filter(v => langCode(v.locale) === code && v.tier === t && (t === 'phone' || v.locale === l.locale)), on = !list.some(isShown); list.forEach(v => { flip(S().hidden, v.ref, !on); flip(S().shown, v.ref, on && t !== 'phone' && t !== 'hd'); }); }
+    if (all) ofThis().forEach(v => flip(S().hidden, v.ref, all.dataset.all === 'hide'));
     else {
-      const r = a.closest('[data-v]').dataset.v, v = allVoices().find(x => x.ref === r);
+      const r = a.closest('[data-v]').dataset.v;
       if (a.dataset.va === 'star') flip(S().starred, r, !isStar(r));
-      if (a.dataset.va === 'show'){ const on = !isShown(v); flip(S().hidden, r, !on); flip(S().shown, r, on && v.tier !== 'phone' && v.tier !== 'hd'); }
+      if (a.dataset.va === 'show') flip(S().hidden, r, !isHidden(r));
       if (a.dataset.va === 'note' && was !== r) noting = r;
     }
     again(); saveAudioSettings();

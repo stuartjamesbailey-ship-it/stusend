@@ -236,7 +236,14 @@ async function takePageOut(uid, bookId, pref, data){
   await pref.delete();
   await booksCol(uid).doc(bookId).update({pageCount:FieldValue.increment(-1), words:FieldValue.increment(-(data.words || 0)), updatedAt:NOW()});
 }
+// A new audio book starts with the default type of voice from Settings. So does a text book that's turned into one, unless who reads it has been chosen already
+async function startAudio(uid, a){
+  if (a && (a.chosen || a.voice || a.source === 'cloud' || a.source === 'mixed')) return a;
+  const s = await settingsRef(uid).get();
+  return Object.assign(bookAudio(a), {source:SP.audioSettings(s.exists ? s.data().audio : null).type === 'phone' ? 'phone' : 'cloud'});
+}
 async function newBook(uid, {title, type, audio} = {}){
+  audio = await startAudio(uid, audio);
   return booksCol(uid).add({title:String(title || '').trim().slice(0, 200) || defaultBookTitle(), type:bookType(type), chapters:[], audio:bookAudio(audio), pageCount:0, words:0, createdAt:NOW(), updatedAt:NOW()});
 }
 
@@ -321,7 +328,7 @@ async function trashPage(uid, bookId, pref, data){
 }
 
 const cleanId = s => String(s || '').replace(/[^\w-]/g, '').slice(0, 24);
-const cleanVoice = v => v && /^(phone|cloud):(@[mf]|[\w#.\- ()]{0,120})$/.test(String(v)) ? String(v) : null;
+const cleanVoice = v => v && /^(phone:@[fmu]|cloud:@[fmu](\.(hd|studio|neural|basic))?|(phone|cloud):[\w#.\- ()]{0,120})$/.test(String(v)) ? String(v) : null;
 const cleanChapters = list => (Array.isArray(list) ? list : []).slice(0, 200).map(c => ({id:cleanId(c.id), title:String(c.title || '').trim().slice(0, 200) || 'Chapter', voice:cleanVoice(c.voice)})).filter(c => c.id);
 
 const cleanBoxes = list => (Array.isArray(list) ? list : []).slice(0, 20000).map(b => {
@@ -335,7 +342,7 @@ const cleanBoxes = list => (Array.isArray(list) ? list : []).slice(0, 20000).map
 // an audio book's options: only the ones given, and only values that make sense
 function cleanAudio(a, n){
   if (!n) return a;
-  if (['phone', 'cloud', 'mixed'].includes(n.source)) a.source = n.source;
+  if (['phone', 'cloud', 'mixed'].includes(n.source)){ a.source = n.source; a.chosen = true; }
   if (n.voice !== undefined) a.voice = cleanVoice(n.voice);
   if (n.gap != null) a.gap = Math.min(30, Math.max(0, Number(n.gap) || 0));
   if (n.titles != null) a.titles = !!n.titles;
@@ -377,9 +384,10 @@ const books = call({memory:'1GiB', timeoutSeconds:540}, async (d, user) => {
       const {ref, snap} = await getBook(uid, d.bookId);
       const upd = {updatedAt:NOW()};
       if (d.type) upd.type = bookType(d.type);
+      if (upd.type === 'audio' && bookType(snap.data().type) === 'text') upd.audio = await startAudio(uid, snap.data().audio);
       if (d.contents != null) upd.contents = !!d.contents;
       if (d.includeImages != null) upd.includeImages = !!d.includeImages;
-      if (d.audio) upd.audio = cleanAudio(bookAudio(snap.data().audio), d.audio);
+      if (d.audio) upd.audio = cleanAudio(bookAudio(upd.audio || snap.data().audio), d.audio);
       await ref.update(upd);
       return bookOut(await ref.get());
     }
@@ -390,6 +398,7 @@ const books = call({memory:'1GiB', timeoutSeconds:540}, async (d, user) => {
       const ref = booksCol(uid).doc();
       const pages = await pagesCol(uid, snap.id).get();
       const keep = Object.fromEntries(['chapters', 'contents', 'includeImages', 'audio'].filter(k => b[k] != null).map(k => [k, b[k]]));
+      if (type === 'audio' && bookType(b.type) === 'text') keep.audio = await startAudio(uid, b.audio);
       const title = String(d.title || '').trim() || (type !== bookType(b.type) ? `${b.title} (${type})` : `${b.title} (copy)`);
       let batch = db.batch(), n = 0;
       batch.set(ref, Object.assign(keep, {title:title.slice(0, 200), type, pageCount:b.pageCount || 0, words:b.words || 0, createdAt:NOW(), updatedAt:NOW()}));

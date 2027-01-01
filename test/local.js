@@ -16,7 +16,7 @@ TTS.deps.fetch = async (url, o) => {
   if (url.startsWith('https://cloudbilling.googleapis.com/')) return PL.answer(url);
   if (url.endsWith('/voices')){
     if (process.env.NO_API) return {ok:false, status:403, json:async () => ({error:{message:'Cloud Text-to-Speech API has not been used in project before or it is disabled.', details:[{reason:'SERVICE_DISABLED'}]}})};
-    return {ok:true, json:async () => ({voices:['en-GB', 'en-US', 'fr-FR', 'it-IT', 'es-ES'].flatMap(l => [...STARS.map((s, i) => ({name:`${l}-Chirp3-HD-${s}`, ssmlGender:i % 2 ? 'MALE' : 'FEMALE'})), {name:`${l}-Wavenet-A`, ssmlGender:'FEMALE'}, {name:`${l}-Neural2-B`, ssmlGender:'MALE'}, {name:`${l}-Studio-C`, ssmlGender:'FEMALE'}])})};
+    return {ok:true, json:async () => ({voices:['en-GB', 'en-US', 'fr-FR', 'it-IT', 'es-ES'].flatMap(l => [...STARS.map((s, i) => ({name:`${l}-Chirp3-HD-${s}`, ssmlGender:i % 2 ? 'MALE' : 'FEMALE'})), ...['Wavenet-A', 'Wavenet-B', 'Standard-A', 'Standard-B', 'Neural2-A', 'Neural2-B', 'Neural2-C', ...(l === 'it-IT' ? [] : ['Studio-C', 'Studio-B'])].map(n => ({name:`${l}-${n}`, ssmlGender:n.endsWith('B') ? 'MALE' : 'FEMALE'}))])})};    // as at Google, there's no Italian studio voice
   }
   const b = JSON.parse(o.body); global.asked.push(b); await new Promise(ok => setTimeout(ok, Number(process.env.SLOW) || 60));
   return {ok:true, json:async () => ({audioContent:wav(b.input.text.length / 15, 140 + b.voice.name.length * 4).toString('base64')})};

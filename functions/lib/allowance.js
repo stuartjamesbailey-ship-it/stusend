@@ -7,7 +7,7 @@ const POTS = {
   hd:{name:'Natural voices', note:'Chirp 3 HD', sku:'F977-2280-6F1B', free:1e6, usd:30},
   studio:{name:'Studio voices', note:'Older premium voices', sku:'84AB-48C0-F9C3', free:1e6, usd:160},
   neural:{name:'Neural voices', note:'Neural2', sku:'FEBD-04B6-769B', free:1e6, usd:16},
-  basic:{name:'Basic voices', note:'WaveNet and Standard', sku:'9D01-5995-B545', free:4e6, usd:4}
+  basic:{name:'WaveNet voices', note:'WaveNet and Standard', sku:'9D01-5995-B545', free:4e6, usd:4}
 };
 const KEYS = Object.keys(POTS);
 
