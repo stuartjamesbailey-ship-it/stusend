@@ -9,22 +9,6 @@ const RATE = 24000, KBPS = 64, FRAME_BYTES = 192, FRAME_MS = 24, FRAME_SAMPLES =
 const API = 'https://texttospeech.googleapis.com/v1/';
 const ENABLE = 'https://console.cloud.google.com/apis/library/texttospeech.googleapis.com?project=';
 
-/* ---------- prices (US dollars per million characters, and the free characters each month) ---------- */
-const TIERS = {
-  hd:{name:'Natural voices', note:'Chirp 3 HD', free:1e6, usd:30},
-  neural:{name:'Neural voices', note:'Neural2', free:1e6, usd:16},
-  basic:{name:'Basic voices', note:'WaveNet and Standard', free:4e6, usd:4}
-};
-const GBP = .75;                                                          // rough, for showing costs in pounds
-const paidChars = (tier, used) => Math.max(0, used - TIERS[tier].free);
-const costGBP = usage => Object.keys(TIERS).reduce((a, t) => a + paidChars(t, usage[t] || 0) / 1e6 * TIERS[t].usd * GBP, 0);
-// What would adding these characters cost on top of what's been used?
-function quote(usage, add){
-  const after = Object.assign({}, usage); for (const t in add) if (TIERS[t]) after[t] = (after[t] || 0) + add[t];
-  const now = costGBP(usage), then = costGBP(after);
-  const over = Object.keys(add).reduce((a, t) => a + (TIERS[t] ? paidChars(t, after[t]) - paidChars(t, usage[t] || 0) : 0), 0);
-  return {extra:then - now, month:then, over, after};
-}
 // Google counts its months in Pacific time
 const monthKey = (d = new Date()) => new Intl.DateTimeFormat('en-CA', {timeZone:'America/Los_Angeles', year:'numeric', month:'2-digit'}).format(d).slice(0, 7);
 
@@ -54,18 +38,18 @@ async function google(path, body, tries = 3){
 const sampleUrl = name => `https://docs.cloud.google.com/static/text-to-speech/docs/audio/${name}.wav`;
 
 let voiceCache = null;
-// → [{name, locale, gender, tier, label}], leaving out the very expensive and special-purpose voices
+// → [{name, locale, gender, tier, label}], leaving out the special-purpose ones. tier is the pot it uses (lib/allowance.js)
 async function listVoices(){
   if (voiceCache && Date.now() - voiceCache.at < 12 * 3600e3) return voiceCache.list;
   const j = await google('voices');
   const list = [];
   for (const v of j.voices || []){
-    if (!/^[a-z]{2,3}-[A-Z]{2}-(Chirp3-HD|Neural2|Wavenet|Standard)-/.test(v.name)) continue;
+    if (!/^[a-z]{2,3}-[A-Z]{2}-(Chirp3-HD|Studio|Neural2|Wavenet|Standard)-/.test(v.name) || /MultiSpeaker/i.test(v.name)) continue;
     const m = /^([a-z]{2,3}-[A-Z]{2})-(.+?)-([^-]+)$/.exec(v.name), tier = cloudTier(v.name);
-    const kind = {'Chirp3-HD':'', Neural2:'Neural ', Wavenet:'WaveNet ', Standard:'Standard '}[m[2]] ?? '';
+    const kind = {'Chirp3-HD':'', Studio:'Studio ', Neural2:'Neural ', Wavenet:'WaveNet ', Standard:'Standard '}[m[2]] ?? '';
     list.push({name:v.name, locale:m[1], gender:({FEMALE:'female', MALE:'male'})[v.ssmlGender] || '', tier, label:kind + m[3]});
   }
-  const order = {hd:0, neural:1, basic:2};
+  const order = {hd:0, studio:1, neural:2, basic:3};
   list.sort((a, b) => a.locale.localeCompare(b.locale) || order[a.tier] - order[b.tier] || a.label.localeCompare(b.label));
   voiceCache = {at:Date.now(), list};
   return list;
@@ -129,4 +113,4 @@ async function readAloud(items, onRead){
   return {mp3, starts, ms:Math.floor(mp3.length / FRAME_BYTES) * FRAME_MS};
 }
 
-module.exports = {sampleUrl, TIERS, GBP, quote, costGBP, monthKey, listVoices, readAloud, wavSamples, deps, RATE, FRAME_BYTES, FRAME_MS, FRAME_SAMPLES};
+module.exports = {sampleUrl, monthKey, listVoices, readAloud, wavSamples, deps, RATE, FRAME_BYTES, FRAME_MS, FRAME_SAMPLES};

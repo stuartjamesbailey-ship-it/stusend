@@ -252,7 +252,13 @@ input.num{width:74px!important;padding:8px 10px!important;text-align:right;font-
 .count b{font-weight:600}
 .bar{height:8px;border-radius:4px;background:var(--sunk);overflow:hidden;margin:7px 0 4px}
 .bar>div{height:100%;background:var(--ok);border-radius:4px}
-.bar>div.hot{background:var(--accent)}
+.bar>div.hot{background:var(--accent)}.bar>div.stop{background:var(--err)}
+.unit{display:flex;align-items:center;gap:5px;flex:none}
+.pot{border-top:1px solid var(--line);padding:11px 0}.pot:first-child{border-top:0}
+.vpair input{display:block;margin-top:3px;color:var(--ink)}
+#banner .msg{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+#banner .btn{flex:none;margin:-3px -5px 0 0;color:inherit}#banner a{color:inherit}
+a.btn{text-decoration:none;display:inline-block}
 /* an audio page: a box for each sentence */
 .aphead{display:flex;gap:10px 18px;flex-wrap:wrap;align-items:flex-end}
 .aphead .apt{flex:1 1 320px;min-width:0}
@@ -336,6 +342,7 @@ details.set>div{padding:0 16px 16px}
 </header>
 
 <main>
+  <div id="banner" role="status"></div>
   <!-- signed out -->
   <section id="v-signin" class="hidden">
     <button id="signin" aria-label="Sign in"></button>
@@ -511,7 +518,7 @@ details.set>div{padding:0 16px 16px}
   <section id="v-settings" class="hidden"><div class="cols even"><div>
     <details class="card set" id="set-look"><summary>Appearance <small id="s-look-sum"></small></summary><div>
       <div class="seg" id="s-look" role="group" aria-label="Appearance"><button type="button" data-look="light">Light</button><button type="button" data-look="dark">Dark</button><button type="button" data-look="auto">Same as device</button></div>
-      <p class="hint">This is remembered on each device, so your phone and computer can be different. It doesn’t change what’s sent to the Kindle.</p>
+      <p class="hint">Each device remembers its own, so your phone and computer can be different. Your latest choice is also saved to your account, ready for a new device. It doesn’t change what’s sent to the Kindle.</p>
     </div></details>
     <details class="card set"><summary>Your Kindle</summary><div>
       <label class="f" for="s-kindle">Send to Kindle email address</label>
@@ -563,8 +570,17 @@ details.set>div{padding:0 16px 16px}
     </div></details>
     <details class="card set" id="set-usage"><summary>Allowance and spending <small id="s-usage-sum"></small></summary><div>
       <div id="s-usage"></div>
-      <div class="field" style="margin-top:8px"><span>Most to spend in a month<small>£0 means StuSend never goes past the free allowance</small></span><span style="display:flex;align-items:center;gap:5px;flex:none">£<input type="text" inputmode="decimal" class="num" id="s-limit"></span></div>
-      <p class="hint">This is StuSend’s own count of what it has asked Google to read. Costs are rough, as Google charges in dollars. The month starts and ends on US Pacific time, as Google’s does.</p>
+      <h2 style="margin-top:20px">Warn and stop</h2>
+      <div class="field"><label for="s-warn">Show a warning banner at<small>Each of the four counts on its own</small></label><span class="unit"><input type="text" inputmode="decimal" class="num" id="s-warn">%</span></div>
+      <div class="field"><label for="s-stop">Stop at<small>After this, StuSend asks before every job, and a yes covers that one job only</small></label><span class="unit"><input type="text" inputmode="decimal" class="num" id="s-stop">%</span></div>
+      <h2 style="margin-top:20px">Free limits and charges</h2>
+      <p class="hint" style="margin-top:0">Fill these in from Google, or type them in from its price page. A gap left empty goes back to what it was.</p>
+      <div class="btns" style="margin-top:10px"><button class="btn small" id="s-prices">Fill in from Google</button><a class="btn small ghost" href="https://cloud.google.com/text-to-speech/pricing" target="_blank" rel="noopener">Google’s price page</a></div>
+      <div id="s-prices-msg"></div>
+      <div id="s-pots" style="margin-top:8px"></div>
+      <div class="field"><label for="s-rate">Pounds to the dollar<small>Google’s prices are in dollars</small></label><span class="unit">£<input type="text" inputmode="decimal" class="num" id="s-rate"></span></div>
+      <p class="hint" id="s-prices-at"></p>
+      <div id="s-usage-log"></div>
     </div></details>
     </div><div>
     <details class="card set" id="set-file"><summary>Save to a file</summary><div>
@@ -707,11 +723,18 @@ function paint(){
   $('s-look-sum').textContent = {light:'light', dark:'dark', auto:'same as device'}[look()];
 }
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => paint());
-$('s-look').onclick = e => { const b = e.target.closest('[data-look]'); if (!b) return; try { localStorage.setItem('stusend-look', b.dataset.look); } catch {} paint(); };
+$('s-look').onclick = e => { const b = e.target.closest('[data-look]'); if (!b) return; try { localStorage.setItem('stusend-look', b.dataset.look); } catch {} paint(); saveLook(b.dataset.look); };
+// Kept in Firebase too. A device that has never had its own choice takes the saved one.
+const saveLook = look => call('saveSettings', {look}).then(() => { if (SETTINGS) SETTINGS.look = look; }).catch(e => toast(`The appearance couldn’t be saved. ${errText(e)}`));
+function bringLook(){
+  let mine = null; try { mine = localStorage.getItem('stusend-look'); } catch {}
+  if (mine && !SETTINGS.look) return saveLook(mine);
+  if (!mine && SETTINGS.look){ try { localStorage.setItem('stusend-look', SETTINGS.look); } catch {} paint(); }
+}
 Au.onAuthStateChanged(auth, async u => {
   $('tabs').classList.toggle('hidden', !u);
   $('who').textContent = u ? u.email : '';
-  if (!u){ showApp(false); return view('signin'); }
+  if (!u){ setUsage(null); showApp(false); return view('signin'); }
   const known = keep.get('me', null) === u.uid;
   const open = () => { showApp(true); view('pages'); loadHome(); };
   if (known) open(); else { view(null); }
@@ -722,7 +745,7 @@ Au.onAuthStateChanged(auth, async u => {
     bad = e;
   }
   if (!known){ if (!bad) keep.set('me', u.uid); open(); }
-  if (bad) show('send-msg', 'err', esc(errText(bad))); else fillSettings();
+  if (bad) show('send-msg', 'err', esc(errText(bad))); else { fillSettings(); bringLook(); }
   handleIncoming();
 });
 // come back to the page after being elsewhere (the Android app, say) and see what's changed
@@ -1149,7 +1172,7 @@ const menu = (title, items, html = '') => ask({title, ok:null, html:html + items
 let homeLoad = null;
 async function loadHome(){
   if (homeLoad) return homeLoad;
-  homeLoad = call('books', {action:'home'}, 300000).then(h => { BOOKS = h.books; PAGES = h.pages; JOBS = h.jobs; }).catch(e => { $('plist').innerHTML = `<li class="hint">${errHtml(e)}</li>`; throw e; }).finally(() => { homeLoad = null; });
+  homeLoad = call('books', {action:'home'}, 300000).then(h => { BOOKS = h.books; PAGES = h.pages; JOBS = h.jobs; setUsage(h.usage); }).catch(e => { $('plist').innerHTML = `<li class="hint">${errHtml(e)}</li>`; throw e; }).finally(() => { homeLoad = null; });
   try { await homeLoad; } catch { return; }
   renderPages(); renderBooks(); renderQueue();
 }
@@ -1601,7 +1624,7 @@ let AUDIO = null, CLOUD = null, cloudErr = null, COUNT = null, MAKING = null, au
 async function loadAudio(fresh){
   if (AUDIO && !fresh) return AUDIO;
   audioLoad = audioLoad || call('audio', {action:'settings'}).finally(() => { audioLoad = null; });
-  AUDIO = await audioLoad;
+  AUDIO = await audioLoad; setUsage(AUDIO.usage);
   if (!CLOUD) loadCloudVoices();
   return AUDIO;
 }
@@ -1626,7 +1649,7 @@ function voiceLabel(ref){
 const noteOf = r => ((AUDIO && AUDIO.settings.notes || []).find(n => n.v === r) || {}).note || '';
 const voiceText = r => voiceLabel(r) + (noteOf(r) ? ` (${noteOf(r)})` : '');
 const brief = r => [voiceLabel(r), noteOf(r)].filter(Boolean).join(', ');        // for inside brackets
-const voiceNote = v => [v.tier === 'phone' ? (v.network ? 'needs the internet' : 'works offline') : ({hd:'Natural', neural:'Neural', basic:'Basic'})[v.tier], v.gender, v.locale].filter(Boolean).join(' · ');
+const voiceNote = v => [v.tier === 'phone' ? (v.network ? 'needs the internet' : 'works offline') : ({hd:'Natural', studio:'Studio', neural:'Neural', basic:'Basic'})[v.tier], v.gender, v.locale].filter(Boolean).join(' · ');
 const isStar = r => AUDIO.settings.starred.includes(r);
 // the phone's voices and Google's natural ones show unless you hide them; the older cloud voices are hidden unless you show them
 const isShown = v => AUDIO.settings.shown.includes(v.ref) || (!AUDIO.settings.hidden.includes(v.ref) && (v.tier === 'phone' || v.tier === 'hd'));
@@ -1706,13 +1729,11 @@ function renderCount(){
   $('bk-make').textContent = cloud ? 'Make and download' : job ? 'Queue it again' : 'Make on my phone';
   $('bk-make').disabled = !BOOK.pages.length || !!MAKING;
   if (!COUNT){ $('bk-count').innerHTML = BOOK.pages.length ? '<span class="spin"></span>Counting…' : 'Nothing to read yet.'; return; }
-  const t = COUNT.total, c = COUNT.cost, free = freeLeft(COUNT.usage, t.cloud), f = n => n.toLocaleString('en-GB');
-  $('bk-count').innerHTML = `<b>About ${listenTime(t.seconds)}</b> · ${f(t.chars)} characters${t.cloudChars ? `<br>${t.phone ? `${f(t.phone)} by your phone, free<br>` : ''}${f(t.cloudChars)} by cloud voices. ` + (c.over > 0
-    ? (AUDIO.settings.limit > 0 ? `<b>That’s ${f(c.over)} more than your free allowance, so it would cost about ${gbp(c.extra)}.</b>` : `<b>That’s ${f(c.over)} more than your free allowance.</b>`) : `Free, with ${f(free)} left this month.`) : t.chars ? '<br>Free, as your phone does the reading.' : ''}${job ? `<div class="tags">${jobTag(job)}</div>` : ''}`;
+  const t = COUNT.total, c = COUNT.cost, f = n => n.toLocaleString('en-GB'), left = Math.min(...c.pots.map(p => p.free - p.after + p.add));
+  const cost = !c.stopped ? `Free, with ${f(left)} left this month.` : c.over > 0 ? `<b>That’s ${f(c.over)} more than your free allowance, about ${gbp(c.extra)}.</b> StuSend will ask first.` : `<b>That would take you past your ${COUNT.usage.stop}% stop.</b> It’s still free, but StuSend will ask first.`;
+  $('bk-count').innerHTML = `<b>About ${listenTime(t.seconds)}</b> · ${f(t.chars)} characters${t.cloudChars ? `<br>${t.phone ? `${f(t.phone)} by your phone, free<br>` : ''}${f(t.cloudChars)} by cloud voices. ${cost}` : t.chars ? '<br>Free, as your phone does the reading.' : ''}${job ? `<div class="tags">${jobTag(job)}</div>` : ''}`;
 }
 const gbp = n => n > 0 && n < .01 ? '1p' : n < 1 ? `${Math.max(1, Math.round(n * 100))}p` : '£' + n.toFixed(2);
-// what's left of the allowance for the kinds of voice this uses
-const freeLeft = (u, cloud) => Math.min(...(Object.keys(cloud).length ? Object.keys(cloud) : ['hd']).map(t => Math.max(0, u.tiers[t].free - u.used[t])));
 let countTimer = null, countRun = 0;
 function refreshCount(now){
   clearTimeout(countTimer);
@@ -1720,7 +1741,7 @@ function refreshCount(now){
     if (!BOOK || !isAudio()) return;
     const id = BOOK.book.id, run = ++countRun;
     if (!BOOK.pages.length){ COUNT = null; return renderCount(); }
-    try { const c = await call('audio', {action:'count', bookId:id}); if (run !== countRun || !BOOK || BOOK.book.id !== id) return; COUNT = c; AUDIO.usage = c.usage; renderBook(); renderAudioOptions(); }
+    try { const c = await call('audio', {action:'count', bookId:id}); if (run !== countRun || !BOOK || BOOK.book.id !== id) return; COUNT = c; setUsage(c.usage); renderBook(); renderAudioOptions(); }
     catch(e){ if (run === countRun) $('bk-count').innerHTML = errHtml(e); }
   }, now ? 0 : 500);
 }
@@ -1756,25 +1777,25 @@ $('bk-make').onclick = async () => {
     // the phone does this one
     const b = $('bk-make'); busy(b, true, 'Adding…');
     try {
-      const c = await call('audio', {action:'count', bookId:book.id}); COUNT = c;
-      const paidOk = await costOk(c); if (paidOk === null){ busy(b, false); return renderCount(); }
-      const r = await call('audio', {action:'queue', kind:'book', bookId:book.id, paidOk}); busy(b, false);
+      const ok = await cleared({bookId:book.id}); if (!ok){ busy(b, false); return renderCount(); }
+      const r = await call('audio', {action:'queue', kind:'book', bookId:book.id, allow:ok.allow}); busy(b, false);
       await queued(r, book.title); if (BOOK) renderCount();
     } catch(e){ busy(b, false); show('bk-msg', 'err', errHtml(e)); }
     return;
   }
   makeHere(book);
 };
-// true if it will cost money and that's been agreed, false if it's free, null if it can't or shouldn't go ahead
-async function costOk(c){
-  if (!(c.cost.over > 0)) return false;
-  const f = n => n.toLocaleString('en-GB'), limit = AUDIO.settings.limit;
-  if (!(limit > 0) || c.cost.month > limit + .0049){
-    const go = await ask({title:'That’s past your limit', html:`<p class="hint" style="margin-top:0">This needs ${f(c.total.cloudChars)} cloud characters, which is ${f(c.cost.over)} more than you have free this month. ${limit > 0 ? `It would take this month to about ${gbp(c.cost.month)}, and your limit is ${gbp(limit)}.` : 'StuSend is set never to spend anything.'}</p><p class="hint">You could use your phone’s voices for some of it, use one of the basic cloud voices, wait until next month, or change the limit.</p>`, ok:'Change the limit', cancel:'Not now'});
-    if (go) openSetting('set-usage');
-    return null;
-  }
-  return await ask({title:`This will cost about ${gbp(c.cost.extra)}`, html:`<p class="hint" style="margin-top:0">It’s ${f(c.cost.over)} characters past this month’s free allowance. Google will charge the card on your account. That would make about ${gbp(c.cost.month)} this month; your limit is ${gbp(limit)}.</p>`, ok:`Spend about ${gbp(c.cost.extra)}`}) ? true : null;
+/* Would this job take any of the four past the stop? If so, ask. The override allows this one job, and only as many characters as it needs.
+   what: {bookId}, or {voices:{name:characters}} → {allow}, or null if it shouldn't go ahead */
+async function cleared(what){
+  const {cost:c, usage:u} = await call('audio', {action:'quote', ...what}); setUsage(u);
+  if (!c.stopped) return {allow:null};
+  const f = n => n.toLocaleString('en-GB'), hit = c.pots.filter(p => p.stop);
+  const yes = await ask({title:`Past your ${pct(u.stop)} stop`, danger:c.over > 0, cancel:'Not now', ok:c.over > 0 ? `Allow this job, about ${gbp(c.extra)}` : 'Allow this job, free',
+    html:hit.map(p => `<p class="hint" style="margin-top:0"><b>${esc(p.name)}:</b> this needs ${f(p.add)} characters, which would take you to ${pct(p.pc)} of this month’s ${f(p.free)} free ones.</p>`).join('') +
+      (c.over > 0 ? `<p class="hint"><b>${f(c.over)} of them would be charged for, about ${gbp(c.extra)}.</b> Google would take it from the card on your account. That would make about ${gbp(c.month)} this month.</p>` : '<p class="hint">That’s still inside Google’s free limit, so it shouldn’t cost anything.</p>') +
+      '<p class="hint">Allowing it covers this job only. The next one will ask again. You could also use your phone’s voices or another kind of cloud voice, or wait until next month.</p>'});
+  return yes ? {allow:(await call('audio', {action:'quote', ...what, allow:true})).allow} : null;
 }
 async function makeHere(book){
   const btn = $('bk-make'), job = MAKING = {bookId:book.id, stop:false};
@@ -1786,20 +1807,19 @@ async function makeHere(book){
   document.addEventListener('visibilitychange', back); window.addEventListener('beforeunload', warn); stay(); cache.tidy();
   try {
     say(0, 1, 'Getting ready…');
-    const [{id3, requests, msOf}, c, s] = await Promise.all([import('/mp3.js'), call('audio', {action:'count', bookId:book.id}), call('audio', {action:'script', bookId:book.id}, 200000)]);
+    const [{id3, requests, msOf}, s] = await Promise.all([import('/mp3.js'), call('audio', {action:'script', bookId:book.id}, 200000)]);
     // anything already made on this device doesn't need asking for again
     const files = s.files.map(f => ({f, reqs:requests(f.items).map(r => ({...r, items:r.items.map(({name, text, speed, gap}) => ({name, text, speed, gap}))}))}));
-    let need = 0; const all = files.flatMap(x => x.reqs);
-    for (const r of all){ r.key = await keyOf(r.items); r.part = await cache.get(r.key); r.n = r.items.reduce((a, i) => a + i.text.length, 0); if (!r.part) need += r.n; }
-    let paidOk = false;
-    if (need && c.cost.over > 0 && need > freeLeft(c.usage, c.total.cloud)){ paidOk = await costOk(c); if (paidOk === null) throw new Error('__stop'); }
+    const voices = {}, all = files.flatMap(x => x.reqs);
+    for (const r of all){ r.key = await keyOf(r.items); r.part = await cache.get(r.key); r.n = r.items.reduce((a, i) => a + i.text.length, 0); if (!r.part) for (const i of r.items) voices[i.name] = (voices[i.name] || 0) + i.text.length; }
+    const ok = Object.keys(voices).length ? await cleared({voices}) : {}; if (!ok) throw new Error('__stop');
     const total = all.reduce((a, r) => a + r.n, 0); let done = all.filter(r => r.part).reduce((a, r) => a + r.n, 0);
     say(done, total, `Reading “${book.title}”…`);
     const todo = all.filter(r => !r.part);
     await Promise.all([0, 1].map(async () => {
       while (todo.length && !job.stop && !job.err){
         const r = todo.shift();
-        try { const a = await call('audio', {action:'speak', items:r.items, paidOk, title:book.title}, 280000); r.part = {blob:new Blob([b64(a.mp3)]), starts:a.starts, at:Date.now()}; await cache.put(r.key, r.part); done += r.n; say(done, total, `Reading “${book.title}”…`); }
+        try { const a = await call('audio', {action:'speak', items:r.items, allow:ok.allow, title:book.title}, 280000); r.part = {blob:new Blob([b64(a.mp3)]), starts:a.starts, at:Date.now()}; await cache.put(r.key, r.part); done += r.n; say(done, total, `Reading “${book.title}”…`); }
         catch(e){ job.err = job.err || e; }
       }
     }));
@@ -1816,7 +1836,7 @@ async function makeHere(book){
       if (files.length > 1) await new Promise(ok => setTimeout(ok, 600));
     }
     $('bk-progress').innerHTML = `<div class="msg ok"><b>${out.length > 1 ? `${out.length} files downloaded` : 'Downloaded'}</b><br>${out.map(o => `<a href="${o.url}" download="${esc(o.name)}">${esc(o.name)}</a> · ${listenTime(o.ms / 1000)}, ${mb(o.size)}`).join('<br>')}<br><span class="hint">Tap a name to download it again. In Pocket Casts, add it from Profile, then Files.</span></div>`;
-    const b = await call('audio', {action:'made', bookId:book.id}); if (BOOK && BOOK.book.id === b.id) BOOK.book.lastMadeAt = b.lastMadeAt; loadHome();
+    const b = await call('audio', {action:'made', bookId:book.id, allow:ok.allow}); if (BOOK && BOOK.book.id === b.id) BOOK.book.lastMadeAt = b.lastMadeAt; loadHome();
   } catch(e){
     if (BOOK && BOOK.book.id === book.id) $('bk-progress').innerHTML = e.message === '__stop' ? (job.stop ? '<p class="hint">Stopped. What was already read is kept on this device for a week, so it won’t be counted twice.</p>' : '') : `<div class="msg err">${errHtml(e)}<br>What was already read is kept on this device, so trying again carries on from there.</div>`;
   }
@@ -1972,9 +1992,9 @@ $('ap-undo').onclick = async () => {
 /* ---------- audio settings ---------- */
 let asTimer = null;
 // AUDIO.settings is what's on the screen, so what comes back isn't swapped in: that used to lose taps made while it was saving
-function saveAudioSettings(now){
+function saveAudioSettings(now, where = 's-voices-msg'){
   clearTimeout(asTimer);
-  asTimer = setTimeout(async () => { try { await call('audio', {action:'saveSettings', settings:AUDIO.settings}); show('s-voices-msg'); } catch(e){ show('s-voices-msg', 'err', errHtml(e)); } }, now ? 0 : 600);
+  asTimer = setTimeout(async () => { try { const r = await call('audio', {action:'saveSettings', settings:AUDIO.settings}); setUsage(r.usage); if (now) renderUsage(); show(where); } catch(e){ show(where, 'err', errHtml(e)); } }, now ? 0 : 600);
 }
 const SPEEDS = [.6, .7, .8, .9, 1, 1.1, 1.2, 1.3, 1.5];
 function renderAudioSettings(){
@@ -1990,8 +2010,7 @@ function renderAudioSettings(){
   }).join('');
   $('s-lang-add').innerHTML = '<option value="">Choose…</option>' + Object.entries(L).filter(([c]) => !langSet(c)).map(([c, x]) => `<option value="${c}">${esc(x.name)}</option>`).join('');
   $('s-quick').innerHTML = voiceOptions({source:'phone', value:S.quickVoice, code:'en'});
-  if (document.activeElement !== $('s-limit')) $('s-limit').value = S.limit;
-  renderUsage(); renderPron(); renderApp();
+  renderLimits(); renderUsage(); renderPron(); renderApp();
 }
 const accent = l => ({'en-GB':'British', 'en-US':'American', 'en-AU':'Australian', 'en-IN':'Indian', 'fr-FR':'France', 'fr-CA':'Canada', 'es-ES':'Spain', 'es-US':'United States', 'pt-PT':'Portugal', 'pt-BR':'Brazil', 'nl-NL':'Netherlands', 'nl-BE':'Belgium'})[l] || l;
 $('s-langs').addEventListener('change', async e => {
@@ -2021,7 +2040,7 @@ async function voiceSheet(code){
     const mine = allVoices().filter(v => langCode(v.locale) === code && (v.tier === 'phone' || v.locale === l.locale || isStar(v.ref)));
     const group = (t, name) => { const list = mine.filter(v => v.tier === t); return list.length ? `<div class="hrow" style="margin-top:14px"><span class="vgroup" style="margin:0">${esc(name)}</span><button class="btn small ghost" type="button" data-all="${t}">${list.some(isShown) ? 'Hide all' : 'Show all'}</button></div>` + list.map(row).join('') : ''; };
     return (cloudErr ? `<div class="msg err">${errHtml(cloudErr)}</div>` : '') + '<p class="hint" style="margin-top:0">Starred voices appear in every voice drop-down, next to your defaults. A note is shown in brackets after the name. ▶ plays Google’s own sample, which is free.</p>' +
-      group('phone', 'On your phone') + group('hd', 'Cloud: natural') + group('neural', 'Cloud: neural (older)') + group('basic', 'Cloud: basic (older)');
+      group('phone', 'On your phone') + group('hd', 'Cloud: natural') + group('studio', 'Cloud: studio (older)') + group('neural', 'Cloud: neural (older)') + group('basic', 'Cloud: basic (older)');
   };
   const again = () => { const y = $('sheet').scrollTop; $('vs').innerHTML = draw(); $('sheet').scrollTop = y; const n = $('vs').querySelector('[data-vn]'); if (n){ n.focus({preventScroll:true}); n.select(); } };
   const saveNote = () => { const n = $('vs').querySelector('[data-vn]'); if (n && noting){ const t = n.value.trim(); S().notes = S().notes.filter(x => x.v !== noting); if (t) S().notes.push({v:noting, note:t}); saveAudioSettings(); } noting = null; };
@@ -2042,7 +2061,21 @@ async function voiceSheet(code){
   await p; if ($('vs')) saveNote(); if (player) player.pause(); renderAudioSettings();
 }
 
-/* ---------- allowance and spending ---------- */
+/* ---------- allowance and spending ----------
+   Google gives four free allowances a month, one for each kind of cloud voice. USAGE is how they stand; it comes with the home screen, so the banner can show anywhere. */
+let USAGE = null;
+const pct = n => `${n > 0 && n < .1 ? 'under 0.1' : String(Math.floor(n * 10) / 10)}%`;
+function setUsage(u){ USAGE = u || null; if (AUDIO && u) AUDIO.usage = u; renderBanner(); }
+function renderBanner(){
+  const u = USAGE, f = n => n.toLocaleString('en-GB'), next = u && new Date(Number(u.month.slice(0, 4)), Number(u.month.slice(5)), 1).toLocaleDateString('en-GB', {day:'numeric', month:'long'}), closed = keep.get('banner', []);
+  const list = u ? Object.entries(u.pots).filter(([k, p]) => p.state && !closed.includes(`${u.month} ${k} ${p.state}`)) : [];
+  $('banner').innerHTML = list.map(([k, p]) => `<div class="msg ${p.state === 'stop' ? 'err' : 'info'}"><span><b>${esc(p.name)}: ${pct(p.pc)} of this month’s free allowance used.</b> ${p.state === 'stop' ? `That’s past your ${pct(u.stop)} stop, so StuSend will ask before each job that uses them, until ${next}.` : `${f(Math.max(0, p.free - p.used))} characters are left. StuSend stops at ${pct(u.stop)}.`} <a href="#" data-allowance>See the allowance</a></span><button class="btn small ghost icon" data-close="${u.month} ${k} ${p.state}" aria-label="Close">✕</button></div>`).join('');
+}
+$('banner').addEventListener('click', e => {
+  const x = e.target.closest('[data-close]');
+  if (x){ keep.set('banner', [...keep.get('banner', []).filter(k => k.startsWith(USAGE.month)), x.dataset.close]); renderBanner(); }       // it comes back if things move on from warning to stopped
+  if (e.target.closest('[data-allowance]')){ e.preventDefault(); openSetting('set-usage'); }
+});
 // Google's own figures. Cost comes by way of StuSchedule's spending guard; characters from Google's billing export, once it's switched on
 let GOOG = null;
 const CON = 'https://console.cloud.google.com/', monthName = m => new Date(m + '-15').toLocaleDateString('en-GB', {month:'long'}), whenAt = t => new Date(t).toLocaleString('en-GB', {day:'numeric', month:'short', hour:'2-digit', minute:'2-digit'});
@@ -2071,24 +2104,51 @@ async function loadGoogle(){
   if ($('s-google')) $('s-google').innerHTML = googleHtml();
 }
 $('set-usage').addEventListener('toggle', () => { if ($('set-usage').open) loadGoogle(); });
-$('s-usage').addEventListener('click', e => { if (e.target.id === 's-google-copy') navigator.clipboard.writeText(SETUP).then(() => toast('Copied.'), () => toast('Couldn’t copy. Select the text instead.')); });
+$('s-usage-log').addEventListener('click', e => { if (e.target.id === 's-google-copy') navigator.clipboard.writeText(SETUP).then(() => toast('Copied.'), () => toast('Couldn’t copy. Select the text instead.')); });
 
 // when the count last moved and what for, so a surprise can be traced
 function usageLog(u){
   const f = n => n.toLocaleString('en-GB'), when = t => new Date(t).toLocaleString('en-GB', {day:'numeric', month:'short', hour:'2-digit', minute:'2-digit'}), all = Object.values(u.used).reduce((a, n) => a + n, 0), known = u.recent.reduce((a, r) => a + r.n, 0);
   return `<h2 style="margin-top:16px">What used it</h2>${all && u.changed ? `<p class="hint">The count last changed on ${when(u.changed)}.</p>` : ''}` +
-    (u.recent.length ? `<div class="ulog">${u.recent.map(r => `<div class="field"><span>${esc(r.title)}<span class="ps" style="display:block">${when(r.at)}, from ${r.from === 'phone' ? 'the Android app' : 'the website'}</span></span><b>${f(r.n)}</b></div>`).join('')}</div>` : all ? '' : '<p class="hint">Nothing yet this month.</p>') +
+    (u.recent.length ? `<div class="ulog">${u.recent.map(r => `<div class="field"><span>${esc(r.title)}<span class="ps" style="display:block">${when(r.at)}, from ${r.from === 'phone' ? 'the Android app' : 'the website'}${r.allowed ? '. You allowed this one past the stop' : ''}</span></span><b>${f(r.n)}</b></div>`).join('')}</div>` : all ? '' : '<p class="hint">Nothing yet this month.</p>') +
     (all > known ? `<p class="hint">${f(all - known)} characters were used before StuSend kept this list.</p>` : '') +
     `<h2 style="margin-top:16px">Google’s own figures</h2><div id="s-google">${googleHtml()}</div>`;
 }
 function renderUsage(){
-  const u = AUDIO.usage, f = n => n.toLocaleString('en-GB');
-  $('s-usage-sum').textContent = u.spent > 0 ? `about ${gbp(u.spent)}` : 'free so far';
-  $('s-usage').innerHTML = `<p class="hint" style="margin-top:0">This month (${new Date(u.month + '-15').toLocaleDateString('en-GB', {month:'long', year:'numeric'})}). Your phone’s voices are always free and aren’t counted.</p>` + Object.entries(u.tiers).map(([t, x]) => { const n = u.used[t], pc = Math.min(100, n / x.free * 100); return `<div class="field" style="display:block"><div class="hrow"><b>${esc(x.name)}</b><span class="ps">${f(n)} of ${f(x.free)}</span></div><div class="bar"><div class="${pc > 85 ? 'hot' : ''}" style="width:${n ? Math.max(1, pc) : 0}%"></div></div><span class="ps">${n < x.free ? `About ${listenTime((x.free - n) / 15)} of listening left` : `${f(n - x.free)} characters past the free allowance`}</span></div>`; }).join('') +
-    (used => { const other = used - u.samples - u.books; return used ? `<p class="hint">Used by: ${[u.books ? `audio books ${f(u.books)}` : null, u.samples ? `samples ${f(u.samples)}` : null, other > 0 ? `${f(other)} from before StuSend kept track of what it was for` : null].filter(Boolean).join(', ')}.</p>` : ''; })(Object.values(u.used).reduce((a, n) => a + n, 0)) +
-    `<div class="field"><span>Spent past the allowance</span><b>${u.spent > 0 ? 'about ' + gbp(u.spent) : '£0'}</b></div>` + usageLog(u);
+  const u = AUDIO.usage, f = n => n.toLocaleString('en-GB'), high = Object.values(u.pots).filter(p => p.state).length;
+  $('s-usage-sum').textContent = u.spent > 0 ? `about ${gbp(u.spent)}` : high ? 'running low' : 'free so far';
+  $('s-usage').innerHTML = `<p class="hint" style="margin-top:0">${new Date(u.month + '-15').toLocaleDateString('en-GB', {month:'long', year:'numeric'})}. Google gives you four separate free allowances each month. Your phone’s voices are always free and aren’t counted.</p>` +
+    Object.values(u.pots).map(p => `<div class="field" style="display:block"><div class="hrow"><b>${esc(p.name)}</b><span class="ps">${f(p.used)} of ${f(p.free)}${p.used ? ` · ${pct(p.pc)}` : ''}</span></div><div class="bar"><div class="${p.state === 'stop' ? 'stop' : p.state ? 'hot' : ''}" style="width:${p.used ? Math.min(100, Math.max(1, p.pc)) : 0}%"></div></div><span class="ps">${esc(p.note)}. ${p.used <= p.free ? `About ${listenTime((p.free - p.used) / 15)} of listening left` : `${f(p.used - p.free)} past the free allowance`}</span></div>`).join('') +
+    `<div class="field"><span>Spent past the allowances</span><b>${u.spent > 0 ? 'about ' + gbp(u.spent) : '£0'}</b></div><p class="hint">This is StuSend’s own count of what it has asked Google to read, and costs are rough. The month starts and ends on US Pacific time, as Google’s does.</p>`;
+  $('s-usage-log').innerHTML = usageLog(u);
 }
-$('s-limit').onchange = () => { const n = Math.min(100, Math.max(0, num(String($('s-limit').value).replace('£', '')) ?? 0)); $('s-limit').value = n; AUDIO.settings.limit = n; saveAudioSettings(true); toast(n ? `StuSend will ask first, and stop at £${n} a month.` : 'StuSend won’t go past the free allowance.'); };
+// the limits, prices and percentages: typed in, or fetched from Google's price list. They're saved as you go
+const potName = k => (AUDIO.usage.pots[k] || {}).name || k, figure = v => num(String(v).replace(/[£$%,\s]/g, ''));
+function renderLimits(){
+  const A = AUDIO.settings.allowance, busy_ = document.activeElement, put = (el, v) => { if (el !== busy_) el.value = v; };
+  put($('s-warn'), A.warn); put($('s-stop'), A.stop); put($('s-rate'), A.rate);
+  if (!$('s-pots').contains(busy_)) $('s-pots').innerHTML = Object.entries(A.pots).map(([k, p]) => `<div class="pot" data-pot="${k}"><b>${esc(potName(k))}</b> <span class="ps">${esc(AUDIO.usage.pots[k].note)}</span><div class="vpair"><label>Free characters a month<input type="text" inputmode="numeric" data-pk="free" value="${p.free.toLocaleString('en-GB')}"></label><label>Then, $ per million<input type="text" inputmode="decimal" data-pk="usd" value="${p.usd}"></label></div></div>`).join('');
+  $('s-prices-at').textContent = A.checked ? `Last filled in from Google on ${whenAt(A.checked)}.` : '';
+}
+const saveLimits = () => saveAudioSettings(true, 's-prices-msg');
+const gapped = (id, key, lo, hi) => { $(id).onchange = () => { const A = AUDIO.settings.allowance, n = figure($(id).value); if (n != null) A[key] = Math.min(hi, Math.max(lo, n)); if (n != null && key === 'rate'){ A.checked = null; $('s-prices-at').textContent = ''; } $(id).value = A[key]; if (n != null) saveLimits(); }; };
+gapped('s-warn', 'warn', 1, 100); gapped('s-stop', 'stop', 0, 100); gapped('s-rate', 'rate', .01, 100);
+$('s-pots').addEventListener('change', e => {
+  const k = e.target.dataset.pk, p = AUDIO.settings.allowance.pots[e.target.closest('[data-pot]').dataset.pot], n = figure(e.target.value);
+  if (n != null) p[k] = k === 'free' ? Math.round(Math.min(1e9, Math.max(0, n))) : Math.min(1e4, Math.max(0, n));
+  e.target.value = k === 'free' ? p.free.toLocaleString('en-GB') : p.usd; if (n != null){ AUDIO.settings.allowance.checked = null; $('s-prices-at').textContent = ''; saveLimits(); }
+});
+$('s-prices').onclick = async () => {
+  const b = $('s-prices'), A = AUDIO.settings.allowance, f = n => n.toLocaleString('en-GB'); show('s-prices-msg'); busy(b, true, 'Asking Google…');
+  try {
+    const r = await call('audio', {action:'prices'}), was = Object.entries(r.pots).flatMap(([k, n]) => { const o = A.pots[k]; return [o.free !== n.free && `${potName(k)}: ${f(n.free)} free, was ${f(o.free)}`, o.usd !== n.usd && `${potName(k)}: $${n.usd} a million, was $${o.usd}`].filter(Boolean); });
+    for (const [k, n] of Object.entries(r.pots)) Object.assign(A.pots[k], n);
+    if (r.rate) A.rate = r.rate; A.checked = r.checked;
+    const s = await call('audio', {action:'saveSettings', settings:AUDIO.settings}); setUsage(s.usage); b.blur(); renderLimits(); renderUsage();
+    show('s-prices-msg', r.missing.length ? 'info' : 'ok', (was.length ? `Updated from Google.<br>${was.map(esc).join('<br>')}` : 'Checked with Google. The limits and prices haven’t changed.') + (r.missing.length ? `<br>Google’s list had nothing for ${esc(r.missing.join(' or '))}, so check that on its price page.` : ''));
+  } catch(e){ show('s-prices-msg', 'err', errHtml(e)); }
+  busy(b, false);
+};
 
 /* ---------- pronunciation ---------- */
 function renderPron(){

@@ -13,6 +13,11 @@ final class Store {
   static void connect(Context c, String key, String email) { p(c).edit().putString("key", key).putString("email", email).apply(); }
   static void forget(Context c) { p(c).edit().remove("key").remove("email").apply(); }
   static boolean auto(Context c) { return p(c).getBoolean("auto", true); }
+  static void auto(Context c, boolean on) { p(c).edit().putBoolean("auto", on).apply(); }
+  /** What StuSend should keep a copy of. Empty until something has been chosen on this phone. */
+  static JSONObject settings(Context c) throws JSONException { JSONObject o = new JSONObject(); if (p(c).contains("auto")) o.put("auto", auto(c)); return o; }
+  /** Takes back the copy StuSend keeps, if this phone hasn't a choice of its own. */
+  static void restore(Context c, JSONObject kept) { if (kept != null && kept.has("auto") && !p(c).contains("auto")) auto(c, kept.optBoolean("auto", true)); }
 
   static JSONArray made(Context c) { try { return new JSONArray(p(c).getString("made", "[]")); } catch (JSONException e) { return new JSONArray(); } }
   static void addMade(Context c, String name, String uri, long ms, long bytes) {

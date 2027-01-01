@@ -9,6 +9,10 @@ on:
     branches: [main]
     paths-ignore: ['android/**', '.github/workflows/android.yml', 'README.md']
   workflow_dispatch:
+    inputs:
+      say:
+        description: Cloud voices to have say a few words, as a test (uses about 30 characters of the allowance each)
+        default: ''
 
 concurrency:
   group: deploy
@@ -84,11 +88,13 @@ jobs:
           --non-interactive
           --force
 
-      # Asks Google for its list of voices, to be sure the answer is what StuSend expects. Run by hand, it has a few words read aloud too;
+      # Asks Google for its list of voices, to be sure the answer is what StuSend expects. Run by hand, it can have some voices say a few words too;
       # an ordinary deploy doesn't, as that uses up the monthly allowance.
       - name: Check the cloud voices
         continue-on-error: true
-        run: node test/check-voices.js "$(gcloud auth print-access-token)" ${{ github.event_name == 'workflow_dispatch' && 'say' || '' }}
+        env:
+          SAY: ${{ inputs.say }}
+        run: node test/check-voices.js "$(gcloud auth print-access-token)" "$SAY"
 
       # Google's price list is where Settings gets each free limit and price from, so check it still looks the way StuSend expects.
       - name: Check Google's price list

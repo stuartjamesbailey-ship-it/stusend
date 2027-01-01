@@ -32,6 +32,14 @@ echo "Connected, with $N voices"
 fn audio '{"action":"settings"}' | python3 -c 'import json,sys; v=json.load(sys.stdin)["data"]["phoneVoices"]; print("English:", [x["name"] for x in v if x["locale"].startswith("en")][:12])'
 sleep 2; shot connected
 
+# its one setting is kept by StuSend as well
+kept() { fn audio '{"action":"settings"}' | python3 -c 'import json,sys; print(json.load(sys.stdin)["data"]["appSettings"].get("auto"))'; }
+for WANT in False True; do
+  tap "Start as soon as I open the app" || fail "No switch to tap"
+  for i in $(seq 10); do K=$(kept); [ "$K" = $WANT ] && break; sleep 1; done; [ "$K" = $WANT ] || fail "StuSend wasn't told about the switch (it has $K, not $WANT)"
+done
+echo "StuSend keeps the app's setting"
+
 # a quick page, and the book from test/local.js with a mixture of voices (English only, as the emulator may have nothing else)
 fn audio '{"action":"saveSettings","settings":{"languages":[{"code":"en","locale":"en-US"}]}}' > /dev/null
 PAGE=$(fn books '{"action":"home"}' | python3 -c 'import json,sys; print([p["id"] for p in json.load(sys.stdin)["data"]["pages"] if "night train" in p["title"]][0])')

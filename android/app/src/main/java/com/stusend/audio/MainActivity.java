@@ -103,7 +103,8 @@ public class MainActivity extends Activity {
   private void hello() throws Exception {
     JSONObject d = new JSONObject().put("device", device()).put("version", BuildConfig.VERSION_NAME);
     try (Speaker s = new Speaker(this)) { d.put("voices", s.voices()); }
-    jobs = Api.call(this, "hello", d).getJSONArray("jobs");
+    JSONObject r = Api.call(this, "hello", d.put("settings", Store.settings(this)));
+    Store.restore(this, r.optJSONObject("settings")); jobs = r.getJSONArray("jobs");
   }
   private void askToNotify() { if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 1); }
 
@@ -210,7 +211,11 @@ public class MainActivity extends Activity {
   private void options() {
     LinearLayout c = card();
     Switch s = new Switch(this); s.setText("Start as soon as I open the app"); s.setTextSize(16); s.setTextColor(INK); s.setChecked(Store.auto(this)); s.setMinHeight(dp(48));
-    s.setOnCheckedChangeListener((v, on) -> Store.p(this).edit().putBoolean("auto", on).apply()); c.addView(s);
+    s.setOnCheckedChangeListener((v, on) -> {
+      Store.auto(this, on);
+      // StuSend keeps a copy. If it can't be reached now, it gets one the next time the app opens
+      new Thread(() -> { try { Api.call(this, "settings", new JSONObject().put("settings", Store.settings(this))); } catch (Exception e) { android.util.Log.w("StuSend", "settings", e); } }).start();
+    }); c.addView(s);
     c.addView(line());
     c.addView(button("Open StuSend", false, v -> web("/")));
     c.addView(button("Look for a new version", false, v -> lookForUpdate(true)));

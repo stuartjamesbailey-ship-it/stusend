@@ -11,9 +11,13 @@ Turn web articles, pasted text and documents into something to read on a Kindle 
 - **Text**: sent to the Kindle as one EPUB, with an optional clickable contents page.
 - **Audio**: read by the phone's voices, Google's cloud voices, or a mixture. A voice can be set for the book, a chapter, a page or a paragraph; the nearest one that speaks the paragraph's language is used, and otherwise that language's default. Paragraphs can be skipped or followed by a gap. Languages are spotted by a small piece of code, not AI. The result is an MP3 with a chapter marker at every page (or one MP3 per chapter), for Pocket Casts or anything else.
 
-**Settings**: Kindle and email, voices and languages (star, hide, note, male and female defaults, speed), the free allowance and a monthly spending limit (£0 to begin with), pronunciation, the Android app, things deleted in the last week, Gemini commands, web scrapers.
+**Settings**: Kindle and email, voices and languages (star, hide, note, male and female defaults, speed), the four free allowances and where to warn and stop, pronunciation, the Android app, things deleted in the last week, Gemini commands, web scrapers.
 
 **StuSend Audio** (`android/`) is a small companion app. Only an app can save audio in the phone's own voices, so the website queues the work and the app does it. Quick audio, and books using phone or mixed voices, are made there; cloud-only books are made in the browser.
+
+**The free allowance** is four separate monthly ones ("pots"), one for each of Google's billing codes: natural (Chirp 3 HD), studio, neural (Neural2) and basic (WaveNet and Standard together). `lib/allowance.js` has the sums. Each pot's free limit and price can be typed into Settings or filled in from Google's price list (`lib/prices.js`, the Cloud Billing Catalog). At one percentage a banner appears; at the other StuSend stops, and every job that would go past it has to be allowed. The override leaves a one-job allowance in `…/allow/{id}`, for exactly as many characters as that job needs, which the server uses up as it reads.
+
+**Settings** are all kept in Firestore, in `stusend/data/users/{uid}` (keys and passwords in `stusend/secrets/…`). Two also have a copy on the device: the appearance, so each device can have its own, and the Android app's one switch.
 
 An audio book can also be sent to the Kindle as a transcript, to follow while listening: added gaps, and anything that isn't read aloud, are in italics.
 
@@ -41,9 +45,11 @@ The Gmail app password, and the Gemini and web scraper keys, are stored in `stus
 public/index.html        the whole web app
 public/mp3.js            joins pieces of MP3 and adds the title and chapter markers
 functions/index.js       pages, books, sending, settings
-functions/audio.js       scripts, cloud reading, allowance and limit, the phone's queue, pairing with the Android app
+functions/audio.js       scripts, cloud reading, the one-job override, the phone's queue, pairing with the Android app
 functions/lib/speech.js  page → paragraphs → language and voice for each → a script to be read
-functions/lib/tts.js     Google Text-to-Speech → MP3; prices and free allowances
+functions/lib/tts.js     Google Text-to-Speech → MP3
+functions/lib/allowance.js  the four free pots: limits, prices, and when to warn and stop
+functions/lib/prices.js  fetches those limits and prices from Google
 functions/lib/extract.js link / text / file → clean article HTML
 functions/lib/scrape.js  the web scrapers
 functions/lib/epub.js    article HTML → EPUB (pictures via sharp)

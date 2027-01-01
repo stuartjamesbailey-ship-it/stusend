@@ -7,6 +7,7 @@
 const crypto = require('crypto');
 const {JSDOM, VirtualConsole} = require('jsdom');
 const {detectAll} = require('tinyld');
+const AL = require('./allowance');
 
 // Languages StuSend can offer. `alt` are other accents of the same language.
 const LANGS = {
@@ -20,7 +21,7 @@ const LANGS = {
 const langOf = locale => { const l = String(locale || '').toLowerCase().slice(0, 2); return l === 'nb' ? 'no' : l; };
 
 const NEW_LANG = code => ({code, locale:LANGS[code].locale, speed:1, main:'f', phoneF:null, phoneM:null, cloudF:null, cloudM:null});
-const DEFAULTS = () => ({languages:['en', 'fr', 'es', 'it'].map(NEW_LANG), quickVoice:null, starred:[], hidden:[], shown:[], notes:[], pron:[], limit:0});
+const DEFAULTS = () => ({languages:['en', 'fr', 'es', 'it'].map(NEW_LANG), quickVoice:null, starred:[], hidden:[], shown:[], notes:[], pron:[]});
 const MEN = /-(Achird|Algenib|Algieba|Alnilam|Charon|Enceladus|Fenrir|Iapetus|Orus|Puck|Rasalgethi|Sadachbia|Sadaltager|Schedar|Umbriel|Zubenelgenubi)$/;
 function audioSettings(saved){
   const d = DEFAULTS(), s = Object.assign(d, saved || {});
@@ -32,6 +33,7 @@ function audioSettings(saved){
   });
   if (s.names){ s.notes = [...(s.notes || []), ...s.names.map(n => ({v:n.v, note:n.name}))]; delete s.names; }
   if (saved && !saved.v && !s.languages.some(l => l.code === 'es')) s.languages.push(NEW_LANG('es'));   // Spanish joined the starting list later
+  s.allowance = AL.clean(s.allowance); delete s.limit;                     // there used to be a monthly spending limit; now every job past the stop is asked about
   s.v = 3;
   if (!s.languages.some(l => l.code === 'en')) s.languages.unshift(NEW_LANG('en'));   // English is always there: Quick audio needs it
   return s;

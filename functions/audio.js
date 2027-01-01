@@ -5,14 +5,17 @@ const crypto = require('crypto');
 const X = require('./lib/extract');
 const SP = require('./lib/speech');
 const TTS = require('./lib/tts');
+const AL = require('./lib/allowance');
+const PR = require('./lib/prices');
 const {figures} = require('./lib/google-figures');
 
 const CODE_LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
-const PAIR_MINUTES = 15;
+const PAIR_MINUTES = 15, ALLOW_DAYS = 7;
 
 module.exports = ({db, FieldValue, call, onRequest, settingsRef, booksCol, pagesCol, keysCol, keyHash, isAllowed, helpers}) => {
   const jobsCol = uid => db.collection(`stusend/data/users/${uid}/jobs`);
   const usageRef = uid => db.doc(`stusend/data/users/${uid}/usage/${TTS.monthKey()}`);
+  const allowCol = uid => db.collection(`stusend/data/users/${uid}/allow`);
   const pairCol = () => db.collection('stusend/pair/items');
   const NOW = () => FieldValue.serverTimestamp();
   const {getBook, fullPages, loadPage, bookOut, bookAudio, ungz, millis, cleanVoice, cleanBoxes, boxesIn, packBoxes, pageRecord, sanitise} = helpers;
@@ -22,9 +25,10 @@ module.exports = ({db, FieldValue, call, onRequest, settingsRef, booksCol, pages
     const phoneApp = st.phoneApp || null;
     return {settings:SP.audioSettings(st.audio), phoneApp, phoneVoices:(phoneApp && phoneApp.voices) || []};
   }
-  async function usage(uid){
-    const s = await usageRef(uid).get(), u = s.exists ? s.data() : {};
-    return {month:TTS.monthKey(), used:Object.fromEntries(Object.keys(TTS.TIERS).map(t => [t, u[t] || 0])), spent:TTS.costGBP(u), tiers:TTS.TIERS, samples:u.samples || 0, books:u.books || 0,
+  // this month's count: how each of the four pots stands, what's been spent past them, and what used it
+  async function usage(uid, settings){
+    const [s, al] = await Promise.all([usageRef(uid).get(), settings ? settings.allowance : state(uid).then(x => x.settings.allowance)]), u = s.exists ? s.data() : {};
+    return {month:TTS.monthKey(), pots:AL.standing(u, al), warn:al.warn, stop:al.stop, used:Object.fromEntries(AL.KEYS.map(k => [k, u[k] || 0])), spent:AL.cost(u, al), samples:u.samples || 0, books:u.books || 0,
       changed:(s.exists && millis(s.updateTime)) || null, recent:u.recent || []};              // changed: when the count last moved, from the database's own record
   }
 
@@ -46,34 +50,53 @@ module.exports = ({db, FieldValue, call, onRequest, settingsRef, booksCol, pages
       boxes:r.boxes.map(({text, from_, to_, locale, ...x}) => x)};
   }
 
-  /* ---------- the cloud voices, with the allowance and spending limit checked first ---------- */
-  const pounds = n => '£' + n.toFixed(2);
-  async function speak(uid, list, {paidOk, sample, title, from} = {}){
+  /* ---------- past the stop ----------
+     Once a job would take a pot past the stop percentage, StuSend only carries on if the override has been pressed for that job. That leaves a one-job
+     allowance: stusend/data/users/{uid}/allow/{id} → {left:{hd:n, …}, at}, which is exactly as many characters as the job needs, and is used up as it's read. */
+  const fresh = s => s && s.exists && s.data().at > Date.now() - ALLOW_DAYS * 86400e3;
+  async function allowJob(uid, need){
+    const ref = await allowCol(uid).add({left:need, at:Date.now()});
+    const old = await allowCol(uid).where('at', '<', Date.now() - ALLOW_DAYS * 86400e3).limit(20).get();
+    await Promise.all(old.docs.map(x => x.ref.delete()));
+    return ref.id;
+  }
+  const allowDone = (uid, id) => id ? allowCol(uid).doc(String(id)).delete().catch(() => {}) : null;
+  // how much of each pot a job needs: from the characters in each voice, or else from the whole book
+  async function needs(uid, d){
+    if (!d.voices) return (await bookScript(uid, d.bookId)).script.total.cloud;
+    const need = {};
+    for (const [name, n] of Object.entries(d.voices).slice(0, 500)){ const k = SP.cloudTier(name); if (Number(n) > 0) need[k] = (need[k] || 0) + Math.min(1e9, Math.round(Number(n))); }
+    return need;
+  }
+  function stopped(al, q, left){
+    const names = q.pots.filter(p => p.stop).map(p => p.name).join(' and ');
+    if (left) return 'That’s more than the one job you allowed. Make it again and StuSend will ask you about the rest.';
+    return `That would take ${names} past ${al.stop}% of this month’s free characters, where StuSend is set to stop. Make it again on the website and it will ask whether to allow this one job.`;
+  }
+
+  /* ---------- the cloud voices, with the allowance checked first ---------- */
+  async function speak(uid, list, {allow, sample, title, from} = {}){
     const items = (Array.isArray(list) ? list : []).slice(0, 60).map(it => ({name:String(it.name || ''), text:String(it.text || '').trim(), speed:Number(it.speed) || 1, gap:Number(it.gap) || 0})).filter(it => it.text);
     if (!items.length) throw new X.UserError('There was nothing to read.');
     if (items.reduce((a, it) => a + it.text.length, 0) > 12000 && items.length > 1) throw new X.UserError('That’s too much to read in one go.');
     const add = {};
     for (const it of items){
       const t = SP.cloudTier(it.name);
-      if (!TTS.TIERS[t] || !/^[a-z]{2,3}-[A-Z]{2}-[\w-]+$/.test(it.name)) throw new X.UserError('StuSend doesn’t know that voice.');
+      if (!AL.POTS[t] || !/^[a-z]{2,3}-[A-Z]{2}-[\w-]+$/.test(it.name)) throw new X.UserError('StuSend doesn’t know that voice.');
       add[t] = (add[t] || 0) + it.text.length;
     }
     from = from || 'website';
-    const {settings} = await state(uid), ref = usageRef(uid), what = sample ? 'samples' : 'books';        // so Settings can say what used it
+    const al = (await state(uid)).settings.allowance, gref = allow ? allowCol(uid).doc(String(allow)) : null, ref = usageRef(uid), what = sample ? 'samples' : 'books';        // so Settings can say what used it
     const chars = o => Object.values(o).reduce((a, n) => a + n, 0);
     // count it before asking Google, so two devices at once can't slip past the limit between them
     await db.runTransaction(async t => {
-      const s = await t.get(ref), q = TTS.quote(s.exists ? s.data() : {}, add);
-      if (q.over > 0){
-        if (!(settings.limit > 0) || q.month > settings.limit + .0049) throw new X.UserError(settings.limit > 0
-          ? `That would go past your spending limit of ${pounds(settings.limit)} a month. You can change it in Settings.`
-          : 'That would go past this month’s free allowance, and StuSend is set never to spend anything. You can change that in Settings.');
-        if (!paidOk) throw new X.UserError('That would cost money this month, so StuSend stopped. Start again and it will ask you first.');
-      }
+      const [s, g] = [await t.get(ref), gref ? await t.get(gref) : null], q = AL.quote(s.exists ? s.data() : {}, add, al), left = fresh(g) ? g.data().left : null;
+      if (q.stopped && !(left && Object.keys(add).every(k => (left[k] || 0) >= add[k]))) throw new X.UserError(stopped(al, q, left));
+      if (left) t.update(gref, {left:Object.fromEntries(Object.entries(left).map(([k, n]) => [k, Math.max(0, n - (add[k] || 0))]))});
       // and what it was for. A book takes many goes, so ones close together are kept as one line
       const recent = ((s.exists && s.data().recent) || []).slice(), at = Date.now(), last = recent[0], name = String(title || (sample ? 'A voice sample' : 'An audio book')).slice(0, 120);
-      if (last && last.title === name && last.from === from && at - last.at < 30 * 60e3) recent[0] = Object.assign({}, last, {n:last.n + chars(add), at});
-      else recent.unshift({at, since:at, n:chars(add), title:name, from});
+      if (last && last.title === name && last.from === from && at - last.at < 30 * 60e3) recent[0] = Object.assign({}, last, {n:last.n + chars(add), at}, q.stopped ? {allowed:true} : {});
+      else recent.unshift(Object.assign({at, since:at, n:chars(add), title:name, from}, q.stopped ? {allowed:true} : {}));
       t.set(ref, Object.assign(Object.fromEntries([...Object.entries(add), [what, chars(add)]].map(([k, n]) => [k, FieldValue.increment(n)])), {recent:recent.slice(0, 30)}), {merge:true});
     });
     const done = {};
@@ -83,9 +106,10 @@ module.exports = ({db, FieldValue, call, onRequest, settingsRef, booksCol, pages
       const unread = chars(add) - chars(done), back = Object.fromEntries(Object.entries(add).map(([k, n]) => [k, FieldValue.increment(-(n - (done[k] || 0)))]));
       back[what] = FieldValue.increment(-unread);
       await db.runTransaction(async t => {
-        const s = await t.get(ref), recent = ((s.exists && s.data().recent) || []).slice(), i = recent.findIndex(r => r.from === from && r.n >= unread && r.title === String(title || (sample ? 'A voice sample' : 'An audio book')).slice(0, 120));
+        const s = await t.get(ref), g = gref ? await t.get(gref) : null, recent = ((s.exists && s.data().recent) || []).slice(), i = recent.findIndex(r => r.from === from && r.n >= unread && r.title === String(title || (sample ? 'A voice sample' : 'An audio book')).slice(0, 120));
         if (i >= 0) recent[i] = Object.assign({}, recent[i], {n:recent[i].n - unread});
         t.set(ref, Object.assign(back, {recent:recent.filter(r => r.n > 0)}), {merge:true});
+        if (fresh(g)) t.update(gref, {left:Object.fromEntries(Object.entries(g.data().left).map(([k, n]) => [k, n + (add[k] || 0) - (done[k] || 0)]))});
       }).catch(() => {});
       throw e;
     }
@@ -117,7 +141,7 @@ module.exports = ({db, FieldValue, call, onRequest, settingsRef, booksCol, pages
     } else {
       const {snap} = await getBook(uid, d.bookId);
       if (!snap.data().pageCount) throw new X.UserError('That book has no pages yet.');
-      rec = {kind:'book', bookId:snap.id, title:snap.data().title, paidOk:!!d.paidOk};
+      rec = {kind:'book', bookId:snap.id, title:snap.data().title, allow:d.allow ? String(d.allow) : null};
     }
     await dropJobs(uid, j => j.kind === rec.kind && j.bookId === rec.bookId && (j.pageId || null) === (rec.pageId || null));
     const ref = await jobsCol(uid).add(Object.assign(rec, {status:'queued', at:NOW()}));
@@ -138,6 +162,7 @@ module.exports = ({db, FieldValue, call, onRequest, settingsRef, booksCol, pages
     const j = s.data(), status = ['queued', 'making', 'done', 'failed'].includes(d.status) ? d.status : 'failed';
     await ref.update({status, error:status === 'failed' ? String(d.error || 'Something went wrong').slice(0, 300) : null, ...(status === 'done' ? {doneAt:NOW()} : {})});
     if (status === 'done'){
+      await allowDone(uid, j.allow);
       const target = j.kind === 'book' ? booksCol(uid).doc(j.bookId) : pagesCol(uid, j.bookId).doc(j.pageId);
       await target.update(j.kind === 'book' ? {lastMadeAt:NOW()} : {madeAt:NOW()}).catch(() => {});
     }
@@ -155,7 +180,7 @@ module.exports = ({db, FieldValue, call, onRequest, settingsRef, booksCol, pages
         ...Object.fromEntries(['phoneF', 'phoneM', 'cloudF', 'cloudM'].map(k => { const v = cleanVoice(l[k]); return [k, v && v.startsWith(k.slice(0, 5)) && !v.includes('@') ? v : null]; }))});
     }
     return {v:3, languages:langs, quickVoice:cleanVoice(d.quickVoice), starred:refs(d.starred), hidden:refs(d.hidden), shown:refs(d.shown),
-      notes:(Array.isArray(d.notes) ? d.notes : []).slice(0, 300).map(n => ({v:cleanVoice(n && n.v), note:String(n && n.note || '').trim().slice(0, 60)})).filter(n => n.v && n.note), limit:ref01(d.limit, 0, 100, 0),
+      notes:(Array.isArray(d.notes) ? d.notes : []).slice(0, 300).map(n => ({v:cleanVoice(n && n.v), note:String(n && n.note || '').trim().slice(0, 60)})).filter(n => n.v && n.note), allowance:AL.clean(d.allowance),
       pron:(Array.isArray(d.pron) ? d.pron : []).slice(0, 300).map(p => ({from:String(p.from || '').trim().slice(0, 80), to:String(p.to || '').trim().slice(0, 120), lang:SP.LANGS[p.lang] ? p.lang : null})).filter(p => p.from && p.to)};
   }
   const appOut = a => a ? {device:a.device || 'Your phone', version:a.version || null, seenAt:millis(a.seenAt), voices:(a.voices || []).length} : null;
@@ -164,17 +189,27 @@ module.exports = ({db, FieldValue, call, onRequest, settingsRef, booksCol, pages
     const uid = user.uid;
     switch (d.action){
       case 'settings': {
-        const [st, u] = await Promise.all([state(uid), usage(uid)]);
-        return {settings:st.settings, phoneVoices:st.phoneVoices, app:appOut(st.phoneApp), usage:u, langs:SP.LANGS};
+        const st = await state(uid), u = await usage(uid, st.settings);
+        return {settings:st.settings, phoneVoices:st.phoneVoices, app:appOut(st.phoneApp), appSettings:await appSettings(uid), usage:u, langs:SP.LANGS};
       }
-      case 'saveSettings': { const s = SP.audioSettings(cleanSettings(d.settings || {})); await settingsRef(uid).set({audio:s}, {merge:true}); return {settings:s}; }
+      case 'saveSettings': {
+        const was = (await state(uid)).settings, s = SP.audioSettings(cleanSettings(Object.assign({allowance:was.allowance}, d.settings)));
+        await settingsRef(uid).set({audio:s}, {merge:true});
+        return {settings:s, usage:await usage(uid, s)};
+      }
       case 'voices': return TTS.listVoices();
       case 'usage': return usage(uid);
       case 'google': return figures(db, uid);
+      case 'prices': return PR.check();
+      case 'quote': {
+        // what a job would do to the pots. allow: the override's been pressed, so let this one job through
+        const need = await needs(uid, d), {settings} = await state(uid), u = await usage(uid, settings), cost = AL.quote(u.used, need, settings.allowance);
+        return {cost, usage:u, allow:d.allow && cost.stopped ? await allowJob(uid, need) : null};
+      }
       case 'count': {
         // how much there is to read, and what it would cost
-        const {script} = await bookScript(uid, d.bookId), u = await usage(uid), q = TTS.quote(u.used, script.total.cloud);
-        return {total:script.total, pages:script.pages, chapters:script.chapters, files:script.files.length, usage:u, cost:{extra:q.extra, over:q.over, month:q.month}};
+        const {script} = await bookScript(uid, d.bookId), {settings} = await state(uid), u = await usage(uid, settings);
+        return {total:script.total, pages:script.pages, chapters:script.chapters, files:script.files.length, usage:u, cost:AL.quote(u.used, script.total.cloud, settings.allowance)};
       }
       case 'script': {
         const {book, script} = await bookScript(uid, d.bookId);
@@ -199,8 +234,8 @@ module.exports = ({db, FieldValue, call, onRequest, settingsRef, booksCol, pages
         if (upd.words != null && upd.words !== data.words) await snap.ref.update({words:FieldValue.increment(upd.words - (data.words || 0)), updatedAt:NOW()});
         return onePage(uid, d.bookId, d.pageId);
       }
-      case 'speak': { const r = await speak(uid, d.items, {paidOk:d.paidOk, sample:!!d.sample, title:d.title}); return {mp3:r.mp3.toString('base64'), starts:r.starts, ms:r.ms}; }
-      case 'made': { const {ref} = await getBook(uid, d.bookId); await ref.update({lastMadeAt:NOW()}); return bookOut(await ref.get()); }
+      case 'speak': { const r = await speak(uid, d.items, {allow:d.allow, sample:!!d.sample, title:d.title}); return {mp3:r.mp3.toString('base64'), starts:r.starts, ms:r.ms}; }
+      case 'made': { const {ref} = await getBook(uid, d.bookId); await ref.update({lastMadeAt:NOW()}); await allowDone(uid, d.allow); return bookOut(await ref.get()); }
       case 'queue': return queue(uid, d);
       case 'jobs': return listJobs(uid);
       case 'cancel': { await jobsCol(uid).doc(String(d.id)).delete(); return {ok:true}; }
@@ -221,6 +256,12 @@ module.exports = ({db, FieldValue, call, onRequest, settingsRef, booksCol, pages
       default: throw new X.UserError('Unknown audio action.');
     }
   });
+
+  // the Android app's settings: saves any it sends, and gives back what's kept → {auto}
+  async function appSettings(uid, given){
+    if (given && typeof given.auto === 'boolean') await settingsRef(uid).set({appSettings:{auto:given.auto}}, {merge:true});
+    const s = await settingsRef(uid).get(); return (s.exists && s.data().appSettings) || {};
+  }
 
   /* ---------- what the Android app talks to: POST /api/app with its own key ---------- */
   const app = onRequest({memory:'1GiB', timeoutSeconds:120}, async (req, res) => {
@@ -253,13 +294,15 @@ module.exports = ({db, FieldValue, call, onRequest, settingsRef, booksCol, pages
           const upd = {seenAt:NOW(), version:String(d.version || '').slice(0, 20), device:String(d.device || k.data().device || 'Your phone').slice(0, 60)};
           if (voices.length) upd.voices = voices;
           await settingsRef(uid).set({phoneApp:upd}, {merge:true});
-          return res.json({ok:true, jobs:(await listJobs(uid)).filter(j => j.status !== 'done')});
+          // its one setting is kept here too, so connecting it again, or a new phone, brings it back
+          return res.json({ok:true, jobs:(await listJobs(uid)).filter(j => j.status !== 'done'), settings:await appSettings(uid, d.settings)});
         }
+        case 'settings': return res.json({settings:await appSettings(uid, d.settings)});
         case 'jobs': return res.json({jobs:(await listJobs(uid)).filter(j => j.status !== 'done')});
         case 'script': return res.json(await jobScript(uid, d.id));
         case 'speak': {
           const j = await jobsCol(uid).doc(String(d.id)).get();
-          const r = await speak(uid, d.items, {paidOk:j.exists && !!j.data().paidOk, title:j.exists ? j.data().title : null, from:'phone'});
+          const r = await speak(uid, d.items, {allow:j.exists ? j.data().allow : null, title:j.exists ? j.data().title : null, from:'phone'});
           return res.json({mp3:r.mp3.toString('base64'), starts:r.starts, ms:r.ms});
         }
         case 'status': return res.json(await jobStatus(uid, d));
@@ -277,5 +320,5 @@ module.exports = ({db, FieldValue, call, onRequest, settingsRef, booksCol, pages
     }
   });
 
-  return {audio, app, listJobs, dropJobs};
+  return {audio, app, listJobs, dropJobs, usage};
 };

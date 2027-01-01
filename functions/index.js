@@ -1,13 +1,14 @@
 /* StuSend Firebase functions (2nd gen, London region), codebase "stusend" in the shared stutrack-4a248 project.
    Deployed names all start "stusend-"; see the exports at the bottom.
    Data lives in the shared (default) database under stusend/… and is only touched here, through the Admin SDK:
-     stusend/data/users/{uid}            settings (Kindle address, Gmail address, defaults)
+     stusend/data/users/{uid}            every setting except the keys and passwords (Kindle address, voices, allowance, appearance and so on)
      stusend/data/users/{uid}/books/*    books and their pages; the special book "inbox" is the Pages tab
      stusend/data/users/{uid}/trash/*    pages deleted in the last week (deleted books are marked with deletedAt)
      stusend/data/users/{uid}/jobs/*     audio waiting for the Android app to make
      stusend/data/users/{uid}/usage/*    characters read by the cloud voices each month
+     stusend/data/users/{uid}/allow/*    one-job allowances, for going past the stop
      stusend/data/users/{uid}/history/*  the old History tab; its contents were copied into Pages, and it's no longer written to
-     stusend/secrets/users/{uid}         the Gmail app password (never sent back to the browser)
+     stusend/secrets/users/{uid}         the Gmail app password and the Gemini and scraper keys (never sent back to the browser)
    The web page never reads Firestore directly, so no security rules need changing in the StuTrack repo.   */
 const {onCall, onRequest, HttpsError} = require('firebase-functions/v2/https');
 const zlib = require('zlib');
@@ -358,9 +359,9 @@ const books = call({memory:'1GiB', timeoutSeconds:540}, async (d, user) => {
     case 'home': {
       // everything the Pages and Books tabs show
       await bringHistory(uid).catch(e => console.error('history', e));
-      const [list, pages, jobs] = await Promise.all([listBooks(uid), listPages(uid, 'inbox'), audio.listJobs(uid), emptyOldTrash(uid).catch(e => console.error('trash', e)), clearBookmarklets(uid).catch(e => console.error('bookmarklets', e))]);
+      const [list, pages, jobs, usage] = await Promise.all([listBooks(uid), listPages(uid, 'inbox'), audio.listJobs(uid), audio.usage(uid), emptyOldTrash(uid).catch(e => console.error('trash', e)), clearBookmarklets(uid).catch(e => console.error('bookmarklets', e))]);
       pages.sort((a, b) => Math.max(b.addedAt || 0, b.sentAt || 0) - Math.max(a.addedAt || 0, a.sentAt || 0));
-      return {books:list, pages, jobs};
+      return {books:list, pages, jobs, usage};
     }
     case 'list': return listBooks(uid);
     case 'create': return bookOut(await (await newBook(uid, d)).get());
@@ -580,7 +581,7 @@ const features = call({}, async (d, user) => {
 const getSettings = call({}, async (d, user) => {
   const [s, k] = await Promise.all([settingsRef(user.uid).get(), secretRef(user.uid).get()]);
   const st = s.exists ? s.data() : {};
-  return {kindleEmail:st.kindleEmail || '', gmailAddress:st.gmailAddress || '', defaultImages:st.defaultImages !== false, smtpHost:st.smtpHost || '', smtpPort:st.smtpPort || '',
+  return {kindleEmail:st.kindleEmail || '', gmailAddress:st.gmailAddress || '', defaultImages:st.defaultImages !== false, smtpHost:st.smtpHost || '', smtpPort:st.smtpPort || '', look:st.look || null,
     hasPassword:k.exists && !!k.data().gmailAppPassword, hasGeminiKey:k.exists && !!k.data().geminiKey, scrapers:((k.exists && k.data().scrapers) || []).map(scraperOut), you:user.email};
 });
 
@@ -605,6 +606,10 @@ async function saveScrapers(uid, rows){
 }
 const saveSettings = call({}, async (d, user) => {
   if (d.scrapers) return saveScrapers(user.uid, d.scrapers);
+  if (d.look){                                                                 // light, dark or the same as the device
+    if (!['light', 'dark', 'auto'].includes(d.look)) throw new X.UserError('Choose light, dark or the same as your device.');
+    await settingsRef(user.uid).set({look:d.look}, {merge:true}); return {ok:true};
+  }
   const kindleEmail = String(d.kindleEmail || '').trim().toLowerCase();
   const gmailAddress = String(d.gmailAddress || '').trim().toLowerCase();
   if (kindleEmail && !isEmail(kindleEmail)) throw new X.UserError("The Kindle address doesn't look like an email address.");

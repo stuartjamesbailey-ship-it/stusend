@@ -10,12 +10,13 @@ const wav = (sec, f) => { const n = 24000 * sec | 0, b = Buffer.alloc(44 + n * 2
 const STARS = ['Aoede', 'Charon', 'Fenrir', 'Kore', 'Leda', 'Orus', 'Puck', 'Zephyr'];
 global.asked = [];
 TTS.deps.token = async () => 't';
-const BQ = require('./fake-bigquery');
+const BQ = require('./fake-bigquery'), PL = require('./fake-prices');
 TTS.deps.fetch = async (url, o) => {
   if (url.startsWith('https://bigquery.googleapis.com/')) return BQ.answer(url, o);
+  if (url.startsWith('https://cloudbilling.googleapis.com/')) return PL.answer(url);
   if (url.endsWith('/voices')){
     if (process.env.NO_API) return {ok:false, status:403, json:async () => ({error:{message:'Cloud Text-to-Speech API has not been used in project before or it is disabled.', details:[{reason:'SERVICE_DISABLED'}]}})};
-    return {ok:true, json:async () => ({voices:['en-GB', 'en-US', 'fr-FR', 'it-IT', 'es-ES'].flatMap(l => [...STARS.map((s, i) => ({name:`${l}-Chirp3-HD-${s}`, ssmlGender:i % 2 ? 'MALE' : 'FEMALE'})), {name:`${l}-Wavenet-A`, ssmlGender:'FEMALE'}, {name:`${l}-Neural2-B`, ssmlGender:'MALE'}])})};
+    return {ok:true, json:async () => ({voices:['en-GB', 'en-US', 'fr-FR', 'it-IT', 'es-ES'].flatMap(l => [...STARS.map((s, i) => ({name:`${l}-Chirp3-HD-${s}`, ssmlGender:i % 2 ? 'MALE' : 'FEMALE'})), {name:`${l}-Wavenet-A`, ssmlGender:'FEMALE'}, {name:`${l}-Neural2-B`, ssmlGender:'MALE'}, {name:`${l}-Studio-C`, ssmlGender:'FEMALE'}])})};
   }
   const b = JSON.parse(o.body); global.asked.push(b); await new Promise(ok => setTimeout(ok, Number(process.env.SLOW) || 60));
   return {ok:true, json:async () => ({audioContent:wav(b.input.text.length / 15, 140 + b.voice.name.length * 4).toString('base64')})};
@@ -44,10 +45,12 @@ const server = http.createServer((req, res) => {
     }
     if (u.pathname === '/fake/google'){                                       // what Google's own figures say: off, waiting or ok
       const k = TTS.monthKey(), was = TTS.monthKey(new Date(Date.parse(k + '-01T12:00:00Z') - 5 * 86400e3)); BQ.state = u.search.slice(1); BQ.upto = Date.now() - 5 * 3600e3; require('../functions/lib/google-figures').forget();
-      BQ.rows = [[k + '-01', 'Chirp 3 HD voices', 'count', '77', '0'], [was + '-28', 'Chirp 3 HD voices', 'count', '11288', '0'], [was + '-28', 'WaveNet voices', 'count', '40', '0'], [was + '-27', 'Chirp 3 HD voices', 'count', '12', '0']];
+      const C = ['F977-2280-6F1B', 'Count of characters for Chirp3-HD voices', 'count'], N = ['9D01-5995-B545', 'Count of characters for using standard voices', 'count'];
+      BQ.rows = [[k + '-01', ...C, '77', '0'], [was + '-28', ...C, '11288', '0'], [was + '-28', ...N, '40', '0'], [was + '-27', ...C, '12', '0']];
       await F.db.doc('users/u1/stuschedule/settings').set({billing:{on:1, limit:5}}); await F.db.doc('users/u1/stuschedule/billing').set({last:{at:Date.now() - 11 * 3600e3, cost:.12, limit:5, currency:'GBP', since:was + '-01T08:00:00Z', action:'none'}}); return res.end();
     }
-    if (u.pathname === '/fake/spend'){ await F.db.doc(`stusend/data/users/u1/usage/${TTS.monthKey()}`).set({hd:Number(u.search.slice(1))}); return res.end(); }   // pretend this much has been used
+    if (u.pathname === '/fake/spend'){ await F.db.doc(`stusend/data/users/u1/usage/${TTS.monthKey()}`).set(Object.fromEntries([...u.searchParams].map(([k, v]) => [k, Number(v)]))); return res.end(); }   // pretend this much has been used: /fake/spend?hd=900000&basic=5
+    if (u.pathname === '/fake/prices'){ PL.state = u.search.slice(1); return res.end(); }                        // Google's price list: ok, off or down
     if (u.pathname.startsWith('/fake/')){ res.setHeader('Content-Type', 'text/javascript'); return res.end(FAKE[u.pathname.slice(6)] || ''); }
     // a newer version of the Android app, for trying its own update button (android/try.sh)
     if (u.pathname === '/release') return res.end(JSON.stringify({tag_name:'audio-v2', assets:[{name:'StuSend-Audio.apk', size:fs.statSync(process.env.NEW_APK).size, browser_download_url:`http://${req.headers.host}/release.apk`}]}));

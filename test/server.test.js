@@ -6,6 +6,7 @@ process.env.OWNER_HASH = require('crypto').createHash('sha256').update('me@examp
 const F = require('./fake-firestore');
 const W = require('./fake-web');
 const BQ = require('./fake-bigquery');
+const P = require('./fake-prices');
 const mail = require('../functions/lib/mail');
 const sent = [];
 let mailFails = null;
@@ -16,8 +17,9 @@ const asked = []; let googleFails = false;
 TTS.deps.token = async () => 'token';
 TTS.deps.fetch = async (url, o) => {
   if (url.startsWith('https://bigquery.googleapis.com/')) return BQ.answer(url, o);
+  if (url.startsWith('https://cloudbilling.googleapis.com/')) return P.answer(url);
   if (googleFails) return {ok:false, status:400, json:async () => ({error:{message:'nope'}})};
-  if (url.endsWith('/voices')) return {ok:true, json:async () => ({voices:[{name:'en-GB-Chirp3-HD-Kore', ssmlGender:'FEMALE'}, {name:'en-GB-Studio-B', ssmlGender:'MALE'}, {name:'fr-FR-Wavenet-A', ssmlGender:'FEMALE'}]})};
+  if (url.endsWith('/voices')) return {ok:true, json:async () => ({voices:[{name:'en-GB-Chirp3-HD-Kore', ssmlGender:'FEMALE'}, {name:'en-GB-Studio-B', ssmlGender:'MALE'}, {name:'en-US-Studio-MultiSpeaker', ssmlGender:'MALE'}, {name:'en-GB-News-G', ssmlGender:'MALE'}, {name:'fr-FR-Wavenet-A', ssmlGender:'FEMALE'}]})};
   const b = JSON.parse(o.body); asked.push(b);
   return {ok:true, json:async () => ({audioContent:wav(b.input.text.length / 15).toString('base64')})};
 };
@@ -218,7 +220,7 @@ test('an audio book’s transcript goes to the Kindle, with pauses and unread no
   assert.deepEqual(await audio('script', {bookId:B.id}), before, 'the audio itself is unchanged');
 });
 
-test('a cloud book is read, joined and counted; the limit holds', async () => {
+test('a cloud book is read, joined and counted; the stop holds, and the override covers one job', async () => {
   const s = await audio('script', {bookId:B.id});
   assert.equal(s.files.length, 1);
   assert.deepEqual(s.files[0].marks.map(m => m.title), ['Getting there: Two', 'Getting there: One', 'After: Three']);
@@ -243,16 +245,62 @@ test('a cloud book is read, joined and counted; the limit holds', async () => {
   assert.deepEqual(Object.assign(await audio('usage'), {changed:0}), Object.assign(u, {changed:0}), 'nothing is counted when Google refuses');
   const key = [...F.store.keys()].find(k => k.includes('/usage/'));
   F.store.get(key).hd = 1e6 - 10;
-  await assert.rejects(audio('speak', {items:s.files[0].items}), /never to spend/);
-  await audio('saveSettings', {settings:{languages:[{code:'en'}, {code:'fr', speed:.9}, {code:'it'}, {code:'es'}], limit:5, pron:[{from:'Trip', to:'Tripp'}]}});
-  await assert.rejects(audio('speak', {items:s.files[0].items}), /would cost money/);
-  assert.ok((await audio('speak', {items:s.files[0].items, paidOk:true})).ms > 0);
-  const c2 = await audio('count', {bookId:B.id});
-  assert.ok(c2.cost.extra > 0 && c2.cost.over === c2.total.cloudChars);
-  F.store.get(key).hd = 1e6 + 7e6;
-  await assert.rejects(audio('speak', {items:s.files[0].items, paidOk:true}), /spending limit of £5.00/);
+  const items = s.files[0].items, n = c.total.cloudChars, voices = {}; for (const i of items) voices[i.name] = (voices[i.name] || 0) + i.text.length;
+  await assert.rejects(audio('speak', {items}), /past 95% of this month’s free characters/);
+  assert.equal((await audio('usage')).used.hd, 1e6 - 10, 'and nothing was counted');
+  // the question to ask first, and then the override
+  let q = await audio('quote', {voices}); assert.deepEqual([q.cost.stopped, q.cost.over, q.allow, q.cost.pots.length], [true, n - 10, null, 1]); assert.ok(Math.abs(q.cost.extra - (n - 10) / 1e6 * 30 * .78) < 1e-9);
+  assert.deepEqual((await audio('count', {bookId:B.id})).cost, q.cost, 'the book page says the same');
+  q = await audio('quote', {voices, allow:true}); assert.ok(q.allow);
+  const gone = () => F.store.get(`${U}/allow/${q.allow}`);
+  assert.deepEqual(gone().left, {hd:n});
+  googleFails = true; await assert.rejects(audio('speak', {items, allow:q.allow}), /nope/); googleFails = false; assert.deepEqual(gone().left, {hd:n}, 'given back when Google refuses');
+  assert.ok((await audio('speak', {items:items.slice(0, 2), allow:q.allow, title:'A trip'})).ms > 0); assert.ok((await audio('speak', {items:items.slice(2), allow:q.allow, title:'A trip'})).ms > 0);
+  assert.deepEqual(gone().left, {hd:0}); assert.equal((await audio('usage')).recent[0].allowed, true);
+  await assert.rejects(audio('speak', {items, allow:q.allow}), /more than the one job you allowed/, 'the next job isn’t covered');
+  await assert.rejects(audio('speak', {items, allow:'made-up'}), /past 95%/); await assert.rejects(audio('speak', {items, allow:true}), /past 95%/);
+  await audio('made', {bookId:B.id, allow:q.allow}); assert.equal(gone(), undefined, 'and it goes when the job’s done');
+  // an old one is no good
+  q = await audio('quote', {bookId:B.id, allow:true}); F.store.get(`${U}/allow/${q.allow}`).at -= 8 * 86400e3; await assert.rejects(audio('speak', {items, allow:q.allow}), /past 95%/);
+  await audio('quote', {bookId:B.id, allow:true}); assert.equal(gone(), undefined, 'and is cleared away');
   F.store.get(key).hd = 0;
-  assert.equal((await audio('voices')).length, 2, 'Studio voices are left out');
+  assert.equal((await audio('quote', {bookId:B.id, allow:true})).allow, null, 'no override is made when it isn’t needed');
+  assert.deepEqual((await audio('voices')).map(v => [v.name, v.tier, v.label]), [['en-GB-Chirp3-HD-Kore', 'hd', 'Kore'], ['en-GB-Studio-B', 'studio', 'Studio B'], ['fr-FR-Wavenet-A', 'basic', 'WaveNet A']]);
+});
+
+test('each of Google’s four free pots is counted on its own, and warns and stops where Settings says', async () => {
+  const key = [...F.store.keys()].find(k => k.includes('/usage/')), say = (name, text) => audio('speak', {items:[{name, text}]}), set = async al => audio('saveSettings', {settings:Object.assign((await audio('settings')).settings, {allowance:al})});
+  F.store.set(key, {});
+  await say('en-GB-Chirp3-HD-Kore', 'One two'); await say('en-GB-Studio-B', 'One two three'); await say('en-GB-Neural2-A', 'Four'); await say('en-GB-Wavenet-A', 'Five six'); await say('en-GB-Standard-A', 'Seven');
+  let u = await audio('usage'); assert.deepEqual(u.used, {hd:7, studio:13, neural:4, basic:13}, 'WaveNet and Standard share one');
+  assert.deepEqual(Object.values(u.pots).map(p => [p.free, p.usd, p.state]), [[1e6, 30, null], [1e6, 160, null], [1e6, 16, null], [4e6, 4, null]]);
+  // its own limits, prices and percentages; a gap left empty goes back to the usual
+  const r = await set({pots:{hd:{free:1000, usd:10}, studio:{free:'', usd:'nonsense'}, neural:{free:100, usd:16}, basic:{free:-5, usd:4}}, rate:.5, warn:50, stop:90, checked:5});
+  assert.deepEqual(r.settings.allowance, {pots:{hd:{free:1000, usd:10}, studio:{free:1e6, usd:160}, neural:{free:100, usd:16}, basic:{free:0, usd:4}}, rate:.5, warn:50, stop:90, checked:5});
+  assert.deepEqual((await F.db.doc(U).get()).data().audio.allowance, r.settings.allowance, 'kept in Firebase');
+  F.store.set(key, {hd:499, studio:13, neural:90, basic:13}); u = (await books('home')).usage; assert.deepEqual(Object.values(u.pots).map(p => p.state), [null, null, 'stop', 'stop']); assert.equal(u.spent, 13 / 1e6 * 4 * .5);
+  F.store.get(key).hd = 500; assert.equal((await audio('usage')).pots.hd.state, 'warn');
+  await say('en-GB-Chirp3-HD-Kore', 'x'.repeat(400)); await assert.rejects(say('en-GB-Chirp3-HD-Kore', 'x'), /Natural voices past 90%/); await assert.rejects(say('en-GB-Neural2-A', 'x'), /Neural voices past 90%/);
+  await say('en-GB-Studio-B', 'One pot being full doesn’t stop another');
+  // free, but past the stop: still asks, and costs nothing. Then past the free limit as well
+  let q = await audio('quote', {voices:{'en-GB-Chirp3-HD-Kore':50, 'en-GB-Chirp3-HD-Puck':50, 'en-GB-Studio-B':5}}); assert.deepEqual([q.cost.stopped, q.cost.over, q.cost.extra], [true, 0, 0]); assert.deepEqual(q.cost.pots.map(p => [p.key, p.add, p.pc, p.stop]), [['hd', 100, 100, true], ['studio', 5, q.cost.pots[1].pc, false]]);
+  q = await audio('quote', {voices:{'en-GB-Chirp3-HD-Kore':200}}); assert.equal(q.cost.over, 100); assert.ok(Math.abs(q.cost.extra - 100 / 1e6 * 10 * .5) < 1e-12);
+  // saving something else from a page that doesn't know about the allowance leaves it alone
+  const S0 = (await audio('settings')).settings; delete S0.allowance; assert.equal((await audio('saveSettings', {settings:S0})).settings.allowance.stop, 90);
+  await set({}); assert.deepEqual([(await audio('settings')).settings.allowance.warn, (await audio('settings')).settings.allowance.stop], [80, 95]); F.store.set(key, {});
+});
+
+test('the free limits and prices come from Google’s price list', async () => {
+  let r = await audio('prices'); assert.deepEqual(r.pots, {hd:{free:1e6, usd:30}, studio:{free:1e6, usd:160}, neural:{free:1e6, usd:16}, basic:{free:4e6, usd:4}}); assert.equal(r.rate, .7825); assert.deepEqual(r.missing, []); assert.ok(Date.now() - r.checked < 5000); assert.deepEqual(P.asked.sort(), ['GBP', 'USD']);
+  const was = P.skus; P.skus = Object.assign({}, was, {'F977-2280-6F1B':['x', 5e5, 32.5]}); delete P.skus['84AB-48C0-F9C3']; r = await audio('prices'); assert.deepEqual(r.pots.hd, {free:5e5, usd:32.5}); assert.deepEqual(r.missing, ['Studio voices']); assert.equal(r.pots.studio, undefined);
+  P.skus = {}; await assert.rejects(audio('prices'), /has changed/); P.skus = was;
+  const err = console.error; console.error = () => {};
+  P.state = 'down'; await assert.rejects(audio('prices'), /couldn’t be read/); P.state = 'off'; await assert.rejects(audio('prices'), e => /isn’t switched on/.test(e.message) && /cloudbilling/.test(e.details.enable)); P.state = 'ok'; console.error = err;
+});
+
+test('the appearance is kept in Firebase, without disturbing the other settings', async () => {
+  const was = await call('getSettings', {}); assert.equal(was.look, null);
+  await call('saveSettings', {look:'dark'}); assert.deepEqual(await call('getSettings', {}), Object.assign({}, was, {look:'dark'})); await assert.rejects(call('saveSettings', {look:'pink'}), /light, dark/);
 });
 
 test('Google’s own figures: cost by way of StuSchedule, characters from the billing export', async () => {
@@ -268,10 +316,10 @@ test('Google’s own figures: cost by way of StuSchedule, characters from the bi
   BQ.state = 'waiting'; assert.deepEqual(await GF.characters(at), {state:'waiting'});
   BQ.state = 'broken'; const err = console.error; console.error = () => {}; assert.deepEqual(await GF.characters(at), {state:'error', message:'Backend error'}); console.error = err;
   BQ.state = 'ok'; assert.deepEqual(await GF.characters(at), {state:'waiting'}, 'a table with nothing in it yet');
-  BQ.upto = at - 7200e3; BQ.rows = [['2027-01-01', 'Chirp 3 HD voices', 'count', '77.0', '0.0'], ['2026-12-31', 'Chirp 3 HD voices', 'count', '1.1288E4', '0.2'], ['2026-12-31', 'WaveNet voices', 'count', '40.0', '0.0'], ['2026-12-30', 'Chirp 3 HD voices', 'count', '12.0', '0.0']];
+  BQ.upto = at - 7200e3; BQ.rows = [['2027-01-01', 'F977-2280-6F1B', 'Count of characters for Chirp3-HD voices', 'count', '77.0', '0.0'], ['2026-12-31', 'F977-2280-6F1B', 'Count of characters for Chirp3-HD voices', 'count', '1.1288E4', '0.2'], ['2026-12-31', 'FEBD-04B6-769B', 'Count of characters for using wavenet voices', 'count', '40.0', '0.0'], ['2026-12-31', 'XXXX', 'Something new', 'count', '1', '0'], ['2026-12-30', 'F977-2280-6F1B', 'Count of characters for Chirp3-HD voices', 'count', '12.0', '0.0']];
   BQ.asked.length = 0; const r = await GF.characters(at);
-  assert.equal(r.state, 'ok'); assert.deepEqual(r.months.map(m => [m.month, m.n]), [['2027-01', 77], ['2026-12', 11340]]);
-  assert.deepEqual(r.months[1].kinds.map(k => [k.name, k.n]), [['Chirp 3 HD voices', 11300], ['WaveNet voices', 40]]); assert.deepEqual(r.months[1].days, [{day:'2026-12-31', n:11328}, {day:'2026-12-30', n:12}]);
+  assert.equal(r.state, 'ok'); assert.deepEqual(r.months.map(m => [m.month, m.n]), [['2027-01', 77], ['2026-12', 11341]]);
+  assert.deepEqual(r.months[1].kinds.map(k => [k.name, k.n]), [['Natural voices (Chirp 3 HD)', 11300], ['Neural voices (Neural2)', 40], ['Something new', 1]]); assert.deepEqual(r.months[1].days, [{day:'2026-12-31', n:11329}, {day:'2026-12-30', n:12}]);
   const q = BQ.asked.filter(a => a.body); assert.ok(q.every(a => a.body.location === 'EU' && a.body.maximumBytesBilled && a.body.queryParameters[1].parameterValue.value === '2026-12-01' && a.body.query.includes('.billing_export.gcp_billing_export_v1_0A1B2C_3D4E5F_A6B7C8`')));
   BQ.asked.length = 0; await GF.characters(at + 60e3); assert.equal(BQ.asked.length, 0, 'not asked again straight away'); await GF.characters(at + 30 * 60e3); assert.ok(BQ.asked.length);
   GF.forget(); BQ.state = 'off';
@@ -305,11 +353,19 @@ test('the Android app pairs, collects jobs and reports back', async () => {
   const cloud = bs.files[0].items.filter(i => i.engine === 'cloud');
   assert.ok(cloud.length && bs.files[0].items.some(i => i.engine === 'phone'));
   assert.ok((await appCall({action:'speak', id:bj.id, items:cloud}, key)).body.ms > 0);
+  // past the stop, the phone is told to ask on the website; a job that's been allowed goes through
+  const uk = [...F.store.keys()].find(k => k.includes('/usage/')); F.store.set(uk, {hd:999990});
+  r = await appCall({action:'speak', id:bj.id, items:cloud}, key); assert.equal(r.code, 422); assert.match(r.body.error, /on the website/);
+  const al = await audio('quote', {bookId:B.id, allow:true}); assert.ok(al.allow); const again = (await audio('queue', {kind:'book', bookId:B.id, allow:al.allow})).job;
+  assert.ok((await appCall({action:'speak', id:again.id, items:cloud}, key)).body.ms > 0); await appCall({action:'status', id:again.id, status:'done'}, key); assert.ok(!F.store.has(`${U}/allow/${al.allow}`)); F.store.set(uk, {});
+  // the app's own setting is kept, and comes back after it's been disconnected
+  assert.deepEqual((await appCall({action:'hello'}, key)).body.settings, {}); assert.deepEqual((await appCall({action:'settings', settings:{auto:false}}, key)).body.settings, {auto:false});
   await appCall({action:'status', id:q.id, status:'done'}, key);
   const h = await books('home');
   assert.ok(h.pages.find(p => p.id === en.pageId).madeAt); assert.equal(h.jobs.find(j => j.id === q.id).status, 'done');
   await audio('unpair');
   assert.equal((await appCall({action:'jobs'}, key)).code, 401);
+  const k2 = (await appCall({action:'pair', code:(await audio('pair')).code}, null)).body.key; assert.deepEqual((await appCall({action:'hello'}, k2)).body.settings, {auto:false}); await audio('unpair');
 });
 
 test('other people are kept out', async () => {
@@ -407,7 +463,7 @@ test('voices, names and gaps chosen before boxes existed carry over', () => {
   const SP = require('../functions/lib/speech');
   const s = SP.audioSettings({v:2, languages:[{code:'en', locale:'en-GB', speed:1, phone:'phone:en-gb-x-rjs-local', cloud:'cloud:en-GB-Chirp3-HD-Charon'}, {code:'it', locale:'it-IT', speed:.9, phone:null, cloud:'cloud:it-IT-Chirp3-HD-Leda'}], starred:['cloud:it-IT-Chirp3-HD-Puck'], names:[{v:'cloud:it-IT-Chirp3-HD-Puck', name:'Marco'}], limit:5});
   assert.deepEqual(s.languages.map(l => [l.code, l.main, l.phoneF, l.cloudF, l.cloudM, l.speed]), [['en', 'm', 'phone:en-gb-x-rjs-local', null, 'cloud:en-GB-Chirp3-HD-Charon', 1], ['it', 'f', null, 'cloud:it-IT-Chirp3-HD-Leda', null, .9]]);
-  assert.deepEqual(s.notes, [{v:'cloud:it-IT-Chirp3-HD-Puck', note:'Marco'}]); assert.equal(s.names, undefined); assert.equal(s.limit, 5);
+  assert.deepEqual(s.notes, [{v:'cloud:it-IT-Chirp3-HD-Puck', note:'Marco'}]); assert.equal(s.names, undefined); assert.equal(s.limit, undefined); assert.equal(s.allowance.stop, 95);
   const html = '<p>Buonasera a tutti. Come state?</p><p>A note for me.</p><p>Fine della lezione.</p>', h = SP.paragraphs(html).map(p => p.h);
   const b = SP.pageBoxes({html, audio:{marks:[{i:0, h:h[0], voice:'cloud:it-IT-Chirp3-HD-Puck', gap:4}, {i:1, h:h[1], skip:true}]}}).boxes;
   assert.deepEqual(b.map(x => [x.t, x.voice || null, x.gap ?? null, !!x.skip]), [['Buonasera a tutti.', 'cloud:it-IT-Chirp3-HD-Puck', null, false], ['Come state?', 'cloud:it-IT-Chirp3-HD-Puck', 4, false], ['A note for me.', null, null, true], ['Fine della lezione.', null, null, false]]);
