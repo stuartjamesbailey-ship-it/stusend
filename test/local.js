@@ -10,7 +10,9 @@ const wav = (sec, f) => { const n = 24000 * sec | 0, b = Buffer.alloc(44 + n * 2
 const STARS = ['Aoede', 'Charon', 'Fenrir', 'Kore', 'Leda', 'Orus', 'Puck', 'Zephyr'];
 global.asked = [];
 TTS.deps.token = async () => 't';
+const BQ = require('./fake-bigquery');
 TTS.deps.fetch = async (url, o) => {
+  if (url.startsWith('https://bigquery.googleapis.com/')) return BQ.answer(url, o);
   if (url.endsWith('/voices')){
     if (process.env.NO_API) return {ok:false, status:403, json:async () => ({error:{message:'Cloud Text-to-Speech API has not been used in project before or it is disabled.', details:[{reason:'SERVICE_DISABLED'}]}})};
     return {ok:true, json:async () => ({voices:['en-GB', 'en-US', 'fr-FR', 'it-IT', 'es-ES'].flatMap(l => [...STARS.map((s, i) => ({name:`${l}-Chirp3-HD-${s}`, ssmlGender:i % 2 ? 'MALE' : 'FEMALE'})), {name:`${l}-Wavenet-A`, ssmlGender:'FEMALE'}, {name:`${l}-Neural2-B`, ssmlGender:'MALE'}])})};
@@ -39,6 +41,11 @@ const server = http.createServer((req, res) => {
       req.body = JSON.parse(body || '{}'); req.get = h => req.headers[h.toLowerCase()];
       res.set = (k, v) => { res.setHeader(k, v); return res; }; res.status = c => { res.statusCode = c; return res; }; res.json = j => { res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify(j)); return res; };
       return S.app(req, res);
+    }
+    if (u.pathname === '/fake/google'){                                       // what Google's own figures say: off, waiting or ok
+      const k = TTS.monthKey(), was = TTS.monthKey(new Date(Date.parse(k + '-01T12:00:00Z') - 5 * 86400e3)); BQ.state = u.search.slice(1); BQ.upto = Date.now() - 5 * 3600e3; require('../functions/lib/google-figures').forget();
+      BQ.rows = [[k + '-01', 'Chirp 3 HD voices', 'count', '77', '0'], [was + '-28', 'Chirp 3 HD voices', 'count', '11288', '0'], [was + '-28', 'WaveNet voices', 'count', '40', '0'], [was + '-27', 'Chirp 3 HD voices', 'count', '12', '0']];
+      await F.db.doc('users/u1/stuschedule/settings').set({billing:{on:1, limit:5}}); await F.db.doc('users/u1/stuschedule/billing').set({last:{at:Date.now() - 11 * 3600e3, cost:.12, limit:5, currency:'GBP', since:was + '-01T08:00:00Z', action:'none'}}); return res.end();
     }
     if (u.pathname === '/fake/spend'){ await F.db.doc(`stusend/data/users/u1/usage/${TTS.monthKey()}`).set({hd:Number(u.search.slice(1))}); return res.end(); }   // pretend this much has been used
     if (u.pathname.startsWith('/fake/')){ res.setHeader('Content-Type', 'text/javascript'); return res.end(FAKE[u.pathname.slice(6)] || ''); }

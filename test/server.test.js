@@ -5,6 +5,7 @@ const zlib = require('node:zlib');
 process.env.OWNER_HASH = require('crypto').createHash('sha256').update('me@example.com').digest('hex'); process.env.GCLOUD_PROJECT = 'test';
 const F = require('./fake-firestore');
 const W = require('./fake-web');
+const BQ = require('./fake-bigquery');
 const mail = require('../functions/lib/mail');
 const sent = [];
 let mailFails = null;
@@ -14,6 +15,7 @@ const wav = sec => { const n = 24000 * sec | 0, b = Buffer.alloc(44 + n * 2); b.
 const asked = []; let googleFails = false;
 TTS.deps.token = async () => 'token';
 TTS.deps.fetch = async (url, o) => {
+  if (url.startsWith('https://bigquery.googleapis.com/')) return BQ.answer(url, o);
   if (googleFails) return {ok:false, status:400, json:async () => ({error:{message:'nope'}})};
   if (url.endsWith('/voices')) return {ok:true, json:async () => ({voices:[{name:'en-GB-Chirp3-HD-Kore', ssmlGender:'FEMALE'}, {name:'en-GB-Studio-B', ssmlGender:'MALE'}, {name:'fr-FR-Wavenet-A', ssmlGender:'FEMALE'}]})};
   const b = JSON.parse(o.body); asked.push(b);
@@ -251,6 +253,28 @@ test('a cloud book is read, joined and counted; the limit holds', async () => {
   await assert.rejects(audio('speak', {items:s.files[0].items, paidOk:true}), /spending limit of £5.00/);
   F.store.get(key).hd = 0;
   assert.equal((await audio('voices')).length, 2, 'Studio voices are left out');
+});
+
+test('Google’s own figures: cost by way of StuSchedule, characters from the billing export', async () => {
+  const GF = require('../functions/lib/google-figures'), at = Date.parse('2027-01-01T10:36:00Z'), G = 'users/u1/stuschedule/';
+  let g = await audio('google'); assert.deepEqual(g, {cost:null, characters:{state:'off'}});
+  await F.db.doc(G + 'settings').set({billing:{on:1, limit:7.5}}); g = await audio('google'); assert.equal(g.cost.cost, null); assert.equal(g.cost.limit, 7.5); assert.equal(g.cost.on, true);
+  await F.db.doc(G + 'billing').set({last:{at:Date.parse('2026-12-31T22:00:00Z'), cost:.12, limit:5, currency:'GBP', since:'2026-12-01T08:00:00Z', action:'none'}});
+  const before = JSON.stringify([F.store.get(G + 'billing'), F.store.get(G + 'settings')]);
+  g = await audio('google'); assert.deepEqual([g.cost.cost, g.cost.month, g.cost.currency, g.cost.limit, g.cost.off], [.12, '2026-12', 'GBP', 7.5, false], 'the limit as it is now, and the month the figure is for');
+  await F.db.doc(G + 'settings').set({}); assert.deepEqual((c => [c.limit, c.on])(await GF.cost(F.db, 'u1')), [5, true], 'the guard’s own defaults');
+  await F.db.doc(G + 'settings').set({billing:{on:0, limit:7.5}}); assert.equal((await GF.cost(F.db, 'u1')).on, false); await F.db.doc(G + 'settings').set({billing:{on:1, limit:7.5}});
+  assert.equal(JSON.stringify([F.store.get(G + 'billing'), F.store.get(G + 'settings')]), before, 'StuSchedule’s data is only read');
+  BQ.state = 'waiting'; assert.deepEqual(await GF.characters(at), {state:'waiting'});
+  BQ.state = 'broken'; const err = console.error; console.error = () => {}; assert.deepEqual(await GF.characters(at), {state:'error', message:'Backend error'}); console.error = err;
+  BQ.state = 'ok'; assert.deepEqual(await GF.characters(at), {state:'waiting'}, 'a table with nothing in it yet');
+  BQ.upto = at - 7200e3; BQ.rows = [['2027-01-01', 'Chirp 3 HD voices', 'count', '77.0', '0.0'], ['2026-12-31', 'Chirp 3 HD voices', 'count', '1.1288E4', '0.2'], ['2026-12-31', 'WaveNet voices', 'count', '40.0', '0.0'], ['2026-12-30', 'Chirp 3 HD voices', 'count', '12.0', '0.0']];
+  BQ.asked.length = 0; const r = await GF.characters(at);
+  assert.equal(r.state, 'ok'); assert.deepEqual(r.months.map(m => [m.month, m.n]), [['2027-01', 77], ['2026-12', 11340]]);
+  assert.deepEqual(r.months[1].kinds.map(k => [k.name, k.n]), [['Chirp 3 HD voices', 11300], ['WaveNet voices', 40]]); assert.deepEqual(r.months[1].days, [{day:'2026-12-31', n:11328}, {day:'2026-12-30', n:12}]);
+  const q = BQ.asked.filter(a => a.body); assert.ok(q.every(a => a.body.location === 'EU' && a.body.maximumBytesBilled && a.body.queryParameters[1].parameterValue.value === '2026-12-01' && a.body.query.includes('.billing_export.gcp_billing_export_v1_0A1B2C_3D4E5F_A6B7C8`')));
+  BQ.asked.length = 0; await GF.characters(at + 60e3); assert.equal(BQ.asked.length, 0, 'not asked again straight away'); await GF.characters(at + 30 * 60e3); assert.ok(BQ.asked.length);
+  GF.forget(); BQ.state = 'off';
 });
 
 test('the Android app pairs, collects jobs and reports back', async () => {

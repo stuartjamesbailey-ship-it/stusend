@@ -2043,15 +2043,43 @@ async function voiceSheet(code){
 }
 
 /* ---------- allowance and spending ---------- */
-// when the count last moved and what for, so a surprise can be traced; and where to find Google's own count
+// Google's own figures. Cost comes by way of StuSchedule's spending guard; characters from Google's billing export, once it's switched on
+let GOOG = null;
+const CON = 'https://console.cloud.google.com/', monthName = m => new Date(m + '-15').toLocaleDateString('en-GB', {month:'long'}), whenAt = t => new Date(t).toLocaleString('en-GB', {day:'numeric', month:'short', hour:'2-digit', minute:'2-digit'});
+function googleHtml(){
+  const G = GOOG, f = n => Math.round(n).toLocaleString('en-GB');
+  if (!G) return '<p class="hint">Asking Google…</p>';
+  if (G.error) return `<p class="hint">${esc(G.error)}</p>`;
+  const c = G.cost, k = G.characters, money = n => { const s = {GBP:'£', USD:'$', EUR:'€'}[c.currency]; return s ? s + n.toFixed(2) : `${n.toFixed(2)} ${c.currency}`; }, this_ = AUDIO.usage.month;
+  const cap = `<a href="https://stuschedule.web.app/" target="_blank" rel="noopener">Change it in StuSchedule</a>, under Settings → Spending guard`;
+  const costs = !c ? '<p class="hint">StuSchedule has no spending figure to show yet.</p>' : (c.off ? '<div class="msg err">Billing was disconnected, as spending reached the cap.</div>' : '') +
+    (c.cost == null ? '<p class="hint">StuSchedule hasn’t had a spending figure from Google yet.</p>' : `<div class="field"><span>Cost for ${monthName(c.month)}, all your Personal Apps<span class="ps" style="display:block">${c.month === this_ ? '' : `Nothing for ${monthName(this_)} yet. `}From Google on ${whenAt(c.at)}</span></span><b>${money(c.cost)}</b></div>`) +
+    `<div class="field"><span>${c.on ? 'Everything stops at' : 'No cap: the spending guard is switched off'}<span class="ps" style="display:block">All the apps together, each month. ${cap}</span></span>${c.on ? `<b>${money(c.limit)}</b>` : ''}</div>`;
+  const use = m => m.kinds.length ? m.kinds.map(x => `<div class="field"><span>${esc(x.name)}</span><b>${f(x.n)}</b></div>`).join('') + `<details class="more"><summary>Day by day</summary>${m.days.map(d => `<div class="field"><span>${new Date(d.day + 'T12:00').toLocaleDateString('en-GB', {weekday:'short', day:'numeric', month:'short'})}</span><b>${f(d.n)}</b></div>`).join('')}<p class="hint">Google’s days start at 8am UK time.</p></details>` : '<p class="hint">None.</p>';
+  const chars = k.state === 'ok' ? k.months.map(m => `<h3 class="ps" style="margin:14px 0 2px;font-weight:600">Characters in ${monthName(m.month)}</h3>${use(m)}`).join('') + `<p class="hint">Counted up to ${whenAt(k.upto)}. Google runs some hours behind, and sometimes more than a day.</p>` :
+    k.state === 'waiting' ? '<p class="hint"><b>Characters:</b> there’s a place ready for Google’s figures, but none have arrived. If you’ve done both steps below, they can take a few hours to start, and up to five days to catch up.</p>' + steps :
+    k.state === 'error' ? `<p class="hint"><b>Characters:</b> Google couldn’t answer just now (${esc(k.message)}).</p>` :
+    '<p class="hint"><b>Characters:</b> Google only shares these with an app through its billing export, which needs switching on once.</p>' + steps;
+  return costs + chars + `<p class="hint">In Google Cloud: <a href="${CON}billing/linkedaccount?project=stutrack-4a248" target="_blank" rel="noopener">billing account</a> (Reports, grouped by SKU) and <a href="${CON}apis/api/texttospeech.googleapis.com/metrics?project=stutrack-4a248" target="_blank" rel="noopener">requests chart</a>.</p>`;
+}
+const SETUP = 'bash <(curl -s https://raw.githubusercontent.com/stuartjamesbailey-ship-it/stusend/main/billing-setup.sh)';
+const steps = `<details class="more"><summary>How to switch it on</summary><ol class="steps hint">
+  <li>Open <a href="https://shell.cloud.google.com/?project=stutrack-4a248&show=terminal" target="_blank" rel="noopener">Cloud Shell</a>, paste this and press Enter. It makes a place for the figures and lets StuSend read them.<br><code class="bm">${SETUP.replace(/</g, '&lt;')}</code><br><button class="btn small ghost" id="s-google-copy">Copy</button></li>
+  <li>Open <a href="${CON}billing/export" target="_blank" rel="noopener">Billing export</a> and click Enable standard export. Choose project stutrack-4a248 and dataset billing_export, then Save. Google only lets you do this bit by hand.</li></ol></details>`;
+async function loadGoogle(){
+  try { GOOG = await call('audio', {action:'google'}); } catch(e){ GOOG = {error:errText(e)}; }
+  if ($('s-google')) $('s-google').innerHTML = googleHtml();
+}
+$('set-usage').addEventListener('toggle', () => { if ($('set-usage').open) loadGoogle(); });
+$('s-usage').addEventListener('click', e => { if (e.target.id === 's-google-copy') navigator.clipboard.writeText(SETUP).then(() => toast('Copied.'), () => toast('Couldn’t copy. Select the text instead.')); });
+
+// when the count last moved and what for, so a surprise can be traced
 function usageLog(u){
   const f = n => n.toLocaleString('en-GB'), when = t => new Date(t).toLocaleString('en-GB', {day:'numeric', month:'short', hour:'2-digit', minute:'2-digit'}), all = Object.values(u.used).reduce((a, n) => a + n, 0), known = u.recent.reduce((a, r) => a + r.n, 0);
   return `<h2 style="margin-top:16px">What used it</h2>${all && u.changed ? `<p class="hint">The count last changed on ${when(u.changed)}.</p>` : ''}` +
     (u.recent.length ? `<div class="ulog">${u.recent.map(r => `<div class="field"><span>${esc(r.title)}<span class="ps" style="display:block">${when(r.at)}, from ${r.from === 'phone' ? 'the Android app' : 'the website'}</span></span><b>${f(r.n)}</b></div>`).join('')}</div>` : all ? '' : '<p class="hint">Nothing yet this month.</p>') +
     (all > known ? `<p class="hint">${f(all - known)} characters were used before StuSend kept this list.</p>` : '') +
-    `<h2 style="margin-top:16px">Google’s own count</h2><p class="hint">The figures above are StuSend’s own. To check them against Google’s:</p><ul class="steps hint">
-      <li><a href="https://console.cloud.google.com/apis/api/texttospeech.googleapis.com/metrics?project=stutrack-4a248" target="_blank" rel="noopener">Requests chart</a>: shows when anything asked Google for speech, though not how many characters.</li>
-      <li><a href="https://console.cloud.google.com/billing/linkedaccount?project=stutrack-4a248" target="_blank" rel="noopener">Billing account</a>: choose Reports, then group by SKU. The Usage column is the number of characters. It can be a day or more behind.</li></ul>`;
+    `<h2 style="margin-top:16px">Google’s own figures</h2><div id="s-google">${googleHtml()}</div>`;
 }
 function renderUsage(){
   const u = AUDIO.usage, f = n => n.toLocaleString('en-GB');

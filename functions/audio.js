@@ -5,6 +5,7 @@ const crypto = require('crypto');
 const X = require('./lib/extract');
 const SP = require('./lib/speech');
 const TTS = require('./lib/tts');
+const {figures} = require('./lib/google-figures');
 
 const CODE_LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const PAIR_MINUTES = 15;
@@ -169,6 +170,7 @@ module.exports = ({db, FieldValue, call, onRequest, settingsRef, booksCol, pages
       case 'saveSettings': { const s = SP.audioSettings(cleanSettings(d.settings || {})); await settingsRef(uid).set({audio:s}, {merge:true}); return {settings:s}; }
       case 'voices': return TTS.listVoices();
       case 'usage': return usage(uid);
+      case 'google': return figures(db, uid);
       case 'count': {
         // how much there is to read, and what it would cost
         const {script} = await bookScript(uid, d.bookId), u = await usage(uid), q = TTS.quote(u.used, script.total.cloud);

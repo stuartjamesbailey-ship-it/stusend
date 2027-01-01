@@ -30,7 +30,7 @@ Live at **https://stusend-4a248.web.app**
 | Project | `stutrack-4a248` (shared with StuTrack, AquaSmart and the others) |
 | Hosting | its own site, `stusend-4a248` |
 | Functions | codebase `stusend`, all named `stusend-…`, region europe-west2 |
-| Data | the shared (default) database under `stusend/…`, read and written only by the functions, so no rules changes anywhere |
+| Data | the shared (default) database under `stusend/…`, read and written only by the functions, so no rules changes anywhere. It also reads, and never writes, StuSchedule's spending figure and limit in `users/{uid}/stuschedule/billing` and `/settings` |
 | Sign-in | the project's Google sign-in; only the one account whose fingerprint is in `functions/.env` can use it. Signed out, the site is a blank white page with a small grey square to sign in with |
 
 The Gmail app password, and the Gemini and web scraper keys, are stored in `stusend/secrets/users/{uid}`, which only the functions can read. They never go back to the browser, apart from the last four characters of a web scraper key, to tell them apart.
@@ -50,6 +50,7 @@ functions/lib/epub.js    article HTML → EPUB (pictures via sharp)
 functions/lib/mail.js    your mailbox → Send to Kindle
 android/                 the StuSend Audio app
 cloud-setup.sh           the one-off Google set-up
+billing-setup.sh         optional, one-off: lets Settings show Google's own count of characters
 test/                    run by the deploy; `node test/local.js` runs the whole app on this computer with everything outside it faked
 ```
 
@@ -76,6 +77,8 @@ bash <(curl -s https://raw.githubusercontent.com/stuartjamesbailey-ship-it/stuse
 ```
 
 It switches on Text-to-Speech and Secret Manager, makes the app's signing key and lets the builds read it. Then run both workflows again from the Actions tab.
+
+Optional, one-off, to show Google's own count of characters in Settings: run `billing-setup.sh` the same way, then switch on the standard export at console.cloud.google.com/billing/export (project `stutrack-4a248`, dataset `billing_export`). That last part can only be done by hand.
 
 Pushes that change `android/` build the app, try it out on an emulator (`android/try.sh`) and publish it as a GitHub release, which is where the website's download link and the app's own update button look.
 
