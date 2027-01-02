@@ -102,8 +102,8 @@ test('Gemini tidy: falls through unknown models, restores pictures, handles limi
     assert.deepEqual(seen, ['gemini-flash-lite-latest', 'gemini-3.5-flash-lite']);
     assert.ok(r.html.includes('src="data:image/png;base64,AAAA"'));
     assert.ok(!r.html.includes('```') && !r.html.includes('Share this'));
-    global.fetch = async () => ({status:429, json:async () => ({})});
-    await assert.rejects(tidy('AIzaTESTKEY1234567890123', {html:'<p>x</p>'}), /today's Gemini Flash-Lite allowance.*Nothing has been charged/);
+    global.fetch = async () => ({status:429, json:async () => ({error:{details:[{violations:[{quotaId:'GenerateRequestsPerDayPerProjectPerModel-FreeTier', quotaValue:'1500'}]}]}})});
+    await assert.rejects(tidy('AIzaTESTKEY1234567890123', {html:'<p>x</p>'}), /today's Gemini Flash-Lite allowance \(1,500 a day\).*Nothing has been charged/);
     await assert.rejects(tidy('AIzaTESTKEY1234567890123', {html:'<p>x</p>', feature:{prompt:'Reword it', placement:'replace', model:'flash'}}), /Gemini Flash allowance.*switch this command/);
     global.fetch = async () => ({status:429, json:async () => ({error:{details:[{violations:[{quotaId:'GenerateRequestsPerMinutePerProjectPerModel-FreeTier', quotaValue:'15'}]}, {retryDelay:'34s'}]}})});
     await assert.rejects(tidy('AIzaTESTKEY1234567890123', {html:'<p>x</p>'}), /Wait 34 seconds/);
@@ -114,6 +114,7 @@ test('Gemini tidy: falls through unknown models, restores pictures, handles limi
     let used; global.fetch = async url => { used = url; return {status:200, json:async () => ({candidates:[{finishReason:'MAX_TOKENS', content:{parts:[{text:long}]}}]})}; };
     await assert.rejects(tidy('AIzaTESTKEY1234567890123', {html:long, feature:{prompt:'Reword it', placement:'replace', model:'flash'}}), /too long for Gemini to write out/);
     assert.ok(used.includes('/gemini-flash-latest:'));
+    global.fetch = async () => ({status:429, json:async () => ({})}); await assert.rejects(tidy('AIzaTESTKEY1234567890123', {html:'<p>x</p>'}), e => /didn't say which limit/.test(e.message) && e.why === 'unclear');      // not taken for the daily one
     await assert.rejects(tidy(null, {html:'<p>x</p>'}), /Gemini API key/);
   } finally { global.fetch = real; }
 });

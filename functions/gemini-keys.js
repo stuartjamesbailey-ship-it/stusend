@@ -1,18 +1,22 @@
-/* StuSend: when Gemini API TTS may be used, and with which key. lib/gemini-tts.js does the asking; this decides whether to, and never lets it run away.
+/* StuSend: when Gemini may be used, and with which key, both for reading aloud (lib/gemini-tts.js) and for AI commands (lib/gemini.js). They do the asking;
+   this decides whether to, and never lets it run away.
 
    There are two keys. The free one comes from a project with no billing, so it can't cost anything: when it runs out it stops. The paid one comes from a
    Prepay project, and is charged from the first word. So:
    - the free key always goes first
-   - the paid one is only used once Google has said, by name, that today's free requests have run out, and only if that's been switched on in Settings
+   - the paid one is only used once Google has said, by name, that today's free requests have run out, and only if that's been switched on in Settings. Reading aloud
+     and AI commands have a switch each
    - from then until midnight Pacific time (8am here, or 7am for a few weeks a year) the free key is left alone. After that it goes first again
    - too many in a minute means a short wait and another go with the same key, a few times at most
    - when the Prepay credit runs out, it stops for good until you say you've topped up
    - anything else that goes wrong with the paid key isn't tried again, as it may have been charged for
 
    What's kept, in stusend/data/users/{uid}/usage/gemini: {day, n:{model:requests}, sec:{model:seconds}, out:{model:the day it ran out}, limit:{model:what Google said it was},
+   where model is flash or lite for reading aloud, and text-flash or text-lite for AI commands, as Google limits each one separately,
    billed:when the free key turned out not to be, paid:{n, sec, usd, since}, stop:{at} once the credit's gone, recent:[…]}. The keys are with the other secrets. */
 const X = require('./lib/extract');
 const GT = require('./lib/gemini-tts');
+const AI = require('./lib/gemini');
 const {MODELS, TOKENS_A_SECOND} = require('./lib/gemini-voices');
 const LA = 'America/Los_Angeles', SHORT = 50, PHONE_WAIT = 40;                  // the longest pause that counts as a short one, in seconds
 
@@ -25,9 +29,11 @@ function resets(t){                                                            /
 }
 const when = (at, now) => { const f = (t, o) => new Intl.DateTimeFormat('en-GB', Object.assign({timeZone:'Europe/London'}, o)).format(t), h = f(at, {hour:'numeric', hour12:true}).replace(/\s/g, '').toLowerCase(); return `${h} ${f(at, {day:'numeric', month:'numeric'}) === f(now, {day:'numeric', month:'numeric'}) ? 'today' : 'tomorrow'}`; };
 
+const emptied = back => `Your Prepay credit has run out, so StuSend has stopped using your paid key. Top it up in AI Studio, then tap “I’ve topped up” in Settings, under Voice engine. Google can be about 10 minutes behind, so you may be slightly overdrawn. There’ll be more free requests at ${back}.`;
+
 module.exports = ({db, secretRef, FieldValue}) => {
   const ref = uid => db.doc(`stusend/data/users/${uid}/usage/gemini`);
-  const keysOf = async uid => { const k = await secretRef(uid).get(), x = k.exists ? k.data() : {}; return {free:x.geminiFreeKey || null, paid:x.geminiPaidKey || null, checked:x.geminiFreeChecked || null, ai:x.geminiKey || null}; };
+  const keysOf = async uid => { const k = await secretRef(uid).get(), x = k.exists ? k.data() : {}; return {free:x.geminiFreeKey || null, paid:x.geminiPaidKey || null, checked:x.geminiFreeChecked || null, ai:x.geminiKey || null, aiChecked:x.geminiAiChecked || null}; };
   const fresh = (g, now) => { const day = dayOf(now); return g.day === day ? g : Object.assign({}, g, {day, n:{}, sec:{}}); };
   // every change goes through here, so two devices at once can't lose each other's
   const change = (uid, fn) => db.runTransaction(async t => { const s = await t.get(ref(uid)), g = Object.assign({n:{}, sec:{}, out:{}, limit:{}, recent:[]}, fresh(s.exists ? s.data() : {}, GT.deps.now())); fn(g); t.set(ref(uid), g); return g; });
@@ -38,7 +44,9 @@ module.exports = ({db, secretRef, FieldValue}) => {
     const [s, k] = await Promise.all([ref(uid).get(), keysOf(uid)]), now = GT.deps.now(), g = fresh(s.exists ? s.data() : {}, now), m = settings.gemini.model, paid = g.paid || {};
     return {model:m, hasFree:!!k.free, hasPaid:!!k.paid, hasAi:!!k.ai, checked:k.checked, billed:!!g.billed, fallback:settings.gemini.fallback && !!k.paid, used:(g.n || {})[m] || 0, seconds:Math.round((g.sec || {})[m] || 0),
       limit:(g.limit || {})[m] ?? null, out:(g.out || {})[m] === g.day, resets:resets(now), when:when(resets(now), now), stopped:!!g.stop, paid:{n:paid.n || 0, seconds:Math.round(paid.sec || 0), pounds:(paid.usd || 0) * settings.allowance.rate, since:paid.since || null},
-      models:MODELS, recent:g.recent || []};
+      models:MODELS, recent:g.recent || [],
+      // AI commands: they use the free key above if there is one, or else the one saved just for them
+      text:{key:k.free ? 'free' : k.ai ? 'ai' : null, hasAi:!!k.ai, checked:k.free ? k.checked : k.aiChecked, fallback:settings.gemini.textFallback && !!k.paid, prices:AI.PRICES, out:Object.fromEntries(['lite', 'flash'].map(t => [t, (g.out || {})['text-' + t] === g.day]))}};
   }
 
   /* One request's worth. patient: it can wait out a short pause itself; otherwise it says how long, and whoever asked comes back.
@@ -84,7 +92,7 @@ module.exports = ({db, secretRef, FieldValue}) => {
     // today's free requests have gone
     const calm = `That’s all of today’s free Gemini requests. There’ll be more at ${back}.`;
     if (sample || !G.fallback || !paid) return {stop:'daily', at:resets(now), message:calm};
-    const gone = `Your Prepay credit has run out, so StuSend has stopped using your paid key. Top it up in AI Studio, then tap “I’ve topped up” in Settings, under Voice engine. Google can be about 10 minutes behind, so you may be slightly overdrawn. There’ll be more free requests at ${back}.`;
+    const gone = emptied(back);
     if (g.stop) return {stop:'prepay', at:resets(now), message:gone};
     for (let go = 1; ; go++){
       const r = await GT.read(paid, model, items, ms);
@@ -105,12 +113,54 @@ module.exports = ({db, secretRef, FieldValue}) => {
     return r.pcm ? Object.assign(await GT.toMp3(r.pcm, items), {paid:r.paid}) : r;
   }
 
+  /* ---------- AI commands ----------
+     The same rules, for lib/gemini.js. args: {html, title, feature}. settings.gemini.textFallback is the switch → what tidy gives, with paid and pounds if it cost anything */
+  const BILLED = 'That Gemini key’s project has billing switched on, so it would charge from the first word. StuSend hasn’t used it. Add a free key in Settings, under Voice engine, and your AI commands will use that.';
+  async function text(uid, settings, args){
+    const k = await keysOf(uid), kind = args.feature && args.feature.model === 'flash' ? 'flash' : 'lite', slot = 'text-' + kind, key = k.free || k.ai, now = GT.deps.now(), today = dayOf(now), back = when(resets(now), now);
+    if (!key) throw new X.UserError('Add your free Gemini key in Settings first, under Voice engine.');
+    if (!k.free && k.aiChecked !== 'free'){                                    // saved before StuSend checked these, or Google didn't give a clear answer last time
+      const t = k.aiChecked === 'billed' ? 'billed' : await GT.tier(key); if (t !== 'bad' && t !== k.aiChecked) await secretRef(uid).set({geminiAiChecked:t}, {merge:true});
+      if (t === 'billed') throw new X.UserError(BILLED);
+    }
+    const s = await ref(uid).get(), g = fresh(s.exists ? s.data() : {}, now);
+    if (k.free && g.billed) throw new X.UserError('Google says your free Gemini key belongs to a project with billing switched on, so StuSend has stopped using it. Replace it in Settings, under Voice engine.');
+    let none = (g.out || {})[slot] === today && Object.assign(new X.UserError(AI.ranOut(kind, (g.limit || {})[slot], back)), {why:'daily'});
+    if (!none){
+      try { return Object.assign(await AI.tidy(key, args, () => change(uid, x => plus(x.n, slot, 1))), {paid:false}); }
+      catch(e){
+        if (e.free === false || e.why === 'prepay'){ if (k.free) await change(uid, x => { x.billed = now; }); else await secretRef(uid).set({geminiAiChecked:'billed'}, {merge:true}); throw new X.UserError(BILLED); }
+        if (e.why !== 'daily') throw e;                                         // anything short of Google naming a daily limit goes no further, and never to the paid key
+        await change(uid, x => { x.out[slot] = today; if (e.limit) x.limit[slot] = e.limit; }); none = e; none.message = AI.ranOut(kind, e.limit, back);
+      }
+    }
+    if (!settings.gemini.textFallback || !k.paid) throw none;
+    if (g.stop) throw new X.UserError(emptied(back));
+    const P = AI.PRICES[kind], rate = settings.allowance.rate, name = `${args.feature ? args.feature.name || 'AI command' : 'Tidy'}: ${args.title || 'Untitled'}`.slice(0, 120); let pounds = 0;
+    const spent = async u => { const usd = u.in / 1e6 * P.in + u.out / 1e6 * P.out; pounds = usd * rate; await change(uid, x => { const p = x.paid = Object.assign({n:0, sec:0, usd:0, since:now}, x.paid); p.n++; p.usd += usd; x.recent = [{at:now, title:name, n:1, sec:0, paid:true, text:true, from:'website'}, ...x.recent].slice(0, 20); }); };
+    try { return Object.assign(await AI.tidy(k.paid, args, spent, true), {paid:true, pounds}); }
+    catch(e){
+      if (e.why === 'prepay'){ await change(uid, x => { x.stop = {at:now}; }); throw new X.UserError(emptied(back)); }
+      if (['daily', 'none', 'minute', 'unclear'].includes(e.why)) throw new X.UserError(`Your paid Gemini key has reached one of Google’s limits too, so StuSend has stopped. The page hasn’t been changed. There’ll be more free requests at ${back}.`);
+      if (!(e instanceof X.UserError)) throw e;
+      throw new X.UserError(`${e.message} That was with your paid key, so StuSend hasn’t tried again by itself, in case it’s charged twice.`);
+    }
+  }
+  // a key just for AI commands. It's checked like the others → what it turned out to be
+  async function saveAiKey(uid, key){
+    if (!/^[\w.-]{20,}$/.test(key)) throw new X.UserError('That doesn’t look like a Gemini API key. Copy it with the copy button next to it in AI Studio, so none of it is cut off.');
+    const t = key === (await keysOf(uid)).paid ? 'billed' : await GT.tier(key);
+    if (t === 'bad') throw new X.UserError('Gemini didn’t accept that key. Check it in AI Studio and copy it again.');
+    if (t === 'billed') throw new X.UserError('That key’s project has billing switched on, so it would charge from the first word. StuSend hasn’t saved it. Use a key from a project without billing. A paid one goes in Settings, under Voice engine.');
+    await secretRef(uid).set({geminiKey:key, geminiAiChecked:t}, {merge:true}); await change(uid, x => { for (const m of ['text-lite', 'text-flash']){ delete x.out[m]; delete x.limit[m]; } }); return t;
+  }
+
   /* ---------- the keys ----------
      slot: 'free' or 'paid'. useAi: the key already saved for AI commands. Each is checked to be what it's meant to be before it's kept */
   async function saveKey(uid, {slot, key, useAi, remove}){
     if (!['free', 'paid'].includes(slot)) throw new X.UserError('Which key?');
     const field = slot === 'free' ? 'geminiFreeKey' : 'geminiPaidKey', now = GT.deps.now();
-    if (remove){ await secretRef(uid).set({[field]:FieldValue.delete(), ...(slot === 'free' ? {geminiFreeChecked:FieldValue.delete()} : {})}, {merge:true}); return {ok:true}; }
+    if (remove){ await secretRef(uid).set({[field]:FieldValue.delete(), ...(slot === 'free' ? {geminiFreeChecked:FieldValue.delete()} : {})}, {merge:true}); if (slot === 'free') await change(uid, x => { x.out = {}; x.limit = {}; }); return {ok:true}; }
     const k = await keysOf(uid); key = useAi && slot === 'free' ? k.ai : String(key || '').trim();
     if (!/^[\w.-]{20,}$/.test(key || '')) throw new X.UserError('That doesn’t look like a Gemini API key. Copy it with the copy button next to it in AI Studio, so none of it is cut off.');
     if (key === (slot === 'free' ? k.paid : k.free)) throw new X.UserError(`That’s the key you’ve already saved as your ${slot === 'free' ? 'paid' : 'free'} one. They need to come from two different projects.`);
@@ -125,6 +175,6 @@ module.exports = ({db, secretRef, FieldValue}) => {
   // the credit's been topped up: the paid key may be used again, and its count starts again
   const toppedUp = uid => change(uid, x => { delete x.stop; x.paid = {n:0, sec:0, usd:0, since:GT.deps.now()}; });
 
-  return {speak, standing, saveKey, toppedUp, keysOf, voices:async uid => GT.voices((await keysOf(uid)).free)};
+  return {speak, text, saveAiKey, standing, saveKey, toppedUp, keysOf, voices:async uid => GT.voices((await keysOf(uid)).free)};
 };
 Object.assign(module.exports, {dayOf, resets, when});

@@ -2,6 +2,7 @@
    Sends the article's HTML to Google's Gemini API with instructions to remove leftover clutter and fix
    broken paragraphs without rewriting anything, and returns the cleaned HTML. */
 const {UserError, sanitise, countWords} = require('./extract');
+const {meaning, deps} = require('./gemini-tts');
 
 // Which model to ask. Flash-Lite is quick and gets by far the most free requests, so it's used unless a command asks for Flash.
 // The later names are only tried if Google stops offering the first.
@@ -10,6 +11,8 @@ const MODELS = {
   flash:['gemini-flash-latest', 'gemini-3.8-flash', 'gemini-2.5-flash']
 };
 const NAMES = {lite:'Flash-Lite', flash:'Flash'};
+// dollars per million tokens on the Paid tier from 1 January 2027, for working out roughly what a command cost. What Google calls thinking counts as out
+const PRICES = {lite:{in:.3, out:2.5}, flash:{in:1.5, out:7.5}};
 const WAIT = 270000;                                        // long pages take a few minutes to write out
 
 const INSTRUCTIONS = `You clean up web articles and documents so they read well on an e-reader.
@@ -40,7 +43,7 @@ ${placement === 'replace'
 async function callGemini(key, model, html, title, system = INSTRUCTIONS){
   const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), WAIT);
   try {
-    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+    const res = await deps.fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
       method:'POST', signal:ctl.signal,
       headers:{'Content-Type':'application/json', 'x-goog-api-key':key},
       body:JSON.stringify({
@@ -56,16 +59,22 @@ async function callGemini(key, model, html, title, system = INSTRUCTIONS){
   } finally { clearTimeout(t); }
 }
 
+const ranOut = (kind, limit, when = '8am UK time') => `You've used today's Gemini ${NAMES[kind]} allowance${limit ? ` (${limit.toLocaleString('en-GB')} a day)` : ''}, so it has stopped. Nothing has been charged or changed. It starts again at ${when}.${kind === 'flash' ? ' Flash-Lite has its own allowance, so you could switch this command to that in Settings.' : ''}`;
 // Google limits both how many commands you can run in a minute and how many in a day, and says which one you've hit.
 function tooMany(body, kind){
-  const about = ((body.error || {}).details || []), v = about.flatMap(x => x.violations || []), wait = parseInt((about.find(x => x.retryDelay) || {}).retryDelay, 10);
-  const day = v.find(x => /PerDay/i.test(x.quotaId || ''));
-  if (day || !v.length) return `You've used today's Gemini ${NAMES[kind]} allowance${day && Number(day.quotaValue) ? ` (${Number(day.quotaValue).toLocaleString('en-GB')} a day)` : ''}, so it has stopped. Nothing has been charged or changed. It starts again at 8am UK time.${kind === 'flash' ? ' Flash-Lite has its own allowance, so you could switch this command to that in Settings.' : ''}`;
-  return `That's a lot for Gemini in one go. Wait ${wait > 0 ? `${wait} seconds` : 'a minute'} and try again; the page hasn't been changed.`;
+  const m = meaning({status:429, body});
+  if (m.why === 'daily') return ranOut(kind, m.limit);
+  if (m.why === 'none') return `Google gives this key no free use of Gemini ${NAMES[kind]}. The page hasn't been changed.`;
+  if (m.why === 'unclear') return "Google turned this down for now and didn't say which limit it was. Wait a few minutes and try again; the page hasn't been changed. If it carries on, today's free requests have probably run out, and they start again at 8am UK time.";
+  return `That's a lot for Gemini in one go. Wait ${m.wait > 0 ? `${m.wait} seconds` : 'a minute'} and try again; the page hasn't been changed.`;
 }
 
+// an error that also says why, for gemini-keys.js to decide what happens next
+const fault = (message, status, body) => Object.assign(new UserError(message), meaning({status, body}), {message});
+// used: told how many tokens were used, as soon as Google has answered, even if the answer turns out to be no good.
+// paid: with the paid key, ask for the model by its own name first, as "latest" can move to one with a different price.
 // feature: optional {prompt, placement:'replace'|'end'|'start', model:'lite'|'flash'}; without one, this is the built-in tidy.
-async function tidy(key, {html, title, feature}){
+async function tidy(key, {html, title, feature}, used = () => {}, paid = false){
   if (!key) throw new UserError('Add a Gemini API key in Settings first.');
   html = String(html || '');
   if (!html.trim()) throw new UserError('There is nothing to tidy.');
@@ -76,14 +85,18 @@ async function tidy(key, {html, title, feature}){
 
   const kind = feature && feature.model === 'flash' ? 'flash' : 'lite';
   let last = null;
-  for (const model of MODELS[kind]){
+  const [latest, named, ...older] = MODELS[kind];
+  for (const model of paid ? [named, latest, ...older] : MODELS[kind]){
     const system = feature ? String(feature.prompt || '') + formatRules(feature.placement) : INSTRUCTIONS;
     const {status, body} = await callGemini(key, model, slim, title, system);
     if (status === 404) { last = body; continue; }                       // model name not available; try the next
-    if (status === 400 && /API key/i.test(JSON.stringify(body))) throw new UserError("Gemini didn't accept the API key. Check it in Settings.");
-    if (status === 401 || status === 403) throw new UserError("Gemini didn't accept the API key. Check it in Settings.");
-    if (status === 429) throw new UserError(tooMany(body, kind));
-    if (status >= 400) throw new UserError(`Gemini couldn't do it (${(body.error && body.error.message) || status}).`);
+    if (status === 400 && /API key/i.test(JSON.stringify(body))) throw fault("Gemini didn't accept the API key. Check it in Settings.", 401, body);
+    if (status === 401 || status === 403) throw fault("Gemini didn't accept the API key. Check it in Settings.", 401, body);
+    const why = meaning({status, body}).why;
+    if (why === 'prepay') throw fault('The Prepay credit for that Gemini key has run out.', status, body);
+    if (status === 429) throw fault(tooMany(body, kind), status, body);
+    if (status >= 400) throw fault(`Gemini couldn't do it (${(body.error && body.error.message) || status}).`, status, body);
+    const u = body.usageMetadata || {}; await used({in:Number(u.promptTokenCount) || Math.round((system.length + slim.length) / 4), out:(Number(u.candidatesTokenCount) || 0) + (Number(u.thoughtsTokenCount) || 0)});
     const cand = body.candidates && body.candidates[0];
     const text = cand && cand.content && (cand.content.parts || []).map(p => p.text || '').join('');
     if (!text) throw new UserError(`Gemini sent nothing back${cand && cand.finishReason ? ` (${cand.finishReason})` : ''}.`);
@@ -102,4 +115,4 @@ async function tidy(key, {html, title, feature}){
   throw new UserError(`None of the Gemini models StuSend knows about are available to your key${last && last.error ? ` (${last.error.message})` : ''}.`);
 }
 
-module.exports = {tidy, MODELS};
+module.exports = {tidy, MODELS, NAMES, PRICES, ranOut};

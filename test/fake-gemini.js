@@ -21,6 +21,10 @@ const G = module.exports = {asked:[], says:null, daily:10, used:{}, now:null, qu
     if (/pro-preview|neon/.test(model)) return reply(free ? quota('Day', true, 0, 30) : {body:{candidates:[{content:{parts:[{text:'H'}]}, finishReason:'MAX_TOKENS'}]}});
     G.asked.push({key, model, body}); const said = G.says && G.says({key, model, body, free}); if (said) return reply(said);
     if (free){ const k = `${G.now ? G.now() : 0} ${model}`; if ((G.used[k] || 0) >= G.daily) return reply(quota('Day', true, G.daily, 27)); G.used[k] = (G.used[k] || 0) + 1; }
+    if (!/-tts/.test(model)){                                                 // an AI command: it sends the page back, or something to add to it
+      const html = body.contents[0].parts[0].text.split('\n\n').slice(1).join('\n\n'), add = /Return only the new material/.test(body.systemInstruction.parts[0].text);
+      return reply({body:{candidates:[{content:{parts:[{text:add ? '<p>Something new.</p>' : html}]}, finishReason:'STOP'}], usageMetadata:{promptTokenCount:2000, candidatesTokenCount:1500, thoughtsTokenCount:500}}});
+    }
     const pcm = G.sound(body);
     return reply({body:{candidates:[{content:{parts:[{inlineData:{mimeType:'audio/wav', data:wav(pcm).toString('base64')}}]}, finishReason:'STOP'}], usageMetadata:{promptTokenCount:200, candidatesTokenCount:Math.round(pcm.length / 24000 * 25)}}});
   }};

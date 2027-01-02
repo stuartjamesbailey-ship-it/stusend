@@ -2,7 +2,7 @@
 const test = require('node:test'), assert = require('node:assert');
 process.env.OWNER_HASH = require('crypto').createHash('sha256').update('me@example.com').digest('hex'); process.env.GCLOUD_PROJECT = 'test';
 const F = require('./fake-firestore'), G = require('./fake-gemini');
-const TTS = require('../functions/lib/tts'), GT = require('../functions/lib/gemini-tts'), GV = require('../functions/lib/gemini-voices'), SP = require('../functions/lib/speech'), GA = require('../functions/gemini-audio');
+const TTS = require('../functions/lib/tts'), GT = require('../functions/lib/gemini-tts'), GV = require('../functions/lib/gemini-voices'), SP = require('../functions/lib/speech'), GA = require('../functions/gemini-keys');
 const classic = []; TTS.deps.token = async () => 't';
 TTS.deps.fetch = async (url, o) => { classic.push({url, body:o.body && JSON.parse(o.body)}); return url.endsWith('/voices') ? {ok:true, status:200, json:async () => ({voices:[{name:'en-GB-Chirp3-HD-Kore', ssmlGender:'FEMALE'}, {name:'en-GB-Neural2-B', ssmlGender:'MALE'}, {name:'Kore', ssmlGender:'FEMALE'}]})} : {ok:true, status:200, json:async () => ({audioContent:Buffer.alloc(48000).toString('base64'), skus:[]})}; };
 let now = Date.parse('2027-01-02T10:00:00Z'); const slept = []; GT.deps.now = () => now; GT.deps.sleep = async ms => { slept.push(ms / 1000); }; GT.deps.fetch = (...a) => G.fetch(...a); G.now = () => GA.dayOf(now);
@@ -122,7 +122,47 @@ test('the big switch: nothing goes to Google’s Cloud Text-to-Speech while it�
   assert.deepEqual(['cloud:en-GB-Chirp3-HD-Puck', 'cloud:@m.neural', 'cloud:en-GB-Neural2-B', 'phone:x', 'gemini:en-gb-harriet'].map(v => who(v)), ['gemini:Puck', 'gemini:Charon', 'gemini:Kore', 'phone:', 'gemini:en-gb-harriet']);
   await books('set', {bookId:b.id, audio:{voice:'cloud:@m.neural', style:'like a  bedtime story'}}); assert.equal((await audio('script', {bookId:b.id})).files[0].items[0].style, 'like a bedtime story'); await set({classic:true}); c = await audio('count', {bookId:b.id}); assert.ok(c.total.cloud.neural && !c.total.cloud.gemini && !c.total.requests);
   // and an old page that doesn't know about any of this leaves it alone
-  await set({classic:false, gemini:{model:'lite', fallback:true, style:'calm'}}); const old = (await audio('settings')).settings; delete old.classic; delete old.gemini; const kept = (await audio('saveSettings', {settings:old})).settings; assert.deepEqual([kept.classic, kept.gemini], [false, {model:'lite', fallback:true, style:'calm'}]);
+  await set({classic:false, gemini:{model:'lite', fallback:true, style:'calm'}}); const old = (await audio('settings')).settings; delete old.classic; delete old.gemini; const kept = (await audio('saveSettings', {settings:old})).settings; assert.deepEqual([kept.classic, kept.gemini], [false, {model:'lite', fallback:true, textFallback:false, style:'calm'}]);
 });
 
 test('Gemini’s voices: the built-in ones, and the library with its accents', async () => { const v = await audio('geminiVoices'); assert.equal(v.length, 33); assert.deepEqual(v.find(x => x.id === 'en-gb-harriet'), {id:'en-gb-harriet', name:'Harriet', gender:'female', lang:'en-GB', accent:'British', about:'Warm and unhurried'}); assert.equal(v.filter(x => x.id === 'Kore').length, 1); });
+
+test('AI commands: the same rules, with a switch of their own', async () => {
+  const AIKEY = 'free-ai-abcdefghijklmnopq', secret = F.db.doc('stusend/secrets/users/u1'), page = '<p>' + 'Some ordinary words to tidy up. '.repeat(10) + '</p>', who = () => G.asked.splice(0).map(a => [a.key === FREE ? 'free' : a.key === AIKEY ? 'ai' : a.key === PAID ? 'paid' : a.key, a.model].join(' '));
+  const ask = featureId => run('tidy', {html:page, title:'A page', featureId}), text = async () => (await now_()).text, settle = async () => { G.says = null; await audio('geminiKey', {slot:'free', key:FREE}); await audio('toppedUp'); who(); };
+  now = Date.parse('2027-02-01T12:00:00Z'); G.says = null; G.daily = 2; await secret.update({geminiKey:null}); await settle(); await set({classic:true, gemini:{fallback:true}}); slept.length = 0;
+  assert.equal((await audio('settings')).settings.gemini.textFallback, false, 'off to begin with, whatever reading aloud does'); assert.equal((await run('getSettings', {})).hasGeminiKey, true, 'the free key will do'); assert.equal((await run('getSettings', {})).hasAiKey, false);
+  // free first, then a calm stop. It doesn't ask again that day, and the paid key is left alone
+  let r = await ask(); assert.ok(r.html.includes('ordinary words') && r.paid === false); await ask(); assert.deepEqual(who(), ['free gemini-flash-lite-latest', 'free gemini-flash-lite-latest']);
+  await assert.rejects(ask(), /today's Gemini Flash-Lite allowance \(2 a day\).*Nothing has been charged or changed.*8am tomorrow/); assert.deepEqual(who(), ['free gemini-flash-lite-latest']); await assert.rejects(ask(), /allowance \(2 a day\)/); assert.deepEqual(who(), []);
+  // Flash, and reading aloud, have allowances of their own
+  const f = await run('features', {action:'save', name:'Word list', prompt:'List the hard words', placement:'end', model:'flash'}), id = f.id || (await run('features', {action:'list'}))[0].id; r = await ask(id); assert.deepEqual([r.placement, r.paid], ['end', false]); assert.ok((await say()).paid === false); assert.deepEqual((await text()).out, {lite:true, flash:false}); who();
+  // the switch on: the paid key for the rest of the day, by the model's own name, and added up
+  await set({gemini:{fallback:false, textFallback:true}}); const was = (await now_()).paid; r = await ask(); assert.equal(r.paid, true); assert.ok(Math.abs(r.pounds / (await audio('settings')).settings.allowance.rate - (2000 * .3 + 2000 * 2.5) / 1e6) < 1e-9); assert.deepEqual(who(), ['paid gemini-3.5-flash-lite']);
+  let g = await now_(); assert.equal(g.paid.n, was.n + 1); assert.ok(Math.abs(g.paid.pounds - was.pounds - r.pounds) < 1e-9); assert.deepEqual([g.recent[0].title, g.recent[0].paid, g.recent[0].text], ['Tidy: A page', true, true]);
+  await say(); r = await say(); assert.equal(r.stop, 'daily', 'reading aloud still has its own switch'); who();
+  // the same when it's run on the way in, and the page is told
+  r = await run('books', {action:'addPage', bookId:'inbox', text:page.replace(/<.*?>/g, ''), title:'Typed', ai:'tidy'}); assert.equal(r.ai.paid, true); assert.deepEqual(who(), ['paid gemini-3.5-flash-lite']);
+  // free again after midnight in California
+  now = Date.parse('2027-02-02T08:01:00Z'); r = await ask(); assert.equal(r.paid, false); assert.deepEqual(who(), ['free gemini-flash-lite-latest']);
+  // it runs out just now: carries on with the paid key in the same go
+  await ask(); who(); r = await ask(); assert.equal(r.paid, true); assert.deepEqual(who(), ['free gemini-flash-lite-latest', 'paid gemini-3.5-flash-lite']); G.daily = 1000;
+
+  // nothing short of a daily limit reaches the paid key
+  now = Date.parse('2027-02-03T12:00:00Z'); for (const [say, re] of [[G.quota('Minute', true, 15, 33.2), /Wait 34 seconds/], [G.vague, /didn't say which limit/], [G.quota('Day', true, 0, 9), /no free use/], [{status:503, body:{error:{message:'Overloaded'}}}, /Overloaded/], [{status:400, body:{error:{message:'Bad request'}}}, /Bad request/], [{status:403, body:{}}, /didn't accept/]]){
+    G.says = () => say; await assert.rejects(ask(), re); assert.deepEqual(who(), ['free gemini-flash-lite-latest']); } assert.deepEqual([(await text()).out.lite, slept], [false, []]);
+  // trouble with the paid key: once, and not again
+  const paidSays = x => { G.says = ({free}) => free ? G.quota('Day', true, 20, 27) : x; }; paidSays({status:503, body:{error:{message:'Overloaded'}}}); await assert.rejects(ask(), /Overloaded.*hasn’t tried again by itself/); assert.deepEqual(who(), ['free gemini-flash-lite-latest', 'paid gemini-3.5-flash-lite']);
+  paidSays(G.quota('Minute', false, 10, 5)); await assert.rejects(ask(), /paid Gemini key has reached one of Google’s limits too/); assert.deepEqual(who(), ['paid gemini-3.5-flash-lite']);
+  // out of credit: stops for AI commands and reading aloud alike
+  paidSays(G.depleted); await assert.rejects(ask(), /Prepay credit has run out.*topped up/); await assert.rejects(ask(), /Prepay credit has run out/); assert.deepEqual(who(), ['paid gemini-3.5-flash-lite']); await set({gemini:{fallback:true, textFallback:true}}); G.says = ({free}) => free ? G.quota('Day', true, 20, 27) : null; assert.equal((await say()).stop, 'prepay'); assert.deepEqual(who(), ['free gemini-3.8-flash-tts']); await settle();
+
+  // a key just for AI commands has to be free too
+  const save = key => run('saveSettings', {kindleEmail:'', gmailAddress:'', geminiKey:key}); await assert.rejects(save(PAID), /billing switched on.*hasn’t saved/); await assert.rejects(save('billed-ai-abcdefghijklmnop'), /billing switched on/); await assert.rejects(save('wrong-key-abcdefghijklmnop'), /didn’t accept/); await save(AIKEY);
+  await ask(); assert.deepEqual(who(), ['free gemini-flash-lite-latest'], 'the free key comes first'); await audio('geminiKey', {slot:'free', remove:true}); await ask(); assert.deepEqual(who(), ['ai gemini-flash-lite-latest']); assert.equal((await text()).key, 'ai');
+  // one saved before this was checked is looked at before it's used
+  await secret.update({geminiKey:'billed-ai-abcdefghijklmnop', geminiAiChecked:null}); await assert.rejects(ask(), /would charge from the first word/); await assert.rejects(ask(), /would charge/); assert.deepEqual(who(), []); assert.equal((await text()).checked, 'billed');
+  await secret.update({geminiKey:AIKEY, geminiAiChecked:null}); await ask(); assert.deepEqual([who(), (await text()).checked], [['ai gemini-flash-lite-latest'], 'free']); await run('saveSettings', {clearGeminiKey:true}); await assert.rejects(ask(), /Add your free Gemini key/); assert.deepEqual(who(), []);
+  // taking the paid key away turns both switches off, so another one has to be switched on afresh
+  r = await audio('geminiKey', {slot:'paid', remove:true}); assert.deepEqual([r.gemini.fallback, r.gemini.textFallback], [false, false]); await audio('geminiKey', {slot:'paid', key:PAID}); assert.deepEqual([(await now_()).fallback, (await text()).fallback], [false, false]); await audio('geminiKey', {slot:'free', key:FREE});
+});

@@ -597,7 +597,7 @@ details.set>div{padding:0 16px 16px}
       <input type="password" id="s-gem-paid" autocomplete="off" autocapitalize="off"><p class="hint" id="s-gem-paid-s"></p>
       <div class="btns"><button class="btn small" data-gk="paid">Check and save</button><button class="btn small ghost hidden" data-gkx="paid">Remove</button></div>
       <div id="s-gem-msg"></div>
-      <label class="switch" style="margin-top:12px"><span>Use the paid key when today’s free requests run out<small id="s-gem-fb-d"></small></span><input type="checkbox" id="s-gem-fb"><span class="tg"></span></label>
+      <label class="switch" style="margin-top:12px"><span>Read aloud with the paid key when today’s free requests run out<small id="s-gem-fb-d"></small></span><input type="checkbox" id="s-gem-fb"><span class="tg"></span></label>
       <h2 style="margin-top:20px">What Gemini costs</h2><div id="s-gem-cost"></div>
       <div id="s-gem-log"></div>
     </div></details>
@@ -642,21 +642,25 @@ details.set>div{padding:0 16px 16px}
       <button class="btn small ghost" id="s-trash-show">Restore deleted pages</button>
       <div id="s-trash"></div>
     </div></details>
-    <details class="card set"><summary>AI with Gemini</summary><div>
+    <details class="card set" id="set-ai"><summary>AI with Gemini <small id="s-ai-sum"></small></summary><div>
       <p class="hint" style="margin-top:0">Lets you tick <b>✨ Use AI</b> on the Pages tab (or use ✨ Gemini while editing) to run a command on a page before it goes anywhere. It only happens when you choose it; ordinary sending never uses Gemini. The built-in <b>Tidy</b> command strips leftover clutter and mends broken paragraphs without rewriting anything.</p>
+      <div id="s-ai-state"></div>
+      <div id="s-ai-own">
       <label class="f" for="s-gemini">Gemini API key</label>
       <input type="password" id="s-gemini" placeholder="AIza… or AQ.…" autocomplete="off" autocapitalize="off">
       <p class="hint" id="s-gemini-state"></p>
       <ol class="steps hint">
-        <li>Go to <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a>, sign in, and tap <b>Create API key</b>. No card is needed for the free allowance.</li>
-        <li>Paste it above and tap Save.</li>
+        <li>Go to <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a>, sign in, and tap <b>Create API key</b>. Use a project with no billing, so it can’t cost anything.</li>
+        <li>Paste it above and tap <b>Check and save</b>.</li>
         <li>On the free allowance Google may use what you send to improve its products, so only use the button on things you don't mind Google seeing.</li>
       </ol>
       <div class="actions">
-        <button class="btn primary" id="s-gemini-save">Save key</button>
+        <button class="btn primary" id="s-gemini-save">Check and save</button>
         <button class="btn ghost hidden" id="s-gemini-clear">Remove key</button>
       </div>
+      </div>
       <div id="s-gemini-msg"></div>
+      <label class="switch" style="margin-top:12px"><span>Use the paid key when today’s free requests run out<small id="s-ai-fb-d"></small></span><input type="checkbox" id="s-ai-fb"><span class="tg"></span></label>
       <div id="s-feats-wrap">
         <label class="f" style="margin-top:16px">Your AI commands</label>
         <p class="hint" style="margin-top:0">Your own instructions for Gemini. Pick one with “✨ Use AI” on the Pages tab, or from ✨ Gemini while editing. For example, a vocabulary list for French and Italian articles.</p>
@@ -691,7 +695,9 @@ const V = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const [A, Au, Fn] = await Promise.all(['firebase-app', 'firebase-auth', 'firebase-functions'].map(m => import(V + m + '.js')));
 const app = A.initializeApp(FB_CONFIG, 'stusend');
 const auth = Au.getAuth(app), fns = Fn.getFunctions(app, REGION);
-const call = (name, data, timeout = 200000) => Fn.httpsCallable(fns, FN + name, {timeout})(data || {}).then(r => r.data);
+const call = (name, data, timeout = 200000) => Fn.httpsCallable(fns, FN + name, {timeout})(data || {}).then(r => { paidNote(name, r.data); return r.data; });
+// an AI command that had to use the paid key says so, wherever it was run from
+function paidNote(name, r){ const a = r && (name === 'tidy' ? r : r.ai); if (a && a.paid) setTimeout(() => toast(`Today’s free requests have run out, so that used ${costs(a.pounds)} of your Prepay credit.`, {text:'Settings', go:() => openSetting('set-ai')}), 400); }
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;'}[c]));
@@ -1879,6 +1885,7 @@ function geminiLine(t){
     (left == null ? `Free, up to a daily limit Google doesn’t give. You’ve used ${g.used} today.` : `${left} of ${g.limit} free ones are left today.`) + (left != null && left < t.requests ? (g.fallback && !g.stopped ? ' The rest would come from your Prepay credit.' : ' It can carry on tomorrow.') : ''));
 }
 const gbp = n => n > 0 && n < .01 ? '1p' : n < 1 ? `${Math.max(1, Math.round(n * 100))}p` : '£' + n.toFixed(2);
+const costs = n => n < .01 ? 'less than 1p' : 'about ' + gbp(n);
 let countTimer = null, countRun = 0;
 function refreshCount(now){
   clearTimeout(countTimer);
@@ -2224,7 +2231,7 @@ $('s-qtype').onchange = () => { const t = $('s-qtype').value, S = AUDIO.settings
 $('s-type').onchange = () => { AUDIO.settings.type = $('s-type').value; renderAudioSettings(); saveAudioSettings(); };
 /* ---------- the two engines ----------
    Classic Cloud TTS and Gemini API TTS are kept completely apart: different addresses, different keys, different ways of charging. The rules for when the paid
-   key may be used are on the server (gemini-audio.js); this only shows them. */
+   key may be used are on the server (gemini-keys.js); this only shows them. */
 const KEY_HELP = {free:'From a project in <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">AI Studio</a> with <b>no billing</b>. It can’t cost anything: when the day’s requests run out, it stops.', paid:'Only needed if you want to carry on after that. From a <b>different</b> project, on Prepay with auto-reload off. It charges from the first word, with no free requests first.'};
 function renderEngine(){
   const S = AUDIO.settings, g = AUDIO.usage.gemini, off = classicOff(), eng = S.type === 'phone' ? 'phone' : cloudType() === 'gemini' ? 'gemini' : 'classic', put = (el, v) => { if (document.activeElement !== el) el.value = v; };
@@ -2238,20 +2245,48 @@ function renderEngine(){
   for (const [k, has] of [['free', g.hasFree], ['paid', g.hasPaid]]){ $(`s-gem-${k}`).placeholder = has ? '•••• saved (paste to replace)' : 'AIza… or AQ.…'; $(`s-gem-${k}-s`).innerHTML = KEY_HELP[k]; document.querySelector(`[data-gkx="${k}"]`).classList.toggle('hidden', !has); }
   $('s-gem-ai').classList.toggle('hidden', g.hasFree || !g.hasAi);
   $('s-gem-fb').checked = S.gemini.fallback && g.hasPaid; $('s-gem-fb').disabled = !g.hasPaid; $('s-gem-fb').closest('label').classList.toggle('greyed', !g.hasPaid);
-  $('s-gem-fb-d').textContent = g.hasPaid ? `Only once Google says the daily limit has been reached. It goes back to the free key at ${g.when.split(' ')[0]}.` : 'Add a paid key first.';
+  $('s-gem-fb-d').textContent = g.hasPaid ? `Only once Google says the daily limit has been reached. It goes back to the free key at ${g.when.split(' ')[0]}. AI commands have their own switch, under AI with Gemini.` : 'Add a paid key first.';
   const time = s => listenTime(s), left = g.limit ? `${Math.max(0, g.limit - g.used)} of ${g.limit} left` : `${g.used} used`;
   $('s-gem-state').innerHTML = (g.billed ? '<div class="msg err"><b>StuSend has stopped using your free key.</b> Google says its project has billing switched on, so it may have been charging. Replace it below.</div>' : '') +
     (g.stopped ? '<div class="msg err"><b>Your Prepay credit has run out.</b> StuSend won’t use the paid key again until you say you’ve topped it up. Google can be about 10 minutes behind, so the balance may be slightly below zero.<br><button class="btn small" id="s-gem-top" style="margin-top:8px">I’ve topped up</button></div>' : '') +
     (g.hasFree && g.checked === 'unknown' ? '<div class="msg info">StuSend couldn’t confirm that your free key is on the Free tier. Check in AI Studio that its project has no billing.</div>' : '') +
     (g.hasFree ? `<div class="field" style="border-top:0"><span>Free requests today<small>${g.out ? `All used. More at ${esc(g.when)}` : `${g.limit ? '' : 'Google doesn’t say how many you get, so StuSend will learn it the first time they run out. '}Starts again at ${esc(g.when)}`}</small></span><b>${g.out ? 'None left' : left}</b></div>` : '') +
-    (g.paid.n ? `<div class="field"><span>Used from your Prepay credit<small>StuSend’s estimate since ${day(g.paid.since)}: ${plural(g.paid.n, 'request')}, ${time(g.paid.seconds)}</small></span><b>about ${gbp(g.paid.pounds)}</b></div>` : '');
+    (g.paid.n ? `<div class="field"><span>Used from your Prepay credit<small>StuSend’s estimate since ${day(g.paid.since)}: ${plural(g.paid.n, 'request')}${g.paid.seconds ? `, ${time(g.paid.seconds)} of audio` : ''}</small></span><b>${costs(g.paid.pounds)}</b></div>` : '');
   const hour = m => m.out * 25 * 3600 / 1e6 * S.allowance.rate, F = g.models.flash, L = g.models.lite;
   $('s-gem-cost').innerHTML = `<p class="hint" style="margin-top:0">This is nothing like the classic voices. Those count <b>characters</b>, give you some free each <b>month</b>, then charge your card. Gemini’s free key counts <b>requests</b>, gives you some each <b>day</b>, then stops.</p>
     <table class="cmp"><tr><th></th><th>Free key</th><th>Paid key</th></tr><tr><th>Cost</th><td>Nothing, ever</td><td>About ${gbp(hour(F))} an hour of audio with Flash, ${gbp(hour(L))} with Flash-Lite</td></tr><tr><th>Counted by</th><td>Requests a day. StuSend fits up to about six minutes of audio into each</td><td>Length of the audio: $${F.out} or $${L.out} per million tokens, and a second is 25 tokens. The words themselves add very little</td></tr>
     <tr><th>When it runs out</th><td>Stops until ${esc(g.when.split(' ')[0])}</td><td>Stops until you top up. £5 is about ${Math.round(5 / hour(F) * 2) / 2} hours of Flash or ${Math.round(5 / hour(L) * 2) / 2} of Flash-Lite</td></tr><tr><th>Privacy</th><td>Google may use what you send to improve its products</td><td>It doesn’t</td></tr></table>
-    <ul class="steps hint" style="margin-top:10px"><li>The paid key has <b>no free requests of its own</b>. It charges from the first word, which is why StuSend always tries the free key first.</li><li>Google’s cut-off runs about 10 minutes behind, so treat a £5 pot as roughly £5. Anything over comes off your next top-up.</li><li>Keep auto-reload off in AI Studio, or the pot refills itself from your card. Credit runs out after 12 months.</li><li>These are Google’s prices from 1 January 2027, before any tax. The pounds are rough. <a href="https://ai.google.dev/gemini-api/docs/pricing" target="_blank" rel="noopener">Google’s price page</a></li></ul>`;
-  $('s-gem-log').innerHTML = g.recent.length ? `<h2 style="margin-top:20px">What used Gemini</h2><div class="ulog">${g.recent.map(r => `<div class="field"><span>${esc(r.title)}<span class="ps" style="display:block">${whenAt(r.at)}, ${time(r.sec)}${r.paid ? '. <b>From your Prepay credit</b>' : ''}</span></span><b>${plural(r.n, 'request')}</b></div>`).join('')}</div>` : '';
+    <ul class="steps hint" style="margin-top:10px"><li>The paid key has <b>no free requests of its own</b>. It charges from the first word, which is why StuSend always tries the free key first.</li><li><b>AI commands</b> can use it too, if you switch that on under <a href="#" data-aiset>AI with Gemini</a>. They’re charged by the amount of text, not audio. Tidying a 1,000-word page is ${costs(aiCost('lite'))} with Flash-Lite, or ${costs(aiCost('flash'))} with Flash.</li><li>Google’s cut-off runs about 10 minutes behind, so treat a £5 pot as roughly £5. Anything over comes off your next top-up.</li><li>Keep auto-reload off in AI Studio, or the pot refills itself from your card. Credit runs out after 12 months.</li><li>These are Google’s prices from 1 January 2027, before any tax. The pounds are rough. <a href="https://ai.google.dev/gemini-api/docs/pricing" target="_blank" rel="noopener">Google’s price page</a></li></ul>`;
+  $('s-gem-log').innerHTML = g.recent.length ? `<h2 style="margin-top:20px">What used Gemini</h2><div class="ulog">${g.recent.map(r => `<div class="field"><span>${esc(r.title)}<span class="ps" style="display:block">${whenAt(r.at)}, ${r.text ? 'AI command' : time(r.sec)}${r.paid ? '. <b>From your Prepay credit</b>' : ''}</span></span><b>${plural(r.n, 'request')}</b></div>`).join('')}</div>` : '';
+  renderAIKey();
 }
+// a rough guess at what a command on a 1,000-word page costs with the paid key: about 2,500 tokens to read, 2,000 to write, and Flash thinks first
+const aiCost = k => { const p = AUDIO.usage.gemini.text.prices[k]; return (2500 * p.in + (k === 'flash' ? 3500 : 2000) * p.out) / 1e6 * AUDIO.settings.allowance.rate; };
+// AI commands: the key they use, and whether they may go on to the paid one
+let askedFeats = false;
+function renderAIKey(fresh){
+  const s = SETTINGS || {}, g = AUDIO && AUDIO.usage && AUDIO.usage.gemini; if (g){ s.hasGeminiKey = g.hasFree || g.hasAi; s.hasAiKey = g.hasAi; }
+  const shared = g && g.hasFree, paid = !!(g && g.hasPaid), on = paid && AUDIO.settings.gemini.textFallback, t = g && g.text;
+  $('s-ai-sum').textContent = s.hasGeminiKey ? '' : 'needs a key';
+  $('s-ai-own').classList.toggle('hidden', !!shared);
+  $('s-ai-state').innerHTML = (shared ? `<p class="hint">These use the free key you saved under <a href="#" data-engine>Voice engine</a>, so there’s no key to add here.${s.hasAiKey ? ' The separate one you saved here before isn’t used any more. <button class="btn small ghost" id="s-ai-old">Remove it</button>' : ''} On a free key, Google may use what you send to improve its products.</p>` : '') +
+    (!shared && t && t.checked === 'billed' ? '<div class="msg err"><b>StuSend has stopped using this key.</b> Its project has billing switched on, so it may have been charging. Replace it below.</div>' : '') +
+    (t && (t.out.lite || t.out.flash) ? `<div class="msg info">Today’s free ${t.out.lite && t.out.flash ? 'Flash-Lite and Flash' : t.out.lite ? 'Flash-Lite' : 'Flash'} requests have run out. ${on && !g.stopped ? 'Commands are using your paid key until' : 'There’ll be more at'} ${esc(g.when)}.</div>` : '') +
+    (on && g.stopped ? '<div class="msg err"><b>Your Prepay credit has run out.</b> Once you’ve topped it up, say so under <a href="#" data-engine>Voice engine</a>.</div>' : '');
+  $('s-gemini').placeholder = s.hasAiKey ? '•••• saved (paste to replace)' : 'AIza… or AQ.…';
+  $('s-gemini-state').textContent = s.hasAiKey ? 'A key is saved. It is never shown again or sent back to this page.' : '';
+  $('s-gemini-clear').classList.toggle('hidden', !s.hasAiKey);
+  $('s-ai-fb').checked = !!on; $('s-ai-fb').disabled = !paid; $('s-ai-fb').closest('label').classList.toggle('greyed', !paid);
+  $('s-ai-fb-d').textContent = paid ? `Only once Google says the daily limit has been reached. It goes back to the free key at ${g.when.split(' ')[0]}.` : 'Add a paid key first, in Settings under Voice engine.';
+  $('s-feats-wrap').classList.toggle('hidden', !s.hasGeminiKey); $('ed-gemini').classList.toggle('hidden', !s.hasGeminiKey || !PREP || PREP.kind === 'file');
+  if (s.hasGeminiKey && !FEATURES.length && (fresh || !askedFeats)){ askedFeats = true; loadFeatures(); } else renderAIChoices();
+}
+document.addEventListener('click', e => { if (e.target.closest('[data-aiset]')){ e.preventDefault(); openSetting('set-ai'); } });
+$('s-ai-fb').onchange = async () => {
+  const on = $('s-ai-fb').checked, G = AUDIO.settings.gemini;
+  if (on && !await ask({title:'Use your paid key for AI commands?', ok:'Turn it on', html:`<p class="hint" style="margin-top:0">When Google says today’s free requests have run out, AI commands will carry on with your paid key without asking each time, until the free ones start again. A 1,000-word page costs ${costs(aiCost('lite'))} with Flash-Lite, or ${costs(aiCost('flash'))} with Flash, from your Prepay credit.</p><p class="hint">Check that auto-reload is off in AI Studio, so it can’t take more than you’ve put in.</p>`})){ $('s-ai-fb').checked = false; return; }
+  G.textFallback = on; renderAIKey(); try { const r = await call('audio', {action:'saveSettings', settings:AUDIO.settings}); setUsage(r.usage); renderAudioSettings(); } catch(e){ G.textFallback = !on; renderAIKey(); show('s-gemini-msg', 'err', errHtml(e)); }
+};
 document.querySelectorAll('#s-engine button').forEach(b => b.onclick = () => {
   const S = AUDIO.settings; if (b.dataset.eng === 'gemini' && !AUDIO.usage.gemini.hasFree){ show('s-gem-msg', 'info', 'Add your free key first, then you can choose Gemini.'); return $('s-gem-free').focus(); }
   S.type = b.dataset.eng === 'gemini' ? 'gemini' : CLASSIC.includes(keep.get('classic', '')) ? keep.get('classic') : 'hd'; renderAudioSettings(); saveAudioSettings(false, 's-gem-msg');
@@ -2269,7 +2304,7 @@ $('s-gem-style').onchange = () => { AUDIO.settings.gemini.style = $('s-gem-style
 async function gemKey(slot, extra, btn){
   busy(btn, true, extra.remove ? 'Removing…' : 'Checking…'); show('s-gem-msg');
   try {
-    const r = await call('audio', {action:'geminiKey', slot, ...extra}, 120000); setUsage(r.usage); $(`s-gem-${slot}`).value = ''; busy(btn, false); renderAudioSettings(); loadCloudVoices(true);
+    const r = await call('audio', {action:'geminiKey', slot, ...extra}, 120000); if (r.gemini) AUDIO.settings.gemini = r.gemini; setUsage(r.usage); $(`s-gem-${slot}`).value = ''; busy(btn, false); renderAudioSettings(); loadCloudVoices(true);
     show('s-gem-msg', 'ok', extra.remove ? 'Key removed.' : slot === 'paid' ? 'Paid key saved. It won’t be used unless you turn on the switch below.' : r.checked === 'free' ? 'Free key saved. Google confirms it’s on the Free tier, so it can’t be charged.' : 'Free key saved, but StuSend couldn’t confirm that it’s on the Free tier. Check in AI Studio that its project has no billing.');
   } catch(e){ busy(btn, false); show('s-gem-msg', 'err', errHtml(e)); }
 }
@@ -2558,14 +2593,8 @@ function fillSettings(){
   $('s-port').value = s.smtpPort || '';
   $('s-pass-state').textContent = s.hasPassword ? 'A password is saved. It is never shown again or sent back to this page.' : '';
   $('s-gemini').value = '';
-  $('s-gemini').placeholder = s.hasGeminiKey ? '•••• saved (paste to replace)' : 'AIza… or AQ.…';
-  $('s-gemini-state').textContent = s.hasGeminiKey ? 'A key is saved. It is never shown again or sent back to this page.' : '';
-  $('s-gemini-clear').classList.toggle('hidden', !s.hasGeminiKey);
   fillScrapers();
-
-  $('ed-gemini').classList.toggle('hidden', !s.hasGeminiKey || !PREP || PREP.kind === 'file');
-  $('s-feats-wrap').classList.toggle('hidden', !s.hasGeminiKey);
-  if (s.hasGeminiKey && !FEATURES.length) loadFeatures(); else renderAIChoices();
+  renderAIKey(true);
   providerHelp();
   needsSetup();
 }
@@ -2596,8 +2625,8 @@ const settingsNow = () => ({kindleEmail:SETTINGS ? SETTINGS.kindleEmail : $('s-k
 $('s-gemini-save').onclick = async () => {
   const key = $('s-gemini').value.trim();
   if (!key) return show('s-gemini-msg', 'err', 'Paste the key first.');
-  const b = $('s-gemini-save'); busy(b, true, 'Saving…'); show('s-gemini-msg');
-  try { await call('saveSettings', Object.assign(settingsNow(), {geminiKey:key})); SETTINGS = await call('getSettings'); fillSettings(); show('s-gemini-msg', 'ok', 'Saved. “✨ Use AI” now appears on the Pages tab.'); }
+  const b = $('s-gemini-save'); busy(b, true, 'Checking…'); show('s-gemini-msg');
+  try { await call('saveSettings', Object.assign(settingsNow(), {geminiKey:key}), 120000); await aiKeyChanged(); show('s-gemini-msg', 'ok', `Saved. “✨ Use AI” now appears on the Pages tab.${AUDIO && AUDIO.usage.gemini.text.checked === 'unknown' ? ' StuSend couldn’t confirm that it’s on the Free tier, so check in AI Studio that its project has no billing.' : ''}`); }
   catch(e){ show('s-gemini-msg', 'err', esc(errText(e))); }
   busy(b, false);
 };
@@ -2657,10 +2686,12 @@ async function scraperLeft(){
   if (!$('s-scrapers').contains(document.activeElement)) renderScrapers();                              // not while a key's being typed
 }
 $('set-scrape').addEventListener('toggle', () => { if ($('set-scrape').open) scraperLeft(); });
-$('s-gemini-clear').onclick = async () => {
-  try { await call('saveSettings', Object.assign(settingsNow(), {clearGeminiKey:true})); SETTINGS = await call('getSettings'); fillSettings(); show('s-gemini-msg', 'ok', 'Key removed.'); }
+async function aiKeyChanged(){ const [s, u] = await Promise.all([call('getSettings'), AUDIO ? call('audio', {action:'usage'}) : null]); SETTINGS = s; if (u) setUsage(u); fillSettings(); if (AUDIO) renderEngine(); }
+const clearAiKey = async () => {
+  try { await call('saveSettings', Object.assign(settingsNow(), {clearGeminiKey:true})); await aiKeyChanged(); show('s-gemini-msg', 'ok', 'Key removed.'); }
   catch(e){ show('s-gemini-msg', 'err', esc(errText(e))); }
 };
+$('s-gemini-clear').onclick = clearAiKey; $('s-ai-state').addEventListener('click', e => { if (e.target.closest('#s-ai-old')) clearAiKey(); });
 for (const [id, toKindle] of [['s-test', false], ['s-test-k', true]]){
   $(id).onclick = async () => {
     const b = $(id); busy(b, true, toKindle ? 'Sending…' : 'Checking…'); show('s-msg');

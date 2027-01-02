@@ -1,5 +1,5 @@
 /* StuSend: everything to do with listening. Audio books and Quick audio become a script (lib/speech.js), which is read by
-   Google's classic cloud voices (lib/tts.js), by Gemini (gemini-audio.js and lib/gemini-tts.js), both asked for by the website or the Android app, or by the phone's own voices (the Android app).
+   Google's classic cloud voices (lib/tts.js), by Gemini (gemini-keys.js and lib/gemini-tts.js), both asked for by the website or the Android app, or by the phone's own voices (the Android app).
    No audio is ever stored: it goes straight back to whoever asked, and only the number of characters used is written down.      */
 const crypto = require('crypto');
 const X = require('./lib/extract');
@@ -21,8 +21,7 @@ module.exports = ({db, FieldValue, call, onRequest, settingsRef, booksCol, pages
   const allowCol = uid => db.collection(`stusend/data/users/${uid}/allow`);
   const pairCol = () => db.collection('stusend/pair/items');
   const NOW = () => FieldValue.serverTimestamp();
-  const {getBook, fullPages, loadPage, bookOut, bookAudio, ungz, millis, cleanVoice, cleanBoxes, boxesIn, packBoxes, pageRecord, sanitise, geminiKey, secretRef} = helpers;
-  const gem = require('./gemini-audio')({db, FieldValue, secretRef});
+  const {getBook, fullPages, loadPage, bookOut, bookAudio, ungz, millis, cleanVoice, cleanBoxes, boxesIn, packBoxes, pageRecord, sanitise, gem} = helpers;
 
   async function state(uid){
     const s = await settingsRef(uid).get(), st = s.exists ? s.data() : {};
@@ -219,7 +218,7 @@ module.exports = ({db, FieldValue, call, onRequest, settingsRef, booksCol, pages
       t.set(ref, {trying:now}, {merge:true}); return {w};
     });
     if (skip) return WA.out(w);
-    const [{settings}, key] = await Promise.all([state(uid), geminiKey(uid)]), r = await WA.check({was:w, settings, geminiKey:key || (await gem.keysOf(uid)).free, now});
+    const [{settings}, k] = await Promise.all([state(uid), gem.keysOf(uid)]), r = await WA.check({was:w, settings, geminiKey:k.free || k.ai, now});
     await ref.set(r);
     return WA.out(r);
   }
@@ -259,7 +258,11 @@ module.exports = ({db, FieldValue, call, onRequest, settingsRef, booksCol, pages
       }
       case 'voices': return (await state(uid)).settings.classic === false ? [] : TTS.listVoices();
       case 'geminiVoices': return gem.voices(uid);
-      case 'geminiKey': { const r = await gem.saveKey(uid, d); return Object.assign(r, {usage:await usage(uid)}); }
+      case 'geminiKey': {
+        const r = await gem.saveKey(uid, d); let {settings:s} = await state(uid);
+        if (d.slot === 'paid' && d.remove && (s.gemini.fallback || s.gemini.textFallback)){ s = SP.audioSettings(Object.assign({}, s, {gemini:Object.assign({}, s.gemini, {fallback:false, textFallback:false})})); await settingsRef(uid).set({audio:s}, {merge:true}); }   // a new paid key has to be switched on afresh
+        return Object.assign(r, {gemini:s.gemini, usage:await usage(uid)});
+      }
       case 'toppedUp': await gem.toppedUp(uid); return usage(uid);
       case 'usage': return usage(uid);
       case 'google': return figures(db, uid);

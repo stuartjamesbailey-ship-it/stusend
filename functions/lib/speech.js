@@ -33,7 +33,7 @@ const SLOTS = TYPES.flatMap(t => [t + 'F', t + 'M']);                         //
 const NEW_LANG = code => ({code, locale:LANGS[code].locale, speed:1, main:'f', ...Object.fromEntries(SLOTS.map(k => [k, null]))});
 // type: what new audio books start with, and what reads a cloud book when no voice has been chosen
 // classic: whether the classic cloud voices may be used at all. gemini: which model, how it should read, and whether the paid key may be used once the free one runs out
-const GEMINI = g => { g = g || {}; return {model:GT.MODELS[g.model] ? g.model : 'flash', style:String(g.style || '').replace(/\s+/g, ' ').trim().slice(0, 200), fallback:g.fallback === true}; };
+const GEMINI = g => { g = g || {}; return {model:GT.MODELS[g.model] ? g.model : 'flash', style:String(g.style || '').replace(/\s+/g, ' ').trim().slice(0, 200), fallback:g.fallback === true, textFallback:g.textFallback === true}; };      // textFallback: the same for AI commands
 const DEFAULTS = () => ({type:'hd', classic:true, gemini:GEMINI(), languages:['en', 'fr', 'es', 'it'].map(NEW_LANG), quickVoice:null, starred:[], hidden:[], notes:[], pron:[]});
 const MEN = /-(Achird|Algenib|Algieba|Alnilam|Charon|Enceladus|Fenrir|Iapetus|Orus|Puck|Rasalgethi|Sadachbia|Sadaltager|Schedar|Umbriel|Zubenelgenubi)$/;
 function audioSettings(saved){

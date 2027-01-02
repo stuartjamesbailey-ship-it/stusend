@@ -6,7 +6,7 @@
    - How to read is said separately from the words (speech_metadata.style), so it's never read aloud. Two readers can share a request (speech_metadata.speaker).
    - There's no setting for speed, so that goes in the style as well, and none for gaps. The pauses it leaves are found in the recording and swapped for
      the exact gaps asked for (split, below), which also says where each page starts.
-   Keys, what's been used, and when to stop are in gemini-audio.js. */
+   Keys, what's been used, and when to stop are in gemini-keys.js. */
 const {UserError} = require('./extract');
 const TTS = require('./tts');
 const {MODELS, BUILT_IN, WOMEN, TOKENS_A_SECOND, reader} = require('./gemini-voices');
@@ -97,7 +97,7 @@ function request(items){
     generationConfig:{responseModalities:['AUDIO'], speechConfig:two ? {multiSpeakerVoiceConfig:{speakerVoiceConfigs:readers.map(r => ({speaker:label(r), voiceConfig:{prebuiltVoiceConfig:{voiceName:voice(r)}}}))}} : {voiceConfig:{voice:voice(readers[0])}}}
   };
 }
-// → {why:'ok', pcm, tokens:{in, out}}, or what went wrong. It asks once and never tries again by itself: that's decided in gemini-audio.js
+// → {why:'ok', pcm, tokens:{in, out}}, or what went wrong. It asks once and never tries again by itself: that's decided in gemini-keys.js
 async function read(key, model, items, ms){
   const M = MODELS[model]; if (!M) throw new UserError('StuSend doesn’t know that Gemini model.');
   const r = await ask(key, `models/${M.id}:generateContent`, request(items), ms), m = meaning(r);

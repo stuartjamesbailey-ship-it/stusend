@@ -82,13 +82,16 @@ async function prepareFrom(d, uid){
 async function withAI(uid, art, ai){
   if (!ai) return art;
   if (art.kind === 'file') throw new X.UserError(`AI can't work on ${art.format.toUpperCase()} files. Untick “Use AI” to send it as it is.`);
-  const [k, f] = await Promise.all([secretRef(uid).get(), ai === 'tidy' ? null : db.doc(`stusend/data/users/${uid}/features/${String(ai)}`).get()]);
+  const f = ai === 'tidy' ? null : await db.doc(`stusend/data/users/${uid}/features/${String(ai)}`).get();
   if (f && !f.exists) throw new X.UserError('That AI command no longer exists.');
   const feature = f ? f.data() : null;
-  const r = await gemini.tidy(k.exists ? k.data().geminiKey : null, {html:art.html, title:art.title, feature});
+  const r = await runAI(uid, {html:art.html, title:art.title, feature});
   const html = r.placement === 'end' ? art.html + '<hr>' + r.html : r.placement === 'start' ? r.html + '<hr>' + art.html : r.html;
-  return Object.assign({}, art, {html, words:X.countWords(html), ai:{name:feature ? feature.name : 'Tidy', placement:r.placement}});
+  return Object.assign({}, art, {html, words:X.countWords(html), ai:{name:feature ? feature.name : 'Tidy', placement:r.placement, paid:!!r.paid, pounds:r.pounds || 0}});
 }
+// with the free key, or the paid one if that's been allowed: see gemini-keys.js
+const gem = require('./gemini-keys')({db, FieldValue, secretRef});
+async function runAI(uid, args){ const s = await settingsRef(uid).get(); return gem.text(uid, SP.audioSettings(s.exists ? s.data().audio : null), args); }
 
 const strip = r => { const o = Object.assign({}, r); delete o._buf; return o; };
 
@@ -154,7 +157,8 @@ const send = call({memory:'1GiB', timeoutSeconds:540}, async (d, user) => {
   const art = d.prepared ? Object.assign({kind:'html'}, d.prepared, {html:X.sanitise(String(d.prepared.html || ''))}) : await withAI(user.uid, await prepareFrom(d, user.uid), d.ai);
   if (d.title) art.title = String(d.title).trim() || art.title;
   if (d.author != null && art.kind === 'html') art.author = String(d.author).trim() || null;
-  return sendArticle(user.uid, art, {includeImages:d.includeImages, fileData:d.fileName && art.kind === 'file' && !art._buf ? decodeUpload(d).buf : null, source:d.url || d.fileName});
+  const r = await sendArticle(user.uid, art, {includeImages:d.includeImages, fileData:d.fileName && art.kind === 'file' && !art._buf ? decodeUpload(d).buf : null, source:d.url || d.fileName});
+  return !d.prepared && art.ai ? Object.assign(r, {ai:art.ai}) : r;
 });
 
 /* ---------- keys ----------
@@ -359,8 +363,7 @@ async function listPages(uid, bookId){ const q = await pagesCol(uid, bookId).sel
 
 /* ---------- listening: see audio.js ---------- */
 const audio = require('./audio')({db, FieldValue, call, onRequest, settingsRef, booksCol, pagesCol, keysCol, keyHash, isAllowed,
-  helpers:{getBook, fullPages, loadPage, bookOut, bookAudio, ungz, millis, cleanVoice, cleanBoxes, boxesIn, packBoxes, pageRecord, sanitise:X.sanitise,
-    secretRef, geminiKey:async uid => { const k = await secretRef(uid).get(); return (k.exists && k.data().geminiKey) || null; }}});
+  helpers:{getBook, fullPages, loadPage, bookOut, bookAudio, ungz, millis, cleanVoice, cleanBoxes, boxesIn, packBoxes, pageRecord, sanitise:X.sanitise, gem}});
 
 const books = call({memory:'1GiB', timeoutSeconds:540}, async (d, user) => {
   const uid = user.uid;
@@ -432,7 +435,8 @@ const books = call({memory:'1GiB', timeoutSeconds:540}, async (d, user) => {
       const art = d.prepared ? Object.assign({kind:'html'}, d.prepared) : await withAI(uid, await prepareFrom(d, uid), d.ai);
       if (d.title) art.title = String(d.title).trim() || art.title;
       if (d.author != null) art.author = String(d.author).trim() || null;
-      return addPageTo(uid, d.bookId ? {bookId:d.bookId} : {newTitle:d.newTitle, newType:d.newType}, art, {force:!!d.force});
+      const r = await addPageTo(uid, d.bookId ? {bookId:d.bookId} : {newTitle:d.newTitle, newType:d.newType}, art, {force:!!d.force});
+      return !d.prepared && art.ai ? Object.assign(r, {ai:art.ai}) : r;
     }
     case 'sendPage': {
       // send one saved page on its own
@@ -558,14 +562,13 @@ const books = call({memory:'1GiB', timeoutSeconds:540}, async (d, user) => {
 /* ---------- tidy with Gemini: only when the user asks, from the preview ---------- */
 const featuresCol = uid => db.collection(`stusend/data/users/${uid}/features`);
 const tidy = call({memory:'512MiB', timeoutSeconds:300}, async (d, user) => {
-  const k = await secretRef(user.uid).get();
   let feature = null;
   if (d.featureId){
     const f = await featuresCol(user.uid).doc(String(d.featureId)).get();
     if (!f.exists) throw new X.UserError('That AI command no longer exists.');
     feature = f.data();
   }
-  return gemini.tidy(k.exists ? k.data().geminiKey : null, {html:d.html, title:d.title, feature});
+  return runAI(user.uid, {html:d.html, title:d.title, feature});
 });
 
 /* ---------- your own AI features: a name, a line saying what it does, instructions for Gemini, and where the answer goes ---------- */
@@ -593,7 +596,7 @@ const getSettings = call({}, async (d, user) => {
   const [s, k] = await Promise.all([settingsRef(user.uid).get(), secretRef(user.uid).get()]);
   const st = s.exists ? s.data() : {};
   return {kindleEmail:st.kindleEmail || '', gmailAddress:st.gmailAddress || '', defaultImages:st.defaultImages !== false, smtpHost:st.smtpHost || '', smtpPort:st.smtpPort || '', look:st.look || null,
-    hasPassword:k.exists && !!k.data().gmailAppPassword, hasGeminiKey:k.exists && !!k.data().geminiKey, scrapers:((k.exists && k.data().scrapers) || []).map(scraperOut), you:user.email};
+    hasPassword:k.exists && !!k.data().gmailAppPassword, hasGeminiKey:k.exists && !!(k.data().geminiKey || k.data().geminiFreeKey), hasAiKey:k.exists && !!k.data().geminiKey, scrapers:((k.exists && k.data().scrapers) || []).map(scraperOut), you:user.email};
 });
 
 const isEmail = s => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s);
@@ -615,7 +618,7 @@ async function saveScrapers(uid, rows){
   await secretRef(uid).set({scrapers}, {merge:true});
   return {scrapers:scrapers.map(scraperOut), problems};
 }
-const saveSettings = call({}, async (d, user) => {
+const saveSettings = call({timeoutSeconds:120}, async (d, user) => {
   if (d.scrapers) return saveScrapers(user.uid, d.scrapers);
   if (d.look){                                                                 // light, dark or the same as the device
     if (!['light', 'dark', 'auto'].includes(d.look)) throw new X.UserError('Choose light, dark or the same as your device.');
@@ -636,13 +639,8 @@ const saveSettings = call({}, async (d, user) => {
     if (isGmail && pw.length < 12) throw new X.UserError("That app password looks too short. It's 16 letters, shown in four groups.");
     await secretRef(user.uid).set({gmailAppPassword:pw, updatedAt:FieldValue.serverTimestamp()}, {merge:true});
   }
-  if (d.geminiKey){
-    const gk = String(d.geminiKey).trim();
-    // older keys start "AIza", newer ones "AQ." — accept any long run of letters, digits, dots, dashes and underscores
-    if (!/^[\w.-]{20,}$/.test(gk)) throw new X.UserError("That doesn't look like a Gemini API key. Copy it with the copy button next to it in AI Studio, so none of it is cut off.");
-    await secretRef(user.uid).set({geminiKey:gk}, {merge:true});
-  }
-  if (d.clearGeminiKey) await secretRef(user.uid).set({geminiKey:FieldValue.delete()}, {merge:true});
+  if (d.geminiKey) await gem.saveAiKey(user.uid, String(d.geminiKey).trim());
+  if (d.clearGeminiKey) await secretRef(user.uid).set({geminiKey:FieldValue.delete(), geminiAiChecked:FieldValue.delete()}, {merge:true});
   if (d.clearPassword) await secretRef(user.uid).set({gmailAppPassword:FieldValue.delete()}, {merge:true});
   return {ok:true};
 });
