@@ -9,11 +9,18 @@ Turn web articles, pasted text and documents into something to read on a Kindle 
 
 **Books** hold pages, in collapsible chapters if you like. A book is one of two kinds, and can be duplicated as the other.
 - **Text**: sent to the Kindle as one EPUB, with an optional clickable contents page.
-- **Audio**: read by the phone's voices, Google's cloud voices, or a mixture. A voice can be set for the book, a chapter, a page or a sentence; the nearest one that speaks the sentence's language is used, and otherwise that language's default. Next to every voice is its type (phone, natural, neural, WaveNet or studio), with what's left of its free allowance. Paragraphs can be skipped or followed by a gap. Languages are spotted by a small piece of code, not AI. The result is an MP3 with a chapter marker at every page (or one MP3 per chapter), for Pocket Casts or anything else.
+- **Audio**: read by the phone's voices, Google's cloud voices, or a mixture. A voice can be set for the book, a chapter, a page or a sentence; the nearest one that speaks the sentence's language is used, and otherwise that language's default. Next to every voice is its type (phone, natural, neural, WaveNet, studio or Gemini), with what's left free. Paragraphs can be skipped or followed by a gap. Languages are spotted by a small piece of code, not AI. The result is an MP3 with a chapter marker at every page (or one MP3 per chapter), for Pocket Casts or anything else.
 
 **Settings**: Kindle and email, voices and languages (the default type, a male and a female default of every type for each language, star, hide, note, speed), the four free allowances and where to warn and stop, pronunciation, the Android app, things deleted in the last week, Gemini commands, web scrapers.
 
 **StuSend Audio** (`android/`) is a small companion app. Only an app can save audio in the phone's own voices, so the website queues the work and the app does it. Books using phone or mixed voices are made there; cloud-only books are made in the browser. Quick audio is made in whichever fits the type of voice chosen for it in Settings.
+
+**Two engines**, kept completely apart:
+
+- *Classic Cloud TTS* (`lib/tts.js`) talks only to `texttospeech.googleapis.com`, for the voices with monthly free characters. `classicOnly` refuses anything that isn't plainly one of those before it's sent, as Google would also take Gemini voices there and charge for all of it. A switch in Settings stops every call to it, even for the list of voices; anything set to a classic voice is then read by the nearest Gemini one (`live` in `lib/speech.js`) until it's switched on again.
+- *Gemini API TTS* (`lib/gemini-tts.js`, from AI Studio) talks only to `generativelanguage.googleapis.com/v1beta`, over REST, with `gemini-3.8-flash-tts` or `gemini-3.8-flash-lite-tts`. Tone and pace go in `speech_metadata.style` and two readers in `speech_metadata.speaker`, never in the words. Free use is limited by requests a day, so `group` in `lib/gemini-voices.js` puts about six minutes in each, and `split` finds the pauses in the recording to put the right gaps and chapter markers in.
+
+`gemini-audio.js` has the rules about money. The free key (`geminiFreeKey`, from a project without billing) always goes first. The paid one (`geminiPaidKey`, Prepay) is only used if that's switched on in Settings, and only once a 429 names a `PerDay` limit; the free key goes first again after midnight Pacific. A `PerMinute` limit means a short wait, a 429 that gives no reason never counts as daily, and a 402 stops the paid key until you say you've topped up. Other trouble with the paid key isn't retried. When a key is saved it's tried on a model with no free tier, which shows whether its project has billing. `test/gemini.test.js` covers all of this with `test/fake-gemini.js`.
 
 **Changes at Google**: when the website is opened, `lib/watch.js` compares Google's price list, its voices in your languages and its Gemini Flash models with last time, at most once a day. Anything new is shown in a banner until it's closed, and listed in Settings. Something that vanishes has to be missing twice, half a day apart. It's kept in `watch/google` beside the other data. Nothing is changed by itself: new limits and prices wait for a tap. Google doesn't publish Gemini's free limits, so those aren't covered. To see it locally, run `node test/local.js`, open the page, visit `/fake/news`, then reload.
 
@@ -52,6 +59,8 @@ functions/lib/speech.js  page → paragraphs → language and voice for each →
 functions/lib/tts.js     Google Text-to-Speech → MP3
 functions/lib/allowance.js  the four free pots: limits, prices, and when to warn and stop
 functions/lib/prices.js  fetches those limits and prices from Google
+functions/gemini-audio.js  Gemini's two keys: which one, when, and when to stop
+functions/lib/gemini-tts.js  Gemini API TTS → MP3; gemini-voices.js has its models and voices
 functions/lib/watch.js   has Google changed its prices, voices or Gemini models?
 functions/lib/extract.js link / text / file → clean article HTML
 functions/lib/scrape.js  the web scrapers

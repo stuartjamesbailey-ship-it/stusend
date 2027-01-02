@@ -7,11 +7,15 @@
 
    There are five types of voice: the phone's own, and Google's four (natural, studio, neural and WaveNet), which are also its four free
    allowances, so they have the same keys as in lib/allowance.js. Each language has a female and a male default of every type. "cloud:@f.neural"
-   means "the female neural default for whatever language this is"; u instead of f or m means whichever of the two that language usually uses.  */
+   means "the female neural default for whatever language this is"; u instead of f or m means whichever of the two that language usually uses.
+
+   The sixth type, "gemini:Kore" or "gemini:@f", is Gemini API TTS: another engine altogether (lib/gemini-tts.js), whose voices read any language.
+   If the classic cloud voices are switched off in Settings, anything set to one is read by Gemini until they're switched on again (live, below).  */
 const crypto = require('crypto');
 const {JSDOM, VirtualConsole} = require('jsdom');
 const {detectAll} = require('tinyld');
 const AL = require('./allowance');
+const GT = require('./gemini-voices');
 
 // Languages StuSend can offer. `alt` are other accents of the same language.
 const LANGS = {
@@ -24,11 +28,13 @@ const LANGS = {
 };
 const langOf = locale => { const l = String(locale || '').toLowerCase().slice(0, 2); return l === 'nb' ? 'no' : l; };
 
-const CLOUD_TYPES = ['hd', 'studio', 'neural', 'basic'], TYPES = ['phone', ...CLOUD_TYPES];
+const CLOUD_TYPES = ['hd', 'studio', 'neural', 'basic'], TYPES = ['phone', ...CLOUD_TYPES, 'gemini'];
 const SLOTS = TYPES.flatMap(t => [t + 'F', t + 'M']);                         // phoneF, phoneM, hdF, hdM and so on: a language's default voices
 const NEW_LANG = code => ({code, locale:LANGS[code].locale, speed:1, main:'f', ...Object.fromEntries(SLOTS.map(k => [k, null]))});
 // type: what new audio books start with, and what reads a cloud book when no voice has been chosen
-const DEFAULTS = () => ({type:'hd', languages:['en', 'fr', 'es', 'it'].map(NEW_LANG), quickVoice:null, starred:[], hidden:[], notes:[], pron:[]});
+// classic: whether the classic cloud voices may be used at all. gemini: which model, how it should read, and whether the paid key may be used once the free one runs out
+const GEMINI = g => { g = g || {}; return {model:GT.MODELS[g.model] ? g.model : 'flash', style:String(g.style || '').replace(/\s+/g, ' ').trim().slice(0, 200), fallback:g.fallback === true}; };
+const DEFAULTS = () => ({type:'hd', classic:true, gemini:GEMINI(), languages:['en', 'fr', 'es', 'it'].map(NEW_LANG), quickVoice:null, starred:[], hidden:[], notes:[], pron:[]});
 const MEN = /-(Achird|Algenib|Algieba|Alnilam|Charon|Enceladus|Fenrir|Iapetus|Orus|Puck|Rasalgethi|Sadachbia|Sadaltager|Schedar|Umbriel|Zubenelgenubi)$/;
 function audioSettings(saved){
   const d = DEFAULTS(), s = Object.assign(d, saved || {});
@@ -44,6 +50,7 @@ function audioSettings(saved){
     return out;
   });
   if (!TYPES.includes(s.type)) s.type = 'hd';
+  s.classic = s.classic !== false; s.gemini = GEMINI(s.gemini);
   delete s.shown;                                                          // the older cloud voices used to be hidden until you showed them
   if (s.names){ s.notes = [...(s.notes || []), ...s.names.map(n => ({v:n.v, note:n.name}))]; delete s.names; }
   if (saved && !saved.v && !s.languages.some(l => l.code === 'es')) s.languages.push(NEW_LANG('es'));   // Spanish joined the starting list later
@@ -317,10 +324,13 @@ const voiceLang = (ref, phoneVoices) => {
   if (engineOf(ref) === 'phone'){ const v = (phoneVoices || []).find(x => x.name === n); if (v) return langOf(v.locale); }
   return langOf(n);
 };
-const allowed = (source, ref) => source === 'mixed' || engineOf(ref) === source;
+const allowed = (source, ref) => source === 'mixed' || (engineOf(ref) === 'phone') === (source === 'phone');
+// with the classic voices switched off, the nearest Gemini voice reads in place of one. The two have the same names for the natural ones
+const live = (ref, settings) => { if (settings.classic !== false || engineOf(ref) !== 'cloud') return ref; const [, who] = stand(ref), name = nameOf(ref).split('-').pop(); return who ? `gemini:@${who}` : /Chirp3-HD/.test(ref) && GT.BUILT_IN.has(name) ? `gemini:${name}` : 'gemini:@u'; };
+const usualCloud = settings => settings.type === 'gemini' || settings.classic === false ? 'gemini' : CLOUD_TYPES.includes(settings.type) ? settings.type : 'hd';
 // A stand-in for a default voice → [type, 'f'|'m'|'u'], or [] if it's an actual voice. Without a type ("cloud:@m", from before there were types) it's natural
-const STAND = /^(phone|cloud):@([fmu])(?:\.(hd|studio|neural|basic))?$/;
-const stand = ref => { const m = STAND.exec(ref || ''); return m ? [m[1] === 'phone' ? 'phone' : m[3] || 'hd', m[2]] : []; };
+const STAND = /^(phone|cloud|gemini):@([fmu])(?:\.(hd|studio|neural|basic))?$/;
+const stand = ref => { const m = STAND.exec(ref || ''); return m ? [m[1] !== 'cloud' ? m[1] : m[3] || 'hd', m[2]] : []; };
 const NATURAL = {f:'Chirp3-HD-Kore', m:'Chirp3-HD-Charon'};
 /* The actual voice behind a default. If you haven't picked one in Settings: Kore or Charon for natural, and for the other types the first that Google
    has (cloudVoices, from lib/tts.js). Some types don't exist in some languages (there's no Italian studio voice, say), and then a natural one reads it.
@@ -330,6 +340,7 @@ function defaultVoice(L, type, who, cloudVoices){
   const own = L[type + (who === 'm' ? 'M' : 'F')];
   if (own) return own;
   if (type === 'phone') return 'phone:';
+  if (type === 'gemini') return `gemini:${who === 'm' ? 'Charon' : 'Kore'}`;
   if (type !== 'hd'){
     const list = (cloudVoices || []).filter(v => v.locale === L.locale && v.tier === type).sort((a, b) => /Standard/.test(a.name) - /Standard/.test(b.name));
     const v = list.find(x => x.gender === (who === 'm' ? 'male' : 'female')) || list[0];
@@ -339,11 +350,11 @@ function defaultVoice(L, type, who, cloudVoices){
 }
 function resolve({source, levels, mark, lang, settings, phoneVoices, cloudVoices}){
   const L = settings.languages.find(l => l.code === lang) || {code:lang, locale:(LANGS[lang] || LANGS.en).locale, speed:1};
-  const speed = Number(L.speed) || 1, real = ref => { const [type, who] = stand(ref); return type ? defaultVoice(L, type, who, cloudVoices) : ref; };
+  const speed = Number(L.speed) || 1, real = was => { const ref = live(was, settings), [type, who] = stand(ref); return type ? defaultVoice(L, type, who, cloudVoices) : ref; };
   if (mark && mark.voice && allowed(source, mark.voice)) return {voice:real(mark.voice), from:'box', speed, locale:L.locale};
-  for (const [from, ref] of levels) if (ref && allowed(source, ref) && (stand(ref).length || voiceLang(ref, phoneVoices) === lang)) return {voice:real(ref), from, speed, locale:L.locale};
+  for (const [from, ref] of levels) if (ref && allowed(source, ref) && (stand(ref).length || engineOf(ref) === 'gemini' || voiceLang(ref, phoneVoices) === lang)) return {voice:real(ref), from, speed, locale:L.locale};
   // in a mixed book, the phone reads anything you haven't chosen a voice for
-  return {voice:defaultVoice(L, source !== 'cloud' ? 'phone' : CLOUD_TYPES.includes(settings.type) ? settings.type : 'hd', 'u', cloudVoices), from:'default', speed, locale:L.locale};
+  return {voice:defaultVoice(L, source !== 'cloud' ? 'phone' : usualCloud(settings), 'u', cloudVoices), from:'default', speed, locale:L.locale};
 }
 
 /* ---------- words → what's actually said ---------- */
@@ -404,24 +415,29 @@ function readings({boxes, paras}, {gap, settings}){
   return out.filter(x => x.text);
 }
 
-const cloudTier = name => /Chirp/i.test(name) ? 'hd' : /Neural2|Polyglot/i.test(name) ? 'neural' : /Studio/i.test(name) ? 'studio' : 'basic';
-const typeOf = ref => engineOf(ref) === 'phone' ? 'phone' : stand(ref)[0] || cloudTier(nameOf(ref));
+const cloudTier = name => /^gemini:/.test(name) ? 'gemini' : /Chirp/i.test(name) ? 'hd' : /Neural2|Polyglot/i.test(name) ? 'neural' : /Studio/i.test(name) ? 'studio' : 'basic';
+const typeOf = ref => engineOf(ref) !== 'cloud' ? engineOf(ref) : stand(ref)[0] || cloudTier(nameOf(ref));
 function tally(items){
-  const s = {chars:0, phone:0, cloud:{}, cloudChars:0, seconds:0};
+  const s = {chars:0, phone:0, cloud:{}, cloudChars:0, seconds:0, requests:new Set(items.filter(it => it.g != null).map(it => it.g)).size, geminiSeconds:0};      // requests: how many Gemini would need
   for (const it of items){
     const n = it.text.length; s.chars += n; s.seconds += n / CPM * 60 / (it.speed || 1) + (it.gap || 0);
+    if (it.g != null) s.geminiSeconds += n / CPM * 60 / (it.speed || 1);
     if (it.engine === 'cloud'){ const t = cloudTier(it.name); s.cloud[t] = (s.cloud[t] || 0) + n; s.cloudChars += n; } else s.phone += n;
   }
-  s.seconds = Math.round(s.seconds);
+  s.seconds = Math.round(s.seconds); s.geminiSeconds = Math.round(s.geminiSeconds);
   return s;
 }
 
+// neighbouring pieces that go the same way: to the phone, to the classic voices or to Gemini
+const wayOf = it => it.engine === 'phone' ? 'phone' : cloudTier(it.name) === 'gemini' ? 'gemini' : 'classic';
+function runsOf(items){ const out = []; for (const it of items){ const last = out.at(-1); if (last && wayOf(last[0]) === wayOf(it)) last.push(it); else out.push([it]); } return out; }
 // quick: 'phone' or 'cloud', for Quick audio: one page, all in English, in the voice chosen for that
 function buildScript(book, pages, settings, {phoneVoices, cloudVoices, quick} = {}){
   const a = book.audio || {}, source = quick || a.source || 'phone', gap = a.gap != null ? Number(a.gap) : .6, titles = a.titles !== false;
   const chapters = [{id:null, title:null}, ...(book.chapters || [])];
   const known = new Set(chapters.map(c => c.id));
-  const item = (r, text, g, extra) => Object.assign({engine:engineOf(r.voice), name:nameOf(r.voice), locale:r.locale, lang:r.lang, speed:r.speed, text, gap:g}, extra);
+  // a Gemini voice counts as a cloud one here, as the same places ask for it. It keeps its name, "gemini:Kore", which is how the server knows to send it the other way
+  const gem = settings.gemini || GEMINI(), item = (r, text, g, extra) => { const e = engineOf(r.voice); return Object.assign({engine:e === 'phone' ? 'phone' : 'cloud', name:e === 'gemini' ? r.voice : nameOf(r.voice), locale:r.locale, lang:r.lang, speed:r.speed, text, gap:g}, e === 'gemini' && {style:GT.styleOf(a.style || gem.style, r.speed), model:gem.model}, extra); };
   const parts = [], perPage = {}, perChapter = {};
   for (const c of chapters){
     const mine = pages.filter(p => (p.chapterId && known.has(p.chapterId) ? p.chapterId : null) === c.id);
@@ -455,6 +471,8 @@ function buildScript(book, pages, settings, {phoneVoices, cloudVoices, quick} = 
     }
     files = [f];
   }
+  // which Gemini request each piece goes in. The phone asks for less at a time
+  let g0 = 0; for (const f of files) for (const run of runsOf(f.items)) if (run[0].model){ const got = GT.group(run.map(it => Object.assign({}, it, {name:nameOf(it.name)})), source === 'cloud' ? {} : {max:2500, most:20}); got.forEach((x, i) => { run[i].g = g0 + x.g; }); g0 += got.at(-1).g + 1; }
   return {title:book.title, source, files, total:tally(files.flatMap(f => f.items)), pages:perPage, chapters:perChapter};
 }
 
@@ -518,4 +536,4 @@ function splitText(text, max = 2200, maxSentence = 700){
   return out;
 }
 
-module.exports = {LANGS, TYPES, SLOTS, langOf, DEFAULTS, audioSettings, paragraphs, sentences, pageBoxes, saveBoxes, reBox, hash, detect, engineOf, nameOf, voiceLang, typeOf, resolve, pronounce, readPage, buildScript, transcript, splitText, cloudTier, tally};
+module.exports = {LANGS, TYPES, SLOTS, langOf, DEFAULTS, audioSettings, paragraphs, sentences, pageBoxes, saveBoxes, reBox, hash, detect, engineOf, nameOf, voiceLang, typeOf, runsOf, resolve, pronounce, readPage, buildScript, transcript, splitText, cloudTier, tally};

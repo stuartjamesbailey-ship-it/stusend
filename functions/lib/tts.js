@@ -18,7 +18,16 @@ const deps = {                                                            // swa
   token:async () => { auth = auth || new GoogleAuth({scopes:['https://www.googleapis.com/auth/cloud-platform']}); return auth.getAccessToken(); },
   fetch:(...a) => fetch(...a)
 };
+/* Only the classic voices, with their monthly free characters, may be asked for here. Google will also take Gemini voices and models at this address, but
+   charges for every word of those, with nothing free. So anything that isn't plainly a classic voice is refused before it leaves. Gemini voices have a
+   way of their own, in lib/gemini-tts.js, which never comes through here. */
+const CLASSIC = /^[a-z]{2,3}-[A-Z]{2}-(Chirp3-HD|Studio|Neural2|Polyglot|Wavenet|Standard)-\w+$/;
+function classicOnly(body){
+  const {input, ...rest} = body, v = body.voice || {};
+  if (!CLASSIC.test(v.name || '') || /gemini|"model/i.test(JSON.stringify(rest))) throw new UserError('That isn’t one of Google’s classic cloud voices, so StuSend stopped it: it could have been charged for.');
+}
 async function google(path, body, tries = 3){
+  if (body) classicOnly(body);
   for (let n = 1; ; n++){
     const r = await deps.fetch(API + path, {method:body ? 'POST' : 'GET', headers:{Authorization:`Bearer ${await deps.token()}`, 'Content-Type':'application/json'}, body:body ? JSON.stringify(body) : undefined});
     const j = await r.json().catch(() => ({}));
@@ -115,4 +124,14 @@ async function readAloud(items, onRead){
   return {mp3, starts, ms:Math.floor(mp3.length / FRAME_BYTES) * FRAME_MS};
 }
 
-module.exports = {sampleUrl, monthKey, listVoices, voiceList, readAloud, wavSamples, deps, RATE, FRAME_BYTES, FRAME_MS, FRAME_SAMPLES};
+// Several recordings, with a gap after each, into one MP3 → {mp3, starts, ms}. Used by lib/gemini-tts.js, so what it makes can be joined to the rest
+async function join(list){
+  const enc = await encoder(), starts = []; let samples = 0;
+  for (const {pcm, gap} of list){
+    starts.push(Math.round(samples / RATE * 1000)); samples += pcm.length; enc.add(pcm);
+    const g = Math.round(Math.min(60, Math.max(0, Number(gap) || 0)) * RATE); if (g){ samples += g; enc.add(new Int16Array(g)); }
+  }
+  const mp3 = enc.end(); return {mp3, starts, ms:Math.floor(mp3.length / FRAME_BYTES) * FRAME_MS};
+}
+
+module.exports = {join, CLASSIC, sampleUrl, monthKey, listVoices, voiceList, readAloud, wavSamples, deps, RATE, FRAME_BYTES, FRAME_MS, FRAME_SAMPLES};

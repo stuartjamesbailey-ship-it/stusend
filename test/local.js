@@ -21,6 +21,8 @@ TTS.deps.fetch = async (url, o) => {
   const b = JSON.parse(o.body); global.asked.push(b); await new Promise(ok => setTimeout(ok, Number(process.env.SLOW) || 60));
   return {ok:true, json:async () => ({audioContent:wav(b.input.text.length / 15, 140 + b.voice.name.length * 4).toString('base64')})};
 };
+// Gemini: free keys have "free" in them and paid ones "billed". /fake/gemini?daily=2 sets how many free requests a day, ?says=minute (once), daily or depleted
+const GM = require('./fake-gemini'), GT = require('../functions/lib/gemini-tts'); GT.deps.fetch = async (...a) => { await new Promise(ok => setTimeout(ok, Number(process.env.SLOW) || 60)); return GM.fetch(...a); }; let once = 0;
 const {stusend:S} = require('../functions/index.js');
 const auth = {uid:'u1', token:{email:'me@example.com', email_verified:true}};
 const run = (fn, data) => S[fn].run({data, auth});
@@ -54,6 +56,8 @@ const server = http.createServer((req, res) => {
       const ref = F.db.doc('stusend/data/users/u1/watch/google'), s = await ref.get(); if (s.exists) await ref.update({next:0});
       PL.skus = Object.assign({}, PL.skus, {'F977-2280-6F1B':['Count of characters for Chirp3-HD voices', 5e5, 32.5], 'AAAA-BBBB-CCCC':['Count of characters for Chirp 4 HD voices', 1e6, 40]}); global.extraVoices = ['it-IT-Studio-A', 'en-GB-Chirp4-HD-Kore', 'en-GB-Neural2-D', 'en-GB-Neural2-F']; return res.end();
     }
+    if (u.pathname === '/fake/gemini'){ const q = u.searchParams; if (q.get('daily')) GM.daily = Number(q.get('daily')); const w = q.get('says'); once = 1; GM.says = !w ? null : ({free}) => w === 'minute' ? once-- > 0 && GM.quota('Minute', true, 3, 2) : w === 'daily' ? free && GM.quota('Day', true, 10, 27) : w === 'depleted' ? (free ? GM.quota('Day', true, 10, 27) : GM.depleted) : null; return res.end(JSON.stringify(GM.asked.map(a => [/free/.test(a.key) ? 'free' : 'paid', a.model, a.body]))); }
+    if (u.pathname === '/fake/asked') return res.end(JSON.stringify(global.asked));
     if (u.pathname === '/fake/prices'){ PL.state = u.search.slice(1); return res.end(); }                        // Google's price list: ok, off or down
     if (u.pathname.startsWith('/fake/')){ res.setHeader('Content-Type', 'text/javascript'); return res.end(FAKE[u.pathname.slice(6)] || ''); }
     // a newer version of the Android app, for trying its own update button (android/try.sh)

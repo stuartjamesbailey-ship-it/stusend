@@ -328,7 +328,7 @@ async function trashPage(uid, bookId, pref, data){
 }
 
 const cleanId = s => String(s || '').replace(/[^\w-]/g, '').slice(0, 24);
-const cleanVoice = v => v && /^(phone:@[fmu]|cloud:@[fmu](\.(hd|studio|neural|basic))?|(phone|cloud):[\w#.\- ()]{0,120})$/.test(String(v)) ? String(v) : null;
+const cleanVoice = v => v && /^((phone|gemini):@[fmu]|cloud:@[fmu](\.(hd|studio|neural|basic))?|(phone|cloud):[\w#.\- ()]{0,120}|gemini:[\w.-]{2,100})$/.test(String(v)) ? String(v) : null;
 const cleanChapters = list => (Array.isArray(list) ? list : []).slice(0, 200).map(c => ({id:cleanId(c.id), title:String(c.title || '').trim().slice(0, 200) || 'Chapter', voice:cleanVoice(c.voice)})).filter(c => c.id);
 
 const cleanBoxes = list => (Array.isArray(list) ? list : []).slice(0, 20000).map(b => {
@@ -347,6 +347,7 @@ function cleanAudio(a, n){
   if (n.gap != null) a.gap = Math.min(30, Math.max(0, Number(n.gap) || 0));
   if (n.titles != null) a.titles = !!n.titles;
   if (n.split != null) a.split = !!n.split;
+  if (n.style !== undefined) a.style = String(n.style || '').replace(/\s+/g, ' ').trim().slice(0, 200) || null;       // how Gemini should read this book
   return a;
 }
 
@@ -359,7 +360,7 @@ async function listPages(uid, bookId){ const q = await pagesCol(uid, bookId).sel
 /* ---------- listening: see audio.js ---------- */
 const audio = require('./audio')({db, FieldValue, call, onRequest, settingsRef, booksCol, pagesCol, keysCol, keyHash, isAllowed,
   helpers:{getBook, fullPages, loadPage, bookOut, bookAudio, ungz, millis, cleanVoice, cleanBoxes, boxesIn, packBoxes, pageRecord, sanitise:X.sanitise,
-    geminiKey:async uid => { const k = await secretRef(uid).get(); return (k.exists && k.data().geminiKey) || null; }}});
+    secretRef, geminiKey:async uid => { const k = await secretRef(uid).get(); return (k.exists && k.data().geminiKey) || null; }}});
 
 const books = call({memory:'1GiB', timeoutSeconds:540}, async (d, user) => {
   const uid = user.uid;

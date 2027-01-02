@@ -1,5 +1,5 @@
 /* StuSend: everything to do with listening. Audio books and Quick audio become a script (lib/speech.js), which is read by
-   Google's cloud voices (lib/tts.js, asked for by the website or the Android app) or by the phone's own voices (the Android app).
+   Google's classic cloud voices (lib/tts.js), by Gemini (gemini-audio.js and lib/gemini-tts.js), both asked for by the website or the Android app, or by the phone's own voices (the Android app).
    No audio is ever stored: it goes straight back to whoever asked, and only the number of characters used is written down.      */
 const crypto = require('crypto');
 const X = require('./lib/extract');
@@ -8,6 +8,7 @@ const TTS = require('./lib/tts');
 const AL = require('./lib/allowance');
 const PR = require('./lib/prices');
 const WA = require('./lib/watch');
+const GV = require('./lib/gemini-voices');
 const {figures} = require('./lib/google-figures');
 
 const CODE_LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -20,27 +21,30 @@ module.exports = ({db, FieldValue, call, onRequest, settingsRef, booksCol, pages
   const allowCol = uid => db.collection(`stusend/data/users/${uid}/allow`);
   const pairCol = () => db.collection('stusend/pair/items');
   const NOW = () => FieldValue.serverTimestamp();
-  const {getBook, fullPages, loadPage, bookOut, bookAudio, ungz, millis, cleanVoice, cleanBoxes, boxesIn, packBoxes, pageRecord, sanitise, geminiKey} = helpers;
+  const {getBook, fullPages, loadPage, bookOut, bookAudio, ungz, millis, cleanVoice, cleanBoxes, boxesIn, packBoxes, pageRecord, sanitise, geminiKey, secretRef} = helpers;
+  const gem = require('./gemini-audio')({db, FieldValue, secretRef});
 
   async function state(uid){
     const s = await settingsRef(uid).get(), st = s.exists ? s.data() : {};
     const phoneApp = st.phoneApp || null;
     return {settings:SP.audioSettings(st.audio), phoneApp, phoneVoices:(phoneApp && phoneApp.voices) || []};
   }
-  // Google's list of voices, for the types whose defaults come from it. It's kept for 12 hours; books the phone reads don't need it
-  const cloudList = source => source === 'phone' ? [] : TTS.listVoices().catch(() => []);
+  /* Google's list of classic voices, for the types whose defaults come from it. It's kept for 12 hours; books the phone reads don't need it. With the
+     classic voices switched off, nothing at all is asked of Google's Text-to-Speech, not even this */
+  const cloudList = (source, settings) => source === 'phone' || settings.classic === false ? [] : TTS.listVoices().catch(() => []);
   // this month's count: how each of the four pots stands, what's been spent past them, and what used it
   async function usage(uid, settings){
-    const [s, al] = await Promise.all([usageRef(uid).get(), settings ? settings.allowance : state(uid).then(x => x.settings.allowance)]), u = s.exists ? s.data() : {};
+    settings = settings || (await state(uid)).settings;
+    const al = settings.allowance, [s, gemini] = await Promise.all([usageRef(uid).get(), gem.standing(uid, settings)]), u = s.exists ? s.data() : {};
     return {month:TTS.monthKey(), pots:AL.standing(u, al), warn:al.warn, stop:al.stop, used:Object.fromEntries(AL.KEYS.map(k => [k, u[k] || 0])), spent:AL.cost(u, al), samples:u.samples || 0, books:u.books || 0,
-      changed:(s.exists && millis(s.updateTime)) || null, recent:u.recent || []};              // changed: when the count last moved, from the database's own record
+      changed:(s.exists && millis(s.updateTime)) || null, recent:u.recent || [], classic:settings.classic, gemini};              // changed: when the count last moved, from the database's own record
   }
 
   /* ---------- scripts ---------- */
   const asPage = doc => { const x = doc.data(); return {id:doc.id, title:x.title, lang:x.lang, chapterId:x.chapterId || null, audio:x.audio || {}, html:ungz(x.htmlGz), boxes:boxesIn(x)}; };
   async function bookScript(uid, bookId){
     const {snap} = await getBook(uid, bookId), st = await state(uid), b = snap.data();
-    const [full, cloudVoices] = await Promise.all([fullPages(uid, snap), cloudList(bookAudio(b.audio).source)]), pages = full.map(asPage);
+    const [full, cloudVoices] = await Promise.all([fullPages(uid, snap), cloudList(bookAudio(b.audio).source, st.settings)]), pages = full.map(asPage);
     return {book:b, script:SP.buildScript({title:b.title, audio:bookAudio(b.audio), chapters:b.chapters || []}, pages, st.settings, {phoneVoices:st.phoneVoices, cloudVoices})};
   }
   const revOf = page => SP.hash(page.html + JSON.stringify(page.boxes || (page.audio || {}).marks || ''));
@@ -49,7 +53,7 @@ module.exports = ({db, FieldValue, call, onRequest, settingsRef, booksCol, pages
     const {pref, data} = await loadPage(uid, snap.id, pageId);
     const b = snap.data(), a = bookAudio(b.audio), page = Object.assign(asPage(await pref.get()), {title:data.title});
     const chapter = (b.chapters || []).find(c => c.id === data.chapterId);
-    const r = SP.readPage(page, {source:a.source, bookVoice:a.voice, chapterVoice:chapter && chapter.voice, settings:st.settings, phoneVoices:st.phoneVoices, cloudVoices:await cloudList(a.source)});
+    const r = SP.readPage(page, {source:a.source, bookVoice:a.voice, chapterVoice:chapter && chapter.voice, settings:st.settings, phoneVoices:st.phoneVoices, cloudVoices:await cloudList(a.source, st.settings)});
     return {id:pref.id, rev:revOf(page), title:data.title, voice:page.audio.voice || null, lang:page.audio.lang || null, source:a.source, gap:a.gap, chapterVoice:(chapter && chapter.voice) || null, bookVoice:a.voice || null,
       boxes:r.boxes.map(({text, from_, to_, locale, ...x}) => x)};
   }
@@ -78,8 +82,28 @@ module.exports = ({db, FieldValue, call, onRequest, settingsRef, booksCol, pages
     return `That would take ${names} past ${al.stop}% of this month’s free characters, where StuSend is set to stop. Make it again on the website and it will ask whether to allow this one job.`;
   }
 
-  /* ---------- the cloud voices, with the allowance checked first ---------- */
-  async function speak(uid, list, {allow, sample, title, from} = {}){
+  /* ---------- reading aloud ----------
+     Classic voices and Gemini's go their own ways, and never through each other's. Most requests are all one or the other; the phone can send a few
+     pieces that change partway, and those are read in turn and joined up. */
+  async function speak(uid, list, o = {}){
+    const items = (Array.isArray(list) ? list : []).slice(0, 60).map(it => Object.assign({}, it, {engine:'cloud', name:String(it.name || ''), text:String(it.text || '').trim()})).filter(it => it.text);
+    if (!items.some(it => SP.cloudTier(it.name) === 'gemini')) return classic(uid, list, o);
+    const {settings} = await state(uid), got = [];
+    for (const run of SP.runsOf(items)){
+      if (SP.cloudTier(run[0].name) !== 'gemini'){ got.push(await classic(uid, run, o)); continue; }
+      const mine = run.map(it => { const name = SP.nameOf(it.name), speed = Number(it.speed) || 1; if (!/^[\w.-]{2,100}$/.test(name)) throw new X.UserError('StuSend doesn’t know that voice.');
+        return {name, text:it.text, speed, gap:Number(it.gap) || 0, model:it.model, style:String(it.style ?? GV.styleOf(o.style || settings.gemini.style, speed)).slice(0, 300)}; });
+      const shared = GV.group(mine, o.patient ? {max:2500, most:20} : {}), sets = [...new Set(shared.map(x => x.g))].map(g => shared.filter(x => x.g === g));
+      if (sets.length > 1 && !o.patient) throw new X.UserError('That’s more than one Gemini request at a time.');        // each one is kept as it's made, so none is ever paid for twice
+      for (const set of sets){ const r = await gem.speak(uid, set, Object.assign({settings}, o)); if (!r.mp3){ if (o.patient) throw new X.UserError(r.message); return r; } got.push(r); }
+    }
+    if (got.length === 1) return got[0];
+    let ms = 0; const starts = got.flatMap(r => { const s = r.starts.map(x => x + ms); ms += r.ms; return s; });
+    return {mp3:Buffer.concat(got.map(r => r.mp3)), starts, ms, paid:got.some(r => r.paid)};
+  }
+  const switchedOff = 'The classic cloud voices are switched off in Settings, under Voice engine, so StuSend hasn’t asked for any.';
+  /* ---------- the classic voices, with the allowance checked first ---------- */
+  async function classic(uid, list, {allow, sample, title, from} = {}){
     const items = (Array.isArray(list) ? list : []).slice(0, 60).map(it => ({name:String(it.name || ''), text:String(it.text || '').trim(), speed:Number(it.speed) || 1, gap:Number(it.gap) || 0})).filter(it => it.text);
     if (!items.length) throw new X.UserError('There was nothing to read.');
     if (items.reduce((a, it) => a + it.text.length, 0) > 12000 && items.length > 1) throw new X.UserError('That’s too much to read in one go.');
@@ -90,7 +114,8 @@ module.exports = ({db, FieldValue, call, onRequest, settingsRef, booksCol, pages
       add[t] = (add[t] || 0) + it.text.length;
     }
     from = from || 'website';
-    const al = (await state(uid)).settings.allowance, gref = allow ? allowCol(uid).doc(String(allow)) : null, ref = usageRef(uid), what = sample ? 'samples' : 'books';        // so Settings can say what used it
+    const set = (await state(uid)).settings; if (set.classic === false) throw new X.UserError(switchedOff);
+    const al = set.allowance, gref = allow ? allowCol(uid).doc(String(allow)) : null, ref = usageRef(uid), what = sample ? 'samples' : 'books';        // so Settings can say what used it
     const chars = o => Object.values(o).reduce((a, n) => a + n, 0);
     // count it before asking Google, so two devices at once can't slip past the limit between them
     await db.runTransaction(async t => {
@@ -160,7 +185,7 @@ module.exports = ({db, FieldValue, call, onRequest, settingsRef, booksCol, pages
      the website. A job already in the queue stays with the phone, even if that choice has changed since. */
   const quickSource = settings => settings.quickVoice && SP.typeOf(settings.quickVoice) !== 'phone' ? 'cloud' : 'phone';
   async function quickScript(uid, bookId, pageId, source){
-    const st = await state(uid), [{pref, data}, cloudVoices] = await Promise.all([loadPage(uid, bookId, pageId), cloudList(source)]);
+    const st = await state(uid), [{pref, data}, cloudVoices] = await Promise.all([loadPage(uid, bookId, pageId), cloudList(source, st.settings)]);
     const page = {id:pref.id, title:data.title, lang:'en', audio:{}, html:ungz(data.htmlGz)};
     return SP.buildScript({title:data.title, audio:{}}, [page], st.settings, {phoneVoices:st.phoneVoices, cloudVoices, quick:source});
   }
@@ -194,7 +219,7 @@ module.exports = ({db, FieldValue, call, onRequest, settingsRef, booksCol, pages
       t.set(ref, {trying:now}, {merge:true}); return {w};
     });
     if (skip) return WA.out(w);
-    const [{settings}, key] = await Promise.all([state(uid), geminiKey(uid)]), r = await WA.check({was:w, settings, geminiKey:key, now});
+    const [{settings}, key] = await Promise.all([state(uid), geminiKey(uid)]), r = await WA.check({was:w, settings, geminiKey:key || (await gem.keysOf(uid)).free, now});
     await ref.set(r);
     return WA.out(r);
   }
@@ -214,13 +239,13 @@ module.exports = ({db, FieldValue, call, onRequest, settingsRef, booksCol, pages
       langs.push({code:l.code, locale:[L.locale, ...L.alt].includes(l.locale) ? l.locale : L.locale, speed:ref01(l.speed, .5, 2, 1), main:l.main === 'm' ? 'm' : 'f',
         ...Object.fromEntries(SP.SLOTS.map(k => { const v = cleanVoice(l[k]); return [k, v && !v.includes('@') && SP.typeOf(v) === k.slice(0, -1) ? v : null]; }))});
     }
-    return {v:4, type:SP.TYPES.includes(d.type) ? d.type : 'hd', languages:langs, quickVoice:cleanVoice(d.quickVoice), starred:refs(d.starred), hidden:refs(d.hidden),
+    return {v:4, type:SP.TYPES.includes(d.type) ? d.type : 'hd', classic:d.classic, gemini:d.gemini, languages:langs, quickVoice:cleanVoice(d.quickVoice), starred:refs(d.starred), hidden:refs(d.hidden),
       notes:(Array.isArray(d.notes) ? d.notes : []).slice(0, 300).map(n => ({v:cleanVoice(n && n.v), note:String(n && n.note || '').trim().slice(0, 60)})).filter(n => n.v && n.note), allowance:AL.clean(d.allowance),
       pron:(Array.isArray(d.pron) ? d.pron : []).slice(0, 300).map(p => ({from:String(p.from || '').trim().slice(0, 80), to:String(p.to || '').trim().slice(0, 120), lang:SP.LANGS[p.lang] ? p.lang : null})).filter(p => p.from && p.to)};
   }
   const appOut = a => a ? {device:a.device || 'Your phone', version:a.version || null, seenAt:millis(a.seenAt), voices:(a.voices || []).length} : null;
 
-  const audio = call({memory:'1GiB', timeoutSeconds:300}, async (d, user) => {
+  const audio = call({memory:'1GiB', timeoutSeconds:540}, async (d, user) => {
     const uid = user.uid;
     switch (d.action){
       case 'settings': {
@@ -228,11 +253,14 @@ module.exports = ({db, FieldValue, call, onRequest, settingsRef, booksCol, pages
         return {settings:st.settings, phoneVoices:st.phoneVoices, app:appOut(st.phoneApp), appSettings:await appSettings(uid), usage:u, langs:SP.LANGS};
       }
       case 'saveSettings': {
-        const was = (await state(uid)).settings, s = SP.audioSettings(cleanSettings(Object.assign({allowance:was.allowance}, d.settings)));
+        const was = (await state(uid)).settings, s = SP.audioSettings(cleanSettings(Object.assign({allowance:was.allowance, classic:was.classic, gemini:was.gemini}, d.settings)));
         await settingsRef(uid).set({audio:s}, {merge:true});
         return {settings:s, usage:await usage(uid, s)};
       }
-      case 'voices': return TTS.listVoices();
+      case 'voices': return (await state(uid)).settings.classic === false ? [] : TTS.listVoices();
+      case 'geminiVoices': return gem.voices(uid);
+      case 'geminiKey': { const r = await gem.saveKey(uid, d); return Object.assign(r, {usage:await usage(uid)}); }
+      case 'toppedUp': await gem.toppedUp(uid); return usage(uid);
       case 'usage': return usage(uid);
       case 'google': return figures(db, uid);
       case 'prices': return PR.check();
@@ -272,7 +300,7 @@ module.exports = ({db, FieldValue, call, onRequest, settingsRef, booksCol, pages
         if (upd.words != null && upd.words !== data.words) await snap.ref.update({words:FieldValue.increment(upd.words - (data.words || 0)), updatedAt:NOW()});
         return onePage(uid, d.bookId, d.pageId);
       }
-      case 'speak': { const r = await speak(uid, d.items, {allow:d.allow, sample:!!d.sample, title:d.title}); return {mp3:r.mp3.toString('base64'), starts:r.starts, ms:r.ms}; }
+      case 'speak': { const r = await speak(uid, d.items, {allow:d.allow, sample:!!d.sample, title:d.title}); return !r.mp3 ? r : {paid:!!r.paid, mp3:r.mp3.toString('base64'), starts:r.starts, ms:r.ms}; }
       case 'made': {
         if (d.pageId){ await pagesCol(uid, 'inbox').doc(String(d.pageId)).update({madeAt:NOW()}).catch(() => {}); await allowDone(uid, d.allow); return {ok:true}; }
         const {ref} = await getBook(uid, d.bookId); await ref.update({lastMadeAt:NOW()}); await allowDone(uid, d.allow); return bookOut(await ref.get());
@@ -305,7 +333,7 @@ module.exports = ({db, FieldValue, call, onRequest, settingsRef, booksCol, pages
   }
 
   /* ---------- what the Android app talks to: POST /api/app with its own key ---------- */
-  const app = onRequest({memory:'1GiB', timeoutSeconds:120}, async (req, res) => {
+  const app = onRequest({memory:'1GiB', timeoutSeconds:180}, async (req, res) => {
     res.set('Cache-Control', 'no-store');
     const fail = (code, message, extra) => res.status(code).json(Object.assign({error:message}, extra));
     if (req.method !== 'POST') return fail(405, 'This is for the StuSend Android app.');
@@ -343,7 +371,8 @@ module.exports = ({db, FieldValue, call, onRequest, settingsRef, booksCol, pages
         case 'script': return res.json(await jobScript(uid, d.id));
         case 'speak': {
           const j = await jobsCol(uid).doc(String(d.id)).get();
-          const r = await speak(uid, d.items, {allow:j.exists ? j.data().allow : null, title:j.exists ? j.data().title : null, from:'phone'});
+          const b = j.exists && j.data().kind === 'book' ? await booksCol(uid).doc(j.data().bookId).get() : null;
+          const r = await speak(uid, d.items, {patient:true, style:b && b.exists ? bookAudio(b.data().audio).style : null, allow:j.exists ? j.data().allow : null, title:j.exists ? j.data().title : null, from:'phone'});
           return res.json({mp3:r.mp3.toString('base64'), starts:r.starts, ms:r.ms});
         }
         case 'status': return res.json(await jobStatus(uid, d));

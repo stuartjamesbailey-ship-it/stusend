@@ -262,6 +262,14 @@ input.num{width:74px!important;padding:8px 10px!important;text-align:right;font-
 #banner .flash{animation:flash .7s ease-in-out 3}
 @keyframes flash{50%{box-shadow:0 0 0 5px var(--accent);transform:scale(1.008)}}
 a.btn{text-decoration:none;display:inline-block}
+.seg button small{font-weight:400;opacity:.75}
+.bigsw{display:flex;align-items:center;gap:14px;border:2px solid var(--line);border-radius:14px;padding:15px 16px;margin:14px 0;cursor:pointer;background:var(--tint)}
+.bigsw>span:first-child{flex:1;min-width:0}.bigsw b{display:block;font-size:17px}.bigsw small{display:block;color:var(--muted);font-size:13.5px;margin-top:3px}
+.bigsw input{position:absolute;opacity:0;pointer-events:none}.bigsw .tg{flex:none;width:68px;height:38px;border-radius:19px;background:var(--line);position:relative;transition:background .15s}.bigsw .tg::after{content:"";position:absolute;left:4px;top:4px;width:30px;height:30px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:transform .15s}
+.bigsw input:checked+.tg{background:var(--ok)}.bigsw input:checked+.tg::after{transform:translateX(30px)}.bigsw input:focus-visible+.tg{outline:3px solid var(--accent);outline-offset:2px}
+#set-engine .field>b{white-space:nowrap}
+.greyed{opacity:.5}.greyed *{cursor:not-allowed}
+.cmp{width:100%;border-collapse:collapse;font-size:13.5px;margin-top:6px}.cmp th,.cmp td{text-align:left;vertical-align:top;padding:8px 8px 8px 0;border-top:1px solid var(--line)}.cmp th{font-weight:600}.cmp tr:first-child th{border-top:0}
 /* an audio page: a box for each sentence */
 .aphead{display:flex;gap:10px 18px;flex-wrap:wrap;align-items:flex-end}
 .aphead .apt{flex:1 1 320px;min-width:0}
@@ -491,8 +499,9 @@ details.set>div{padding:0 16px 16px}
         <h2>Make as audio</h2>
         <div class="seg" id="bk-source" style="margin:4px 0 2px"><button data-source="phone">Phone</button><button data-source="cloud">Cloud</button><button data-source="mixed">Mixed</button></div>
         <p class="hint" id="bk-source-hint" style="margin-bottom:6px"></p>
-        <div class="field tall"><span>Voice<small>For the whole book, unless a chapter, page or sentence has its own. Brackets show the free characters left this month</small></span>
+        <div class="field tall"><span>Voice<small>For the whole book, unless a chapter, page or sentence has its own. Brackets show what’s left free</small></span>
           <div class="vpair" style="grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)"><label>Type<select class="sel" id="bk-vtype"></select></label><label>Voice<select class="sel" id="bk-voice"></select></label></div><p class="hint" id="bk-vhint"></p></div>
+        <div class="field tall hidden" id="bk-style-f"><label for="bk-style">How Gemini should read it<small>Tone and style, never read aloud. Leave it empty to use the one in Settings</small></label><input type="text" id="bk-style" maxlength="200"></div>
         <div class="field"><span>Gap between paragraphs<small>In seconds</small></span><input type="text" inputmode="decimal" class="num" id="bk-gap"></div>
         <label class="switch"><span>Read titles aloud</span><input type="checkbox" id="bk-titles"><span class="tg"></span></label>
         <label class="switch"><span>One file for each chapter<small>Otherwise it’s one file, with a marker at every page</small></span><input type="checkbox" id="bk-split"><span class="tg"></span></label>
@@ -573,6 +582,24 @@ details.set>div{padding:0 16px 16px}
         <button class="btn ghost" id="s-test-k">Send test book</button>
       </div>
       <div id="s-msg"></div>
+    </div></details>
+    <details class="card set" id="set-engine"><summary>Voice engine <small id="s-eng-sum"></small></summary><div>
+      <div class="field tall" style="border:0;padding-top:0"><span>Engine<small>Reads new audio books, and cloud ones where you haven’t chosen a voice</small></span><div class="seg" id="s-engine" role="group" aria-label="Engine"><button type="button" data-eng="classic">Classic Cloud TTS</button><button type="button" data-eng="gemini">Gemini API TTS<br><small>AI Studio</small></button></div><p class="hint" id="s-eng-hint"></p></div>
+      <label class="bigsw" id="s-classic-box"><span><b id="s-classic-t">Classic Cloud TTS is on</b><small id="s-classic-d"></small></span><input type="checkbox" id="s-classic"><span class="tg"></span></label>
+      <h2 style="margin-top:20px">Gemini API TTS (AI Studio)</h2>
+      <div id="s-gem-state"></div>
+      <div class="field tall"><span>Model<small>Flash is the more expressive. Flash-Lite costs less if you’re paying. Each has its own free requests</small></span><div class="seg" id="s-gem-model" role="group" aria-label="Gemini model"><button type="button" data-gm="flash">3.8 Flash TTS</button><button type="button" data-gm="lite">3.8 Flash-Lite TTS</button></div></div>
+      <div class="field tall"><label for="s-gem-style">How it should read<small>Tone and style, which Gemini follows but never reads aloud. Keep it short. Books can have their own</small></label><input type="text" id="s-gem-style" maxlength="200" placeholder="e.g. calm and warm, like an audiobook"></div>
+      <label class="f" for="s-gem-free">Free key <span class="ps">GEMINI_FREE_API_KEY</span></label>
+      <input type="password" id="s-gem-free" autocomplete="off" autocapitalize="off"><p class="hint" id="s-gem-free-s"></p>
+      <div class="btns"><button class="btn small" data-gk="free">Check and save</button><button class="btn small ghost hidden" id="s-gem-ai">Use my AI commands key</button><button class="btn small ghost hidden" data-gkx="free">Remove</button></div>
+      <label class="f" for="s-gem-paid" style="margin-top:16px">Paid Prepay key <span class="ps">GEMINI_PAID_API_KEY</span></label>
+      <input type="password" id="s-gem-paid" autocomplete="off" autocapitalize="off"><p class="hint" id="s-gem-paid-s"></p>
+      <div class="btns"><button class="btn small" data-gk="paid">Check and save</button><button class="btn small ghost hidden" data-gkx="paid">Remove</button></div>
+      <div id="s-gem-msg"></div>
+      <label class="switch" style="margin-top:12px"><span>Use the paid key when today’s free requests run out<small id="s-gem-fb-d"></small></span><input type="checkbox" id="s-gem-fb"><span class="tg"></span></label>
+      <h2 style="margin-top:20px">What Gemini costs</h2><div id="s-gem-cost"></div>
+      <div id="s-gem-log"></div>
     </div></details>
     <details class="card set" id="set-voices"><summary>Voices and languages</summary><div>
       <div id="s-voices-msg"></div>
@@ -1512,7 +1539,7 @@ async function chapterAct(id, act){
   if (act === 'up' || act === 'down'){ const j = i + (act === 'up' ? -1 : 1); if (!chs[j]) return; [chs[i], chs[j]] = [chs[j], chs[i]]; return arranged(); }
   if (act === 'more') act = await menu(c.title, chapterItems(c));
   if (act === 'rename'){ const t = await ask({title:'Rename chapter', input:true, value:c.title, ok:'Save'}); if (t){ c.title = t; arranged(); } }
-  if (act === 'voice'){ await loadAudio(); const a = book.audio, v = await pickVoice({title:'Voice for this chapter', type:typeOf([c.voice, a.voice].find(r => r && fits(a.source, r))) || usualType(a.source), none:'Same as the book'}); if (v !== undefined){ if (await mixIfNeeded(v)) renderAudioOptions(); c.voice = v; arranged(); } }
+  if (act === 'voice'){ await loadAudio(); const a = book.audio, v = await pickVoice({title:'Voice for this chapter', type:typeOf(using(a.source, c.voice) || using(a.source, a.voice)) || usualType(a.source), none:'Same as the book'}); if (v !== undefined){ if (await mixIfNeeded(v)) renderAudioOptions(); c.voice = v; arranged(); } }
   if (act === 'ungroup'){ BOOK.pages.forEach(p => { if (p.chapterId === id) p.chapterId = null; }); chs.splice(i, 1); arranged(); }
   if (act === 'del'){
     const mine = BOOK.pages.filter(p => p.chapterId === id);
@@ -1648,14 +1675,17 @@ async function keepPage(payload, btn, then){
 
 /* ---------- voices ----------
    A voice is "phone:<name>" or "cloud:<name>". AUDIO holds the audio settings, the phone's voices (as the Android app reported them) and the allowance.
-   There are five types: the phone's, and four of Google's, each with a free allowance of its own. Wherever a voice can be chosen, its type is next to it. */
+   There are six types: the phone's, four classic ones of Google's, each with a free allowance of its own, and Gemini, which is another engine altogether. Wherever a voice can be chosen, its type is next to it. */
 const TYPES = {
   phone:{n:'Phone', hint:'Your phone’s own voices. Always free, with no limit.'},
-  hd:{n:'Natural', hint:'Google’s newest and most lifelike voices, which it calls Chirp 3 HD. The best choice for most things.'},
+  hd:{n:'Natural', hint:'The most lifelike of Google’s classic voices, which it calls Chirp 3 HD. The best of them for most things.'},
   neural:{n:'Neural', hint:'An older type, which Google calls Neural2. Clear, but less lifelike than Natural.'},
   basic:{n:'WaveNet', hint:'Older and plainer, with the biggest free allowance. Google’s Standard voices are here too, as they share it.'},
-  studio:{n:'Studio', hint:'An older type, made for narration. By far the dearest once its free allowance has gone.'}
+  studio:{n:'Studio', hint:'An older type, made for narration. By far the dearest once its free allowance has gone.'},
+  gemini:{n:'Gemini', hint:'Google’s newest engine, from AI Studio. It can follow directions on how to read, and has its own free key. It’s limited by requests a day, not characters.'}
 };
+const CLASSIC = ['hd', 'neural', 'basic', 'studio'];
+let GEM = [];                                                                // Gemini's voices: [{id, name, gender, lang, accent, about}]
 let AUDIO = null, CLOUD = null, cloudErr = null, COUNT = null, MAKING = null, audioLoad = null;
 async function loadAudio(fresh){
   if (AUDIO && !fresh) return AUDIO;
@@ -1667,32 +1697,41 @@ async function loadAudio(fresh){
 let cloudLoad = null;
 function loadCloudVoices(again){
   if (CLOUD && !again) return Promise.resolve(CLOUD);
-  cloudLoad = cloudLoad || call('audio', {action:'voices'}).then(v => { CLOUD = v; cloudErr = null; }).catch(e => { cloudErr = e; }).finally(() => { cloudLoad = null; if (AUDIO){ renderAudioSettings(); if (BOOK && isAudio()) renderAudioOptions(); } });
+  cloudLoad = cloudLoad || Promise.all([call('audio', {action:'voices'}), call('audio', {action:'geminiVoices'}).catch(() => GEM)]).then(([v, g]) => { CLOUD = v; GEM = g; cloudErr = null; }).catch(e => { cloudErr = e; }).finally(() => { cloudLoad = null; if (AUDIO){ renderAudioSettings(); if (BOOK && isAudio()) renderAudioOptions(); } });
   return cloudLoad;
 }
 const vEngine = r => String(r || '').split(':')[0], vName = r => String(r || '').slice(String(r || '').indexOf(':') + 1);
 const langCode = l => { l = String(l || '').slice(0, 2).toLowerCase(); return l === 'nb' ? 'no' : l; };
-const allVoices = () => [...(AUDIO.phoneVoices || []).map(v => ({ref:'phone:' + v.name, locale:v.locale, network:v.network, tier:'phone'})), ...(CLOUD || []).map(v => ({ref:'cloud:' + v.name, locale:v.locale, gender:v.gender, tier:v.tier, label:v.label}))];
+const allVoices = () => [...(AUDIO.phoneVoices || []).map(v => ({ref:'phone:' + v.name, locale:v.locale, network:v.network, tier:'phone'})), ...(CLOUD || []).map(v => ({ref:'cloud:' + v.name, locale:v.locale, gender:v.gender, tier:v.tier, label:v.label})), ...GEM.map(v => ({ref:'gemini:' + v.id, locale:v.lang, gender:v.gender, tier:'gemini', accent:v.accent, about:v.about}))];
+// Gemini's built-in voices read any language; the rest belong to one
+const speaksIn = (v, code) => v.tier === 'gemini' && !v.locale ? true : langCode(v.locale) === code;
+const offered = (v, l) => speaksIn(v, l.code) && (v.tier === 'phone' || v.tier === 'gemini' || v.locale === l.locale || isStar(v.ref));
 // "cloud:@f.neural" is the female neural default for whichever language is being read; u instead of f or m is the one that language usually uses
-const isDef = r => /^(phone|cloud):@[fmu]/.test(r || ''), whoOf = r => isDef(r) ? vName(r)[1] : null, standIn = (type, who) => type === 'phone' ? `phone:@${who}` : `cloud:@${who}.${type}`;
-const typeOf = r => { if (!r) return null; const n = vName(r); return vEngine(r) === 'phone' ? 'phone' : isDef(r) ? n.split('.')[1] || 'hd' : /Chirp/i.test(n) ? 'hd' : /Neural2|Polyglot/i.test(n) ? 'neural' : /Studio/i.test(n) ? 'studio' : 'basic'; };
-const cloudType = () => { const t = AUDIO.settings.type; return TYPES[t] && t !== 'phone' ? t : 'hd'; }, usualType = source => source === 'cloud' ? cloudType() : 'phone';
+const isDef = r => /^(phone|cloud|gemini):@[fmu]/.test(r || ''), whoOf = r => isDef(r) ? vName(r)[1] : null, standIn = (type, who) => type === 'phone' || type === 'gemini' ? `${type}:@${who}` : `cloud:@${who}.${type}`;
+const typeOf = r => { if (!r) return null; const n = vName(r); return vEngine(r) !== 'cloud' ? vEngine(r) : isDef(r) ? n.split('.')[1] || 'hd' : /Chirp/i.test(n) ? 'hd' : /Neural2|Polyglot/i.test(n) ? 'neural' : /Studio/i.test(n) ? 'studio' : 'basic'; };
+/* The classic voices can be switched off in Settings. Then they're greyed out everywhere, and the nearest Gemini voice reads in place of any that were
+   chosen, until they're switched on again. The server does the same (live in lib/speech.js) */
+const classicOff = () => !!AUDIO && AUDIO.settings.classic === false, sourceOf = r => vEngine(r) === 'phone' ? 'phone' : 'cloud';
+function live(r){ if (!r || !classicOff() || vEngine(r) !== 'cloud') return r; const who = whoOf(r), n = vName(r).split('-').pop(); return who ? `gemini:@${who}` : /Chirp3-HD/.test(r) && GEM.some(v => v.id === n) ? `gemini:${n}` : 'gemini:@u'; }
+const using = (source, r) => r && fits(source, r) ? live(r) : null;             // a choice as it stands now, or null if this book isn't using it
+const cloudType = () => { const t = AUDIO.settings.type; return classicOff() ? 'gemini' : TYPES[t] && t !== 'phone' ? t : 'hd'; }, usualType = source => source === 'cloud' ? cloudType() : 'phone';
 // bare: for where the type is already shown beside it, so natural voices are just "Kore"
 function voiceLabel(ref, bare){
   if (!ref) return '';
   const n = vName(ref), who = whoOf(ref);
   if (who) return (bare ? '' : TYPES[typeOf(ref)].n + ': ') + (who === 'u' ? 'usual voice' : `Default ${who.toUpperCase()}`);
   if (vEngine(ref) === 'cloud'){ const m = /^[a-z]{2,3}-[A-Z]{2}-(.+?)-([^-]+)$/.exec(n), kind = m && ({'Chirp3-HD':bare ? '' : 'Natural', Studio:'Studio', Neural2:'Neural', Wavenet:'WaveNet', Standard:'Standard'}[m[1]] ?? m[1]); return m ? `${kind} ${m[2]}`.trim() : n; }
+  if (vEngine(ref) === 'gemini') return (bare ? '' : 'Gemini ') + ((GEM.find(v => v.id === n) || {}).name || n);
   if (!n) return 'phone’s own voice';
   const m = /-x-([a-z0-9]+)/i.exec(n); return `Phone ${m ? m[1].toUpperCase() : n}`;
 }
 const noteOf = r => ((AUDIO && AUDIO.settings.notes || []).find(n => n.v === r) || {}).note || '';
 const voiceText = (r, bare) => voiceLabel(r, bare) + (noteOf(r) ? ` (${noteOf(r)})` : '');
 const brief = (r, bare) => [voiceLabel(r, bare), noteOf(r)].filter(Boolean).join(', ');        // for inside brackets
-const voiceNote = v => [TYPES[v.tier].n, v.tier === 'phone' ? (v.network ? 'needs the internet' : 'works offline') : v.gender, accent(v.locale) !== v.locale && accent(v.locale)].filter(Boolean).join(' · ');
+const voiceNote = v => [TYPES[v.tier].n, v.tier === 'phone' ? (v.network ? 'needs the internet' : 'works offline') : v.gender, v.tier === 'gemini' ? v.accent || (v.locale ? '' : 'any language') : accent(v.locale) !== v.locale && accent(v.locale), v.about].filter(Boolean).join(' · ');
 const isStar = r => AUDIO.settings.starred.includes(r);
 const isHidden = r => AUDIO.settings.hidden.includes(r);                      // only ever because you've hidden it
-const fits = (source, ref) => source === 'mixed' || vEngine(ref) === source;
+const fits = (source, ref) => source === 'mixed' || sourceOf(ref) === source;
 const langName = c => (AUDIO.langs[c] || {}).name || c;
 const langSet = c => AUDIO.settings.languages.find(l => l.code === c);
 // the voice a default stands for. The server does the same sum (defaultVoice in lib/speech.js). own false: what it would be if you hadn't picked one
@@ -1701,6 +1740,7 @@ function defaultRef(type, code, who, own = true){
   if (who !== 'f' && who !== 'm') who = l.main || 'f';
   const mine = own && l[type + who.toUpperCase()]; if (mine) return mine;
   if (type === 'phone') return 'phone:';
+  if (type === 'gemini') return `gemini:${who === 'm' ? 'Charon' : 'Kore'}`;
   if (type === 'hd') return `cloud:${l.locale}-Chirp3-HD-${who === 'm' ? 'Charon' : 'Kore'}`;
   if (!CLOUD) return null;
   const list = ofType(type, l.locale).sort((a, b) => /Standard/.test(a.name) - /Standard/.test(b.name)), v = list.find(x => x.gender === (who === 'm' ? 'male' : 'female')) || list[0];
@@ -1708,15 +1748,17 @@ function defaultRef(type, code, who, own = true){
 }
 const ofType = (type, locale) => (CLOUD || []).filter(v => v.tier === type && v.locale === locale), realRef = (r, code) => isDef(r) ? defaultRef(typeOf(r), code, whoOf(r)) : r;
 // Google doesn't make every type in every language
-const noneIn = (type, code) => type !== 'phone' && !!CLOUD && !!langSet(code) && !ofType(type, langSet(code).locale).length;
+const noneIn = (type, code) => CLASSIC.includes(type) && !classicOff() && !!CLOUD && !!langSet(code) && !ofType(type, langSet(code).locale).length;
 const noneText = code => langSet(code).locale === AUDIO.langs[code].locale ? `none in ${langName(code)}` : `none in ${accent(langSet(code).locale)} ${langName(code)}`;
 const mainOf = code => (langSet(code) || {}).main || 'f';
 /* ---------- the two drop-downs: which type, and which voice of that type ----------
    The types show what's left of each free allowance. With a language, one Google doesn't make in it says so, and can't be picked. */
 const freeLeft = type => { const p = AUDIO.usage.pots[type]; return p ? Math.max(0, p.free - p.used) : 0; };
 const roughly = n => n >= 1e6 ? `${Math.floor(n / 1e4) / 100}m` : n >= 1e3 ? `${Math.floor(n / 1e3)}k` : String(n);
-const leftText = type => type === 'phone' ? 'always free' : freeLeft(type) ? `${roughly(freeLeft(type))} free` : 'none left free';
-const typeOptions = (type, code) => Object.keys(TYPES).map(t => { const no = code && noneIn(t, code); return `<option value="${t}" ${t === type ? 'selected' : ''} ${no ? 'disabled' : ''}>${TYPES[t].n} (${esc(no ? noneText(code) : leftText(t))})</option>`; }).join('');
+// Gemini's are so many requests a day. Google doesn't say how many until they've run out once
+const gemLeft = () => { const g = AUDIO.usage.gemini, h = g.when.split(' ')[0]; return !g.hasFree ? 'needs a key' : g.out ? (g.fallback && !g.stopped ? `paid until ${h}` : `none left until ${h}`) : g.limit ? `${Math.max(0, g.limit - g.used)} free today` : 'free each day'; };
+const leftText = type => type === 'phone' ? 'always free' : type === 'gemini' ? gemLeft() : freeLeft(type) ? `${roughly(freeLeft(type))} free` : 'none left free';
+const typeOptions = (type, code) => Object.keys(TYPES).map(t => { const off = classicOff() && CLASSIC.includes(t), none = code && noneIn(t, code), no = off || none || (t === 'gemini' && !AUDIO.usage.gemini.hasFree); return `<option value="${t}" ${t === type ? 'selected' : ''} ${no ? 'disabled' : ''}>${TYPES[t].n} (${esc(off ? 'switched off' : none ? noneText(code) : leftText(t))})</option>`; }).join('');
 /* The voices: what it would otherwise be, that type's female and male defaults, your starred voices, whatever's chosen now, then More.
    code: just one language, or all of them. none: words for leaving it alone, or null when that means the usual default. */
 function voiceOptions({type, source, value, none = null, code}){
@@ -1728,33 +1770,35 @@ function voiceOptions({type, source, value, none = null, code}){
     if (type === 'phone' && w === 'm' && who !== 'm' && main !== 'm' && langs.every(c => !(langSet(c) || {}).phoneM)) return '';      // the phone has only one voice of its own
     const real = code && defaultRef(type, code, w); return opt(alike && w === main ? usual : standIn(type, w), `Default ${w.toUpperCase()}${real ? ` (${brief(real, typeOf(real) === type)})` : ''}`, who === w);
   }).join('');
-  const stars = allVoices().filter(v => v.tier === type && langs.includes(langCode(v.locale)) && isStar(v.ref)), extra = value && !isDef(value) && !stars.some(v => v.ref === value) ? line(value) : '';
+  const stars = allVoices().filter(v => v.tier === type && langs.some(c => speaksIn(v, c)) && isStar(v.ref)), extra = value && !isDef(value) && !stars.some(v => v.ref === value) ? line(value) : '';
   return (none ? opt('', none, !value) : '') + (alike ? '' : opt(usual, 'Each language’s usual voice', who === 'u')) + defs + extra +
-    (code ? stars.map(v => line(v.ref)).join('') : langs.map(c => { const l = stars.filter(v => langCode(v.locale) === c); return l.length ? `<optgroup label="${esc(langName(c))}">${l.map(v => line(v.ref)).join('')}</optgroup>` : ''; }).join('')) + '<option value="__more">More voices…</option>';
+    (code || type === 'gemini' ? stars.map(v => line(v.ref)).join('') : langs.map(c => { const l = stars.filter(v => langCode(v.locale) === c); return l.length ? `<optgroup label="${esc(langName(c))}">${l.map(v => line(v.ref)).join('')}</optgroup>` : ''; }).join('')) + '<option value="__more">More voices…</option>';
 }
 // changing the type keeps it male or female
 function retyped(type, from){
   const v = from && !isDef(from) && allVoices().find(x => x.ref === from), g = from && (whoOf(from) || (v && v.gender && v.gender[0]));
   return standIn(type, g || 'u');
 }
+const near = (v, l) => v.tier === 'gemini' ? (v.locale === l.locale ? 1 : 0) : v.locale === l.locale ? 1 : 0;       // ones with your accent come first
 // one actual voice, for Settings
 function oneVoice({type, code, value, who}){
   const auto = defaultRef(type, code, who, false), sex = who === 'm' ? 'male' : 'female', l = langSet(code);
-  const list = allVoices().filter(v => v.tier === type && langCode(v.locale) === code && (type === 'phone' || v.locale === l.locale || isStar(v.ref)) && !isHidden(v.ref) && (!v.gender || v.gender === sex)).sort((a, b) => isStar(b.ref) - isStar(a.ref));
+  const list = allVoices().filter(v => v.tier === type && offered(v, l) && !isHidden(v.ref) && (!v.gender || v.gender === sex)).sort((a, b) => isStar(b.ref) - isStar(a.ref) || near(b, l) - near(a, l));
   const refs = [...new Set([value, ...list.map(v => v.ref)].filter(r => r && r !== auto))];
   return `<option value="">${esc(auto ? type === 'phone' ? 'Phone’s own' : voiceText(auto, typeOf(auto) === type) : 'Google’s first')}</option>` + refs.map(r => `<option value="${esc(r)}" ${r === value ? 'selected' : ''}>${isStar(r) ? '★ ' : ''}${esc(voiceText(r, true))}</option>`).join('') + '<option value="__more">Listen and choose…</option>';
 }
-const playBtn = v => v.tier === 'phone' ? '' : `<button class="btn small ghost icon" type="button" data-hear="${esc(v.ref)}" aria-label="Play Google’s sample">▶</button>`;
+const playBtn = (v, code) => v.tier === 'phone' ? '' : `<button class="btn small ghost icon" type="button" data-hear="${esc(v.ref)}" data-hl="${code || ''}" aria-label="Play a sample">▶</button>`;
+const SAMPLES_USE = 'The first time you play a voice with ▶, it uses one of today’s free requests. After that it’s kept on this device.';
 /* The full list, one type at a time, to choose a voice from → a ref, null for "none", or undefined if cancelled.
    fixed: the type can't be changed. real: an actual voice, not one of the defaults */
 async function pickVoice({title, type, code, none, gender, fixed, real}){
   await loadAudio(); if (!fixed || type !== 'phone') await loadCloudVoices();
   const langs = AUDIO.settings.languages.filter(l => !code || l.code === code);
   const draw = () => (real ? '' : `<div class="btns" style="margin-top:10px">${['f', 'm'].map(w => `<button class="btn small ghost" type="button" data-pick="${standIn(type, w)}">Default ${w.toUpperCase()}${code && defaultRef(type, code, w) ? ` (${esc(brief(defaultRef(type, code, w), true))})` : ''}</button>`).join('')}</div>`) +
-    (type !== 'phone' && cloudErr ? `<div class="msg err">${errHtml(cloudErr)}</div>` : '') + langs.map(l => {
-      const all = allVoices().filter(v => v.tier === type && langCode(v.locale) === l.code && (!gender || !v.gender || v.gender === gender) && (isStar(v.ref) || v.locale === l.locale || type === 'phone')), list = all.filter(v => isStar(v.ref) || !isHidden(v.ref));
-      list.sort((a, b) => isStar(b.ref) - isStar(a.ref) || (a.locale === l.locale ? 0 : 1) - (b.locale === l.locale ? 0 : 1));
-      return `<div class="vgroup">${esc(langName(l.code))}</div>` + (list.map(v => `<div class="vrow"><span class="vn">${isStar(v.ref) ? '★ ' : ''}${esc(voiceText(v.ref, true))}<small>${esc(voiceNote(v))}</small></span>${playBtn(v)}<button class="btn small" type="button" data-pick="${esc(v.ref)}">Use</button></div>`).join('') ||
+    (type === 'gemini' ? `<p class="hint">${SAMPLES_USE} For a British accent, pick a voice marked British.</p>` : '') + (type !== 'phone' && cloudErr ? `<div class="msg err">${errHtml(cloudErr)}</div>` : '') + langs.map(l => {
+      const all = allVoices().filter(v => v.tier === type && offered(v, l) && (!gender || !v.gender || v.gender === gender)), list = all.filter(v => isStar(v.ref) || !isHidden(v.ref));
+      list.sort((a, b) => isStar(b.ref) - isStar(a.ref) || near(b, l) - near(a, l));
+      return `<div class="vgroup">${esc(langName(l.code))}</div>` + (list.map(v => `<div class="vrow"><span class="vn">${isStar(v.ref) ? '★ ' : ''}${esc(voiceText(v.ref, true))}<small>${esc(voiceNote(v))}</small></span>${playBtn(v, l.code)}<button class="btn small" type="button" data-pick="${esc(v.ref)}">Use</button></div>`).join('') ||
         `<p class="hint">${type === 'phone' ? 'No phone voices yet. They appear here once the Android app is connected.' : all.length ? 'You’ve hidden these. You can show them again in Settings.' : `Google has no ${gender ? gender + ' ' : ''}${TYPES[type].n} voices in ${esc(langName(l.code))}.`}</p>`);
     }).join('');
   const p = ask({title, ok:null, html:(none ? `<button class="pick" type="button" data-pick="__none"><b>${esc(none)}</b></button>` : '') + (fixed ? '' : `<label class="f" for="vl-type" style="margin-top:0">Type of voice</label><select class="sel" id="vl-type" style="width:100%">${typeOptions(type, code)}</select>`) + `<div id="vl">${draw()}</div>`});
@@ -1767,7 +1811,7 @@ async function pickVoice({title, type, code, none, gender, fixed, real}){
    What reads everything else stays as it was. */
 async function mixIfNeeded(ref){
   const a = BOOK.book.audio; if (!ref || fits(a.source, ref)) return false;
-  const voice = a.voice && fits(a.source, a.voice) ? a.voice : standIn(usualType(a.source), 'u'), change = {source:'mixed', voice};
+  const voice = using(a.source, a.voice) ? a.voice : standIn(usualType(a.source), 'u'), change = {source:'mixed', voice};
   Object.assign(a, change); if (AP){ AP.source = 'mixed'; AP.bookVoice = voice; }
   await setBook({audio:change}); toast('This book now mixes phone and cloud voices, so your phone will make it.');
   return true;
@@ -1777,25 +1821,42 @@ async function mixIfNeeded(ref){
 let player = null;
 async function hear(ref, btn){
   if (player){ const same = player.btn === btn && !player.paused; player.pause(); if (player.btn) player.btn.textContent = '▶'; if (same) return; }
+  if (vEngine(ref) === 'gemini') return hearGemini(ref, btn);
   player = new Audio(`https://docs.cloud.google.com/static/text-to-speech/docs/audio/${encodeURIComponent(vName(ref))}.wav`); player.btn = btn; btn.textContent = '■';
   const mine = player, stop = () => { btn.textContent = '▶'; };
   mine.onended = mine.onpause = stop; mine.onerror = () => { stop(); toast('Google has no sample of that voice.'); };
   try { await mine.play(); } catch(e){ if (e.name !== 'AbortError') stop(); }
 }
+// Google has no recordings of Gemini's, so StuSend asks for a line from it, once, and keeps it
+const LINES = {en:'Hello. This is how I sound when I’m reading to you.', fr:'Bonjour. Voici ma voix quand je vous lis un texte.', es:'Hola. Así suena mi voz cuando te leo un texto.', it:'Ciao. Questa è la mia voce quando ti leggo un testo.', de:'Hallo. So klinge ich, wenn ich dir vorlese.'};
+async function hearGemini(ref, btn){
+  const g = AUDIO.settings.gemini, code = btn.dataset.hl || 'en', items = [{name:ref, text:LINES[code] || LINES.en, speed:1, gap:0, model:g.model, style:g.style}], key = 'sample ' + await keyOf(items);
+  btn.innerHTML = '<span class="spin"></span>';
+  try {
+    let part = await cache.get(key);
+    if (!part){
+      const r = await call('audio', {action:'speak', sample:true, items}, 120000);
+      if (!r.mp3){ btn.textContent = '▶'; return toast(r.wait ? `Gemini only allows a few free requests a minute. Try again in ${r.wait} seconds.` : r.message); }
+      part = {blob:new Blob([b64(r.mp3)], {type:'audio/mpeg'}), at:Date.now(), keep:true}; await cache.put(key, part);
+    }
+    const mine = player = new Audio(URL.createObjectURL(part.blob)); player.btn = btn; btn.textContent = '■'; mine.onended = mine.onpause = () => { btn.textContent = '▶'; }; await mine.play();
+  } catch(e){ btn.textContent = '▶'; if (e.name !== 'AbortError') toast(errText(e)); }
+}
 document.addEventListener('click', e => { const b = e.target.closest('[data-hear]'); if (b) hear(b.dataset.hear, b); });
 const b64 = s => { const bin = atob(s), out = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i); return out; };
 
 /* ---------- an audio book's options ---------- */
-const SOURCE_HINTS = {phone:'Your phone’s own voices: free, with no limit. The StuSend Audio app makes the file.', cloud:'Google’s voices, made here and downloaded. They use your monthly allowance.', mixed:'Phone and cloud voices in one book. The voice below reads anything you haven’t given its own. The StuSend Audio app makes the file.'};
+const SOURCE_HINTS = {phone:'Your phone’s own voices: free, with no limit. The StuSend Audio app makes the file.', cloud:'Google’s voices, classic or Gemini, made here and downloaded.', mixed:'Phone and cloud voices in one book. The voice below reads anything you haven’t given its own. The StuSend Audio app makes the file.'};
 const num = v => { const n = parseFloat(String(v).replace(',', '.')); return Number.isFinite(n) ? n : null; };
 function renderAudioOptions(){
   if (!BOOK || !isAudio() || !AUDIO) return;
   const a = BOOK.book.audio;
   document.querySelectorAll('#bk-source button').forEach(b => { b.classList.toggle('on', b.dataset.source === a.source); b.setAttribute('aria-pressed', b.dataset.source === a.source); });
   $('bk-source-hint').textContent = SOURCE_HINTS[a.source];
-  const mine = a.voice && fits(a.source, a.voice) ? a.voice : null, type = typeOf(mine) || usualType(a.source), not = AUDIO.settings.languages.filter(l => noneIn(type, l.code)).map(l => langName(l.code));
+  const mine = using(a.source, a.voice), type = typeOf(mine) || usualType(a.source), not = AUDIO.settings.languages.filter(l => noneIn(type, l.code)).map(l => langName(l.code));
   $('bk-vtype').innerHTML = typeOptions(type); $('bk-voice').innerHTML = voiceOptions({type, source:a.source, value:mine});
-  $('bk-vhint').textContent = type === 'phone' && a.source === 'phone' ? '' : TYPES[type].hint + (not.length ? ` Google has none in ${not.join(' or ')}, so Natural reads ${not.length > 1 ? 'those' : 'that'}.` : '');
+  $('bk-vhint').textContent = type === 'phone' && a.source === 'phone' ? '' : TYPES[type].hint + (not.length ? ` Google has none in ${not.join(' or ')}, so Natural reads ${not.length > 1 ? 'those' : 'that'}.` : '') + (a.voice && mine !== a.voice && fits(a.source, a.voice) ? ` You’d chosen ${voiceLabel(a.voice)}, which will be back if you switch the classic voices on again.` : '');
+  $('bk-style-f').classList.toggle('hidden', type !== 'gemini' && !(COUNT && COUNT.total.requests)); $('bk-style').placeholder = AUDIO.settings.gemini.style || 'e.g. calm and warm, like an audiobook'; if (document.activeElement !== $('bk-style')) $('bk-style').value = a.style || '';
   if (document.activeElement !== $('bk-gap')) $('bk-gap').value = a.gap;
   $('bk-titles').checked = a.titles; $('bk-split').checked = a.split;
   renderCount();
@@ -1806,8 +1867,16 @@ function renderCount(){
   $('bk-make').disabled = !BOOK.pages.length || !!MAKING;
   if (!COUNT){ $('bk-count').innerHTML = BOOK.pages.length ? '<span class="spin"></span>Counting…' : 'Nothing to read yet.'; return; }
   const t = COUNT.total, c = COUNT.cost, f = n => n.toLocaleString('en-GB');
-  const cost = !c.stopped ? '' : c.over > 0 ? `<b>That’s ${f(c.over)} more than your free allowance, about ${gbp(c.extra)}.</b> StuSend will ask first.` : `<b>That would take ${esc(c.pots.filter(p => p.stop).map(p => p.name).join(' and '))} past your ${COUNT.usage.stop}% stop.</b> It’s still free, but StuSend will ask first.`;
-  $('bk-count').innerHTML = `<b>About ${listenTime(t.seconds)}</b> · ${f(t.chars)} characters${t.cloudChars ? `<br>${t.phone ? `${f(t.phone)} by your phone, free<br>` : ''}${c.pots.map(p => `${f(p.add)} by ${esc(p.name)}${c.stopped ? '' : `, free. That leaves ${f(p.free - p.after)} this month`}`).join('<br>')}${cost ? '<br>' + cost : ''}` : t.chars ? '<br>Free, as your phone does the reading.' : ''}${job ? `<div class="tags">${jobTag(job)}</div>` : ''}`;
+  const cost = !c.stopped ? '' : c.over > 0 ? `<b>That’s ${f(c.over)} more than your free allowance, about ${gbp(c.extra)}.</b> StuSend will ask first.` : `<b>That would take ${esc(c.pots.filter(p => p.stop).map(p => p.name).join(' and '))} past your ${COUNT.usage.stop}% stop.</b> It’s still free, but StuSend will ask first.`, gem = geminiLine(t);
+  $('bk-count').innerHTML = `<b>About ${listenTime(t.seconds)}</b> · ${f(t.chars)} characters${t.cloudChars ? `<br>${t.phone ? `${f(t.phone)} by your phone, free<br>` : ''}${c.pots.map(p => `${f(p.add)} by ${esc(p.name)}${c.stopped ? '' : `, free. That leaves ${f(p.free - p.after)} this month`}`).join('<br>')}${cost ? '<br>' + cost : ''}${gem ? (c.pots.length ? '<br>' : '') + gem : ''}` : t.chars ? '<br>Free, as your phone does the reading.' : ''}${job ? `<div class="tags">${jobTag(job)}</div>` : ''}`;
+}
+// how many of Gemini's requests a book needs, and what that means today
+const gemCost = sec => { const g = AUDIO ? AUDIO.usage.gemini : COUNT.usage.gemini, m = g.models[g.model]; return sec * 25 / 1e6 * m.out * (AUDIO ? AUDIO.settings.allowance.rate : .78); };
+function geminiLine(t){
+  if (!t.requests) return '';
+  const g = COUNT.usage.gemini, left = g.limit ? Math.max(0, g.limit - g.used) : null, price = `about ${gbp(gemCost(t.geminiSeconds))}`;
+  return `${t.cloud.gemini.toLocaleString('en-GB')} by Gemini, in ${plural(t.requests, 'request')}. ` + (!g.hasFree ? '<b>Add your free Gemini key in Settings first.</b>' : g.out ? (g.fallback && !g.stopped ? `<b>Today’s free ones have gone, so this would cost ${price}</b> from your Prepay credit.` : `<b>Today’s free ones have gone.</b> More at ${esc(g.when)}.`) :
+    (left == null ? `Free, up to a daily limit Google doesn’t give. You’ve used ${g.used} today.` : `${left} of ${g.limit} free ones are left today.`) + (left != null && left < t.requests ? (g.fallback && !g.stopped ? ' The rest would come from your Prepay credit.' : ' It can carry on tomorrow.') : ''));
 }
 const gbp = n => n > 0 && n < .01 ? '1p' : n < 1 ? `${Math.max(1, Math.round(n * 100))}p` : '£' + n.toFixed(2);
 let countTimer = null, countRun = 0;
@@ -1824,14 +1893,15 @@ function refreshCount(now){
 async function setAudio(change){ Object.assign(BOOK.book.audio, change); renderAudioOptions(); await setBook({audio:change}); refreshCount(true); }
 document.querySelectorAll('#bk-source button').forEach(b => b.onclick = () => { const v = BOOK.book.audio.voice, source = b.dataset.source; setAudio(source === 'mixed' && whoOf(v) === 'u' ? {source, voice:null} : {source}); });      // a mixed book starts with the phone, unless you've picked an actual voice
 // any type can be picked here: if it's the other kind, the book changes to Phone or Cloud to match
-$('bk-vtype').onchange = () => { const a = BOOK.book.audio, voice = retyped($('bk-vtype').value, a.voice && fits(a.source, a.voice) ? a.voice : null); setAudio(fits(a.source, voice) ? {voice} : {voice, source:vEngine(voice)}); };
+$('bk-vtype').onchange = () => { const a = BOOK.book.audio, voice = retyped($('bk-vtype').value, using(a.source, a.voice)); setAudio(fits(a.source, voice) ? {voice} : {voice, source:sourceOf(voice)}); };
+$('bk-style').onchange = () => setAudio({style:$('bk-style').value.trim() || null});
 $('bk-titles').onchange = () => setAudio({titles:$('bk-titles').checked});
 $('bk-split').onchange = () => setAudio({split:$('bk-split').checked});
 $('bk-gap').onchange = () => setAudio({gap:Math.min(30, Math.max(0, num($('bk-gap').value) ?? .6))});
 $('bk-voice').onchange = async () => {
   let v = $('bk-voice').value || null;
   if (v === '__more'){ v = await pickVoice({title:'Voice for the book', type:$('bk-vtype').value}); if (v === undefined) return renderAudioOptions(); }
-  setAudio(!v || fits(BOOK.book.audio.source, v) ? {voice:v} : {voice:v, source:vEngine(v)});
+  setAudio(!v || fits(BOOK.book.audio.source, v) ? {voice:v} : {voice:v, source:sourceOf(v)});
 };
 
 /* ---------- making a cloud audio book, here in the browser ----------
@@ -1891,21 +1961,33 @@ async function makeFile({title, what, at, job, on}){
     say(0, 1, 'Getting ready…');
     const [{id3, requests, msOf}, s] = await Promise.all([import('/mp3.js'), call('audio', {action:'script', ...what}, 200000)]);
     // anything already made on this device doesn't need asking for again
-    const files = s.files.map(f => ({f, reqs:requests(f.items).map(r => ({...r, items:r.items.map(({name, text, speed, gap}) => ({name, text, speed, gap}))}))}));
+    const files = s.files.map(f => ({f, reqs:requests(f.items).map(r => ({...r, items:r.items.map(({name, text, speed, gap, style, model}) => ({name, text, speed, gap, ...(model ? {style, model} : {})}))}))}));
     const voices = {}, all = files.flatMap(x => x.reqs);
-    for (const r of all){ r.key = await keyOf(r.items); r.part = await cache.get(r.key); r.n = r.items.reduce((a, i) => a + i.text.length, 0); if (!r.part) for (const i of r.items) voices[i.name] = (voices[i.name] || 0) + i.text.length; }
+    for (const r of all){ r.key = await keyOf(r.items); r.part = await cache.get(r.key); r.n = r.items.reduce((a, i) => a + i.text.length, 0); r.gem = r.g != null; if (!r.part && !r.gem) for (const i of r.items) voices[i.name] = (voices[i.name] || 0) + i.text.length; }
     const ok = Object.keys(voices).length ? await cleared({voices}) : {}; if (!ok) throw new Error('__stop');
     const total = all.reduce((a, r) => a + r.n, 0); let done = all.filter(r => r.part).reduce((a, r) => a + r.n, 0);
     say(done, total, `Reading “${title}”…`);
-    const todo = all.filter(r => !r.part);
-    await Promise.all([0, 1].map(async () => {
+    const todo = all.filter(r => !r.part), gems = todo.some(r => r.gem), pieces = all.length; let paid = 0;
+    const reading = () => say(done, total, gems ? `Reading “${title}”: piece ${Math.min(pieces, all.filter(r => r.part).length + 1)} of ${pieces}. Gemini can take a minute or two over each.` : `Reading “${title}”…`); if (gems) reading();
+    // Gemini may ask for a pause, which is waited out a few times at most, or say that's all for today, which isn't an error
+    const speak = async r => { for (let waits = 0; ; ){
+      const a = await call('audio', {action:'speak', items:r.items, allow:ok.allow, title}, 520000);
+      if (a.stop){ job.calm = a; job.stop = true; return null; }
+      if (!a.wait) return a;
+      if (++waits > (a.unclear ? 1 : 4)) throw new Error('Gemini keeps asking StuSend to wait. Try again in a few minutes.');
+      for (let n = a.wait; n > 0 && !job.stop; n--){ say(done, total, `Gemini only allows a few requests a minute. Carrying on in ${plural(n, 'second')}…`); await new Promise(go => setTimeout(go, 1000)); }
+      if (job.stop) return null;
+      reading();
+    } };
+    await Promise.all((gems ? [0] : [0, 1]).map(async () => {
       while (todo.length && !job.stop && !job.err){
         const r = todo.shift();
-        try { const a = await call('audio', {action:'speak', items:r.items, allow:ok.allow, title}, 280000); r.part = {blob:new Blob([b64(a.mp3)]), starts:a.starts, at:Date.now()}; await cache.put(r.key, r.part); done += r.n; if (!job.stop) say(done, total, `Reading “${title}”…`); }
+        try { const a = await speak(r); if (!a) break; if (a.paid) paid++; r.part = {blob:new Blob([b64(a.mp3)]), starts:a.starts, at:Date.now()}; await cache.put(r.key, r.part); done += r.n; if (!job.stop) reading(); }
         catch(e){ job.err = job.err || e; }
       }
     }));
     if (job.err) throw job.err;
+    if (job.calm) throw Object.assign(new Error('__calm'), {left:all.filter(r => !r.part).length, pieces});
     if (job.stop) throw new Error('__stop');
     say(1, 1, 'Putting it together…');
     const out = [];
@@ -1917,10 +1999,11 @@ async function makeFile({title, what, at, job, on}){
       out.push({name, size:blob.size, ms, url:save(blob, name)});
       if (files.length > 1) await new Promise(ok => setTimeout(ok, 600));
     }
-    put(`<div class="msg ok"><b>${out.length > 1 ? `${out.length} files downloaded` : 'Downloaded'}</b><br>${out.map(o => `<a href="${o.url}" download="${esc(o.name)}">${esc(o.name)}</a> · ${listenTime(o.ms / 1000)}, ${mb(o.size)}`).join('<br>')}<br><span class="hint">Tap a name to download it again. In Pocket Casts, add it from Profile, then Files.</span>${what.pageId ? '<br><button class="btn small ghost" type="button" data-shut style="margin-top:7px">Close</button>' : ''}</div>`);
+    put(`<div class="msg ok"><b>${out.length > 1 ? `${out.length} files downloaded` : 'Downloaded'}</b><br>${out.map(o => `<a href="${o.url}" download="${esc(o.name)}">${esc(o.name)}</a> · ${listenTime(o.ms / 1000)}, ${mb(o.size)}`).join('<br>')}<br><span class="hint">Tap a name to download it again. In Pocket Casts, add it from Profile, then Files.</span>${paid ? `<br>${plural(paid, 'request')} used your Gemini Prepay credit, as today’s free ones had gone.` : ''}${what.pageId ? '<br><button class="btn small ghost" type="button" data-shut style="margin-top:7px">Close</button>' : ''}</div>`);
     made = await call('audio', {action:'made', ...what, allow:ok.allow});
   } catch(e){
-    put(e.message === '__stop' ? (job.stop ? '<p class="hint">Stopped. What was already read is kept on this device for a week, so it won’t be counted twice.</p>' : '') : `<div class="msg err">${errHtml(e)}<br>What was already read is kept on this device, so trying again carries on from there.</div>`);
+    const c = job.calm, kept = e.pieces - e.left;
+    put(e.message === '__calm' ? `<div class="msg info"><b>${c.stop === 'daily' ? 'That’s it for today' : 'Stopped'}</b><br>${esc(c.message)}${kept ? `<br>${kept} of ${e.pieces} pieces are done and kept on this device for a week. Make it again and it carries on from there.` : ''}${c.stop === 'daily' ? '' : '<br><a href="#" data-engine>Open Voice engine</a>'}</div>` : e.message === '__stop' ? (job.stop ? '<p class="hint">Stopped. What was already read is kept on this device for a week, so it won’t be counted twice.</p>' : '') : `<div class="msg err">${errHtml(e)}<br>What was already read is kept on this device, so trying again carries on from there.</div>`);
   }
   document.removeEventListener('visibilitychange', back); window.removeEventListener('beforeunload', warn); try { if (wake) await wake.release(); } catch {}
   return made;
@@ -1946,13 +2029,13 @@ async function openAudioPage(id){
 }
 // who would read this box if it had no choice of its own, worked out the way the server does it
 function apInherit(x){
-  const speaks = r => { if (isDef(r)) return true; const v = vEngine(r) === 'phone' && AUDIO.phoneVoices.find(y => y.name === vName(r)); return langCode(v ? v.locale : vName(r)) === x.lang; };
-  for (const [from, r] of [['page', AP.voice], ['chapter', AP.chapterVoice], ['book', AP.bookVoice]]) if (r && fits(AP.source, r) && speaks(r)) return {from, r};
+  const speaks = r => { if (isDef(r) || vEngine(r) === 'gemini') return true; const v = vEngine(r) === 'phone' && AUDIO.phoneVoices.find(y => y.name === vName(r)); return langCode(v ? v.locale : vName(r)) === x.lang; };
+  for (const [from, r] of [['page', AP.voice], ['chapter', AP.chapterVoice], ['book', AP.bookVoice]]) if (r && fits(AP.source, r) && (speaks(r))) return {from, r:live(r)};
   return null;
 }
 // the voice a box has: its own (mine), or else what it would be (usual, and the actual voice that stands for in its language)
 function boxVoice(x){
-  const up = apInherit(x), mine = x.mark.voice && fits(AP.source, x.mark.voice) ? x.mark.voice : null, usual = up ? up.r : standIn(usualType(AP.source), 'u'), real = realRef(usual, x.lang);
+  const up = apInherit(x), mine = using(AP.source, x.mark.voice), usual = up ? up.r : standIn(usualType(AP.source), 'u'), real = realRef(usual, x.lang);
   return {up, mine, usual, real, type:typeOf(mine || real || usual)};
 }
 function boxControls(x){
@@ -1979,7 +2062,7 @@ function apMeta(state){
 }
 function renderAudioPage(){
   $('ap-title').value = AP.title;
-  const mine = AP.voice && fits(AP.source, AP.voice) ? AP.voice : null, up = [['chapter', AP.chapterVoice], ['book', AP.bookVoice]].find(([, r]) => r && fits(AP.source, r));
+  const mine = using(AP.source, AP.voice), up = [['chapter', using(AP.source, AP.chapterVoice)], ['book', using(AP.source, AP.bookVoice)]].find(([, r]) => r);
   const type = typeOf(mine || (up && up[1])) || usualType(AP.source);
   $('ap-vtype').innerHTML = typeOptions(type); $('ap-voice').innerHTML = voiceOptions({type, source:AP.source, value:mine, none:up ? `Same as the ${up[0]} (${brief(up[1])})` : null});
   $('ap-lang').innerHTML = `<option value="">Spot it for each sentence</option>` + AUDIO.settings.languages.map(l => `<option value="${l.code}" ${AP.lang === l.code ? 'selected' : ''}>All ${esc(langName(l.code))}</option>`).join('');
@@ -2066,8 +2149,8 @@ $('ap-title').onchange = () => { const t = $('ap-title').value.trim(); if (!AP |
 const setPageVoice = async v => { AP.voice = v; await mixIfNeeded(v); renderAudioPage(); saveAP(); };
 $('ap-voice').onchange = async () => { let v = $('ap-voice').value || null; if (v === '__more'){ v = await pickVoice({title:'Voice for this page', type:$('ap-vtype').value, none:'Same as the chapter or book'}); if (v === undefined) return renderAudioPage(); } setPageVoice(v); };
 $('ap-vtype').onchange = () => {
-  const t = $('ap-vtype').value, up = [AP.chapterVoice, AP.bookVoice].find(r => r && fits(AP.source, r)) || null;
-  setPageVoice(t === (typeOf(up) || usualType(AP.source)) ? null : retyped(t, AP.voice && fits(AP.source, AP.voice) ? AP.voice : up));
+  const t = $('ap-vtype').value, up = using(AP.source, AP.chapterVoice) || using(AP.source, AP.bookVoice);
+  setPageVoice(t === (typeOf(up) || usualType(AP.source)) ? null : retyped(t, using(AP.source, AP.voice) || up));
 };
 $('ap-lang').onchange = () => { AP.lang = $('ap-lang').value || null; AP.boxes.forEach(x => { if (AP.lang && !x.mark.lang) x.lang = AP.lang; }); renderAudioPage(); saveAP(); };
 $('ap-back').onclick = async () => { view('book'); await settleAP(); reopen().then(renderAudioOptions).catch(e => show('bk-msg', 'err', errHtml(e))); };
@@ -2103,7 +2186,8 @@ const SPEEDS = [.6, .7, .8, .9, 1, 1.1, 1.2, 1.3, 1.5];
 function renderAudioSettings(){
   if (!AUDIO) return;
   const S = AUDIO.settings, L = AUDIO.langs;
-  $('s-type').innerHTML = typeOptions(S.type); $('s-type-hint').textContent = `${TYPES[S.type].hint} The figures in brackets are the free characters you have left this month.`;
+  const T = S.type === 'phone' ? 'phone' : cloudType();
+  $('s-type').innerHTML = typeOptions(T); $('s-type-hint').textContent = `${TYPES[T].hint} The brackets show what’s left free: characters this month for the classic voices, and requests today for Gemini.`;
   const open = new Set([...$('s-langs').querySelectorAll('details[open]')].map(d => d.dataset.lang));
   $('s-langs').innerHTML = (cloudErr ? `<div class="msg err">${errHtml(cloudErr)}</div>` : '') + (AUDIO.phoneVoices.length ? '' : '<p class="hint">Your phone’s voices will appear here once the Android app is connected.</p>') + S.languages.map(l => {
     const alts = [L[l.code].locale, ...L[l.code].alt], speeds = [...new Set([...SPEEDS, l.speed])].sort((a, b) => a - b), pace = x => x === 1 ? 'Normal' : x + '×';
@@ -2111,13 +2195,13 @@ function renderAudioSettings(){
       ${alts.length > 1 ? `<div class="field" style="border:0;padding:0 0 4px"><span>Accent</span><select class="sel" data-ls="locale">${alts.map(a => `<option value="${a}" ${a === l.locale ? 'selected' : ''}>${esc(accent(a))}</option>`).join('')}</select></div>` : ''}
       <div class="field" style="border:0;padding:6px 0 4px"><span>Speed</span><select class="sel" data-ls="speed">${speeds.map(x => `<option value="${x}" ${x === l.speed ? 'selected' : ''}>${pace(x)}</option>`).join('')}</select></div>
       <div class="field" style="border:0;padding:6px 0 10px"><span>Usual voice<small>When you haven’t chosen one</small></span><select class="sel" data-ls="main"><option value="f" ${l.main === 'm' ? '' : 'selected'}>Default F</option><option value="m" ${l.main === 'm' ? 'selected' : ''}>Default M</option></select></div>
-      ${Object.keys(TYPES).map(t => `<div class="vtype"><div class="hrow"><b>${TYPES[t].n}</b><span class="ps">${leftText(t)}</span></div>${noneIn(t, l.code) ? `<p class="hint" style="margin-top:2px">Google has ${esc(noneText(l.code))}, so Natural reads it instead.</p>` : `<div class="vpair">${[['f', 'Default F'], ['m', 'Default M']].map(([w, label]) => { const k = t + w.toUpperCase(); return `<label>${label}<select class="sel" data-ls="${k}" aria-label="${esc(`${langName(l.code)}, ${TYPES[t].n}, ${label}`)}">${oneVoice({type:t, code:l.code, value:l[k], who:w})}</select></label>`; }).join('')}</div>`}</div>`).join('')}
+      ${Object.keys(TYPES).map(t => `<div class="vtype${classicOff() && CLASSIC.includes(t) ? ' greyed' : ''}"><div class="hrow"><b>${TYPES[t].n}</b><span class="ps">${classicOff() && CLASSIC.includes(t) ? 'switched off' : leftText(t)}</span></div>${noneIn(t, l.code) ? `<p class="hint" style="margin-top:2px">Google has ${esc(noneText(l.code))}, so Natural reads it instead.</p>` : `<div class="vpair">${[['f', 'Default F'], ['m', 'Default M']].map(([w, label]) => { const k = t + w.toUpperCase(); return `<label>${label}<select class="sel" ${classicOff() && CLASSIC.includes(t) ? 'disabled' : ''} data-ls="${k}" aria-label="${esc(`${langName(l.code)}, ${TYPES[t].n}, ${label}`)}">${oneVoice({type:t, code:l.code, value:l[k], who:w})}</select></label>`; }).join('')}</div>`}</div>`).join('')}
       <div class="btns" style="margin-top:6px"><button class="btn small ghost" data-l="voices">All ${esc(langName(l.code))} voices</button>${l.code === 'en' ? '' : '<button class="btn small ghost" data-l="remove">Remove</button>'}</div></div></details>`;
   }).join('');
   $('s-lang-add').innerHTML = '<option value="">Choose…</option>' + Object.entries(L).filter(([c]) => !langSet(c)).map(([c, x]) => `<option value="${c}">${esc(x.name)}</option>`).join('');
-  const qt = typeOf(S.quickVoice) || 'phone'; $('s-qtype').innerHTML = typeOptions(qt, 'en'); $('s-quick').innerHTML = voiceOptions({type:qt, source:qt === 'phone' ? 'phone' : 'cloud', value:S.quickVoice, code:'en'});
-  $('s-quick-hint').textContent = qt === 'phone' ? 'The StuSend Audio app on your phone makes these. Always free.' : `Made by the website and downloaded straight away, on any device. Uses your ${TYPES[qt].n} allowance.`;
-  renderLimits(); renderUsage(); renderWatch(); renderPron(); renderApp();
+  const quick = live(S.quickVoice), qt = typeOf(quick) || 'phone'; $('s-qtype').innerHTML = typeOptions(qt, 'en'); $('s-quick').innerHTML = voiceOptions({type:qt, source:qt === 'phone' ? 'phone' : 'cloud', value:quick, code:'en'});
+  $('s-quick-hint').textContent = qt === 'phone' ? 'The StuSend Audio app on your phone makes these. Always free.' : `Made by the website and downloaded straight away, on any device. Uses ${qt === 'gemini' ? 'one or more of today’s Gemini requests' : `your ${TYPES[qt].n} allowance`}.`;
+  renderEngine(); renderLimits(); renderUsage(); renderWatch(); renderPron(); renderApp();
 }
 const accent = l => ({'en-GB':'British', 'en-US':'American', 'en-AU':'Australian', 'en-IN':'Indian', 'fr-FR':'France', 'fr-CA':'Canada', 'es-ES':'Spain', 'es-US':'United States', 'pt-PT':'Portugal', 'pt-BR':'Brazil', 'nl-NL':'Netherlands', 'nl-BE':'Belgium'})[l] || l;
 $('s-langs').addEventListener('change', async e => {
@@ -2136,22 +2220,86 @@ $('s-langs').addEventListener('click', async e => {
 });
 $('s-lang-add').onchange = () => { const c = $('s-lang-add').value; if (!c) return; AUDIO.settings.languages.push({code:c, locale:AUDIO.langs[c].locale, speed:1, main:'f'}); renderAudioSettings(); saveAudioSettings(); };
 $('s-quick').onchange = async () => { let v = $('s-quick').value || null; if (v === '__more'){ v = await pickVoice({title:'Quick audio voice', type:$('s-qtype').value, code:'en'}); if (v === undefined) return renderAudioSettings(); } AUDIO.settings.quickVoice = v; renderAudioSettings(); saveAudioSettings(); };
-$('s-qtype').onchange = () => { const t = $('s-qtype').value, S = AUDIO.settings; S.quickVoice = retyped(t, S.quickVoice); renderAudioSettings(); saveAudioSettings(); };
+$('s-qtype').onchange = () => { const t = $('s-qtype').value, S = AUDIO.settings; S.quickVoice = retyped(t, live(S.quickVoice)); renderAudioSettings(); saveAudioSettings(); };
 $('s-type').onchange = () => { AUDIO.settings.type = $('s-type').value; renderAudioSettings(); saveAudioSettings(); };
+/* ---------- the two engines ----------
+   Classic Cloud TTS and Gemini API TTS are kept completely apart: different addresses, different keys, different ways of charging. The rules for when the paid
+   key may be used are on the server (gemini-audio.js); this only shows them. */
+const KEY_HELP = {free:'From a project in <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">AI Studio</a> with <b>no billing</b>. It can’t cost anything: when the day’s requests run out, it stops.', paid:'Only needed if you want to carry on after that. From a <b>different</b> project, on Prepay with auto-reload off. It charges from the first word, with no free requests first.'};
+function renderEngine(){
+  const S = AUDIO.settings, g = AUDIO.usage.gemini, off = classicOff(), eng = S.type === 'phone' ? 'phone' : cloudType() === 'gemini' ? 'gemini' : 'classic', put = (el, v) => { if (document.activeElement !== el) el.value = v; };
+  $('s-eng-sum').textContent = eng === 'gemini' ? 'Gemini' : eng === 'phone' ? 'your phone' : 'Classic';
+  document.querySelectorAll('#s-engine button').forEach(b => { b.classList.toggle('on', b.dataset.eng === eng); b.setAttribute('aria-pressed', b.dataset.eng === eng); b.disabled = b.dataset.eng === 'classic' && off; b.classList.toggle('greyed', b.disabled); });
+  $('s-eng-hint').textContent = eng === 'phone' ? 'New audio books use your phone’s own voices at the moment. Pick an engine to change that.' : eng === 'gemini' ? (g.hasFree ? (off ? 'Your phone’s voices can still be picked for a book, page or sentence.' : 'Any voice can still be picked for a book, page or sentence.') : 'Gemini needs your free key, below, before it can read anything.') : `Using ${TYPES[cloudType()].n} voices. You can change which in Voices and languages.`;
+  $('s-classic').checked = !off; $('s-classic-t').textContent = `Classic Cloud TTS is ${off ? 'off' : 'on'}`;
+  $('s-classic-d').textContent = off ? 'Nothing is sent to it, and its voices are greyed out. Gemini reads anything that was set to one. Your choices come back if you switch it on again.' : 'Natural, Neural, WaveNet and Studio voices. Switch this off and StuSend won’t send anything to it, so it can’t charge you.';
+  document.querySelectorAll('#s-gem-model button').forEach(b => { b.classList.toggle('on', b.dataset.gm === S.gemini.model); b.setAttribute('aria-pressed', b.dataset.gm === S.gemini.model); });
+  put($('s-gem-style'), S.gemini.style);
+  for (const [k, has] of [['free', g.hasFree], ['paid', g.hasPaid]]){ $(`s-gem-${k}`).placeholder = has ? '•••• saved (paste to replace)' : 'AIza… or AQ.…'; $(`s-gem-${k}-s`).innerHTML = KEY_HELP[k]; document.querySelector(`[data-gkx="${k}"]`).classList.toggle('hidden', !has); }
+  $('s-gem-ai').classList.toggle('hidden', g.hasFree || !g.hasAi);
+  $('s-gem-fb').checked = S.gemini.fallback && g.hasPaid; $('s-gem-fb').disabled = !g.hasPaid; $('s-gem-fb').closest('label').classList.toggle('greyed', !g.hasPaid);
+  $('s-gem-fb-d').textContent = g.hasPaid ? `Only once Google says the daily limit has been reached. It goes back to the free key at ${g.when.split(' ')[0]}.` : 'Add a paid key first.';
+  const time = s => listenTime(s), left = g.limit ? `${Math.max(0, g.limit - g.used)} of ${g.limit} left` : `${g.used} used`;
+  $('s-gem-state').innerHTML = (g.billed ? '<div class="msg err"><b>StuSend has stopped using your free key.</b> Google says its project has billing switched on, so it may have been charging. Replace it below.</div>' : '') +
+    (g.stopped ? '<div class="msg err"><b>Your Prepay credit has run out.</b> StuSend won’t use the paid key again until you say you’ve topped it up. Google can be about 10 minutes behind, so the balance may be slightly below zero.<br><button class="btn small" id="s-gem-top" style="margin-top:8px">I’ve topped up</button></div>' : '') +
+    (g.hasFree && g.checked === 'unknown' ? '<div class="msg info">StuSend couldn’t confirm that your free key is on the Free tier. Check in AI Studio that its project has no billing.</div>' : '') +
+    (g.hasFree ? `<div class="field" style="border-top:0"><span>Free requests today<small>${g.out ? `All used. More at ${esc(g.when)}` : `${g.limit ? '' : 'Google doesn’t say how many you get, so StuSend will learn it the first time they run out. '}Starts again at ${esc(g.when)}`}</small></span><b>${g.out ? 'None left' : left}</b></div>` : '') +
+    (g.paid.n ? `<div class="field"><span>Used from your Prepay credit<small>StuSend’s estimate since ${day(g.paid.since)}: ${plural(g.paid.n, 'request')}, ${time(g.paid.seconds)}</small></span><b>about ${gbp(g.paid.pounds)}</b></div>` : '');
+  const hour = m => m.out * 25 * 3600 / 1e6 * S.allowance.rate, F = g.models.flash, L = g.models.lite;
+  $('s-gem-cost').innerHTML = `<p class="hint" style="margin-top:0">This is nothing like the classic voices. Those count <b>characters</b>, give you some free each <b>month</b>, then charge your card. Gemini’s free key counts <b>requests</b>, gives you some each <b>day</b>, then stops.</p>
+    <table class="cmp"><tr><th></th><th>Free key</th><th>Paid key</th></tr><tr><th>Cost</th><td>Nothing, ever</td><td>About ${gbp(hour(F))} an hour of audio with Flash, ${gbp(hour(L))} with Flash-Lite</td></tr><tr><th>Counted by</th><td>Requests a day. StuSend fits up to about six minutes of audio into each</td><td>Length of the audio: $${F.out} or $${L.out} per million tokens, and a second is 25 tokens. The words themselves add very little</td></tr>
+    <tr><th>When it runs out</th><td>Stops until ${esc(g.when.split(' ')[0])}</td><td>Stops until you top up. £5 is about ${Math.round(5 / hour(F) * 2) / 2} hours of Flash or ${Math.round(5 / hour(L) * 2) / 2} of Flash-Lite</td></tr><tr><th>Privacy</th><td>Google may use what you send to improve its products</td><td>It doesn’t</td></tr></table>
+    <ul class="steps hint" style="margin-top:10px"><li>The paid key has <b>no free requests of its own</b>. It charges from the first word, which is why StuSend always tries the free key first.</li><li>Google’s cut-off runs about 10 minutes behind, so treat a £5 pot as roughly £5. Anything over comes off your next top-up.</li><li>Keep auto-reload off in AI Studio, or the pot refills itself from your card. Credit runs out after 12 months.</li><li>These are Google’s prices from 1 January 2027, before any tax. The pounds are rough. <a href="https://ai.google.dev/gemini-api/docs/pricing" target="_blank" rel="noopener">Google’s price page</a></li></ul>`;
+  $('s-gem-log').innerHTML = g.recent.length ? `<h2 style="margin-top:20px">What used Gemini</h2><div class="ulog">${g.recent.map(r => `<div class="field"><span>${esc(r.title)}<span class="ps" style="display:block">${whenAt(r.at)}, ${time(r.sec)}${r.paid ? '. <b>From your Prepay credit</b>' : ''}</span></span><b>${plural(r.n, 'request')}</b></div>`).join('')}</div>` : '';
+}
+document.querySelectorAll('#s-engine button').forEach(b => b.onclick = () => {
+  const S = AUDIO.settings; if (b.dataset.eng === 'gemini' && !AUDIO.usage.gemini.hasFree){ show('s-gem-msg', 'info', 'Add your free key first, then you can choose Gemini.'); return $('s-gem-free').focus(); }
+  S.type = b.dataset.eng === 'gemini' ? 'gemini' : CLASSIC.includes(keep.get('classic', '')) ? keep.get('classic') : 'hd'; renderAudioSettings(); saveAudioSettings(false, 's-gem-msg');
+});
+// the big switch
+$('s-classic').onchange = async () => {
+  const S = AUDIO.settings, on = $('s-classic').checked; S.classic = on;
+  if (!on){ if (CLASSIC.includes(S.type)) keep.set('classic', S.type); if (S.type !== 'phone') S.type = 'gemini'; } else if (!AUDIO.usage.gemini.hasFree && S.type === 'gemini') S.type = CLASSIC.includes(keep.get('classic', '')) ? keep.get('classic') : 'hd';
+  renderAudioSettings(); toast(on ? 'Classic Cloud TTS is on again.' : 'Classic Cloud TTS is off. Nothing will be sent to it.');
+  clearTimeout(asTimer); try { const r = await call('audio', {action:'saveSettings', settings:S}); setUsage(r.usage); show('s-gem-msg'); } catch(e){ S.classic = !on; renderAudioSettings(); return show('s-gem-msg', 'err', errHtml(e)); }
+  if (on) await loadCloudVoices(true); COUNT = null;
+};
+document.querySelectorAll('#s-gem-model button').forEach(b => b.onclick = async () => { AUDIO.settings.gemini.model = b.dataset.gm; renderEngine(); try { const r = await call('audio', {action:'saveSettings', settings:AUDIO.settings}); setUsage(r.usage); renderAudioSettings(); } catch(e){ show('s-gem-msg', 'err', errHtml(e)); } });
+$('s-gem-style').onchange = () => { AUDIO.settings.gemini.style = $('s-gem-style').value.trim(); saveAudioSettings(false, 's-gem-msg'); };
+async function gemKey(slot, extra, btn){
+  busy(btn, true, extra.remove ? 'Removing…' : 'Checking…'); show('s-gem-msg');
+  try {
+    const r = await call('audio', {action:'geminiKey', slot, ...extra}, 120000); setUsage(r.usage); $(`s-gem-${slot}`).value = ''; busy(btn, false); renderAudioSettings(); loadCloudVoices(true);
+    show('s-gem-msg', 'ok', extra.remove ? 'Key removed.' : slot === 'paid' ? 'Paid key saved. It won’t be used unless you turn on the switch below.' : r.checked === 'free' ? 'Free key saved. Google confirms it’s on the Free tier, so it can’t be charged.' : 'Free key saved, but StuSend couldn’t confirm that it’s on the Free tier. Check in AI Studio that its project has no billing.');
+  } catch(e){ busy(btn, false); show('s-gem-msg', 'err', errHtml(e)); }
+}
+$('set-engine').addEventListener('click', async e => {
+  const save = e.target.closest('[data-gk]'), gone = e.target.closest('[data-gkx]'), top = e.target.closest('#s-gem-top');
+  if (save){ const slot = save.dataset.gk, key = $(`s-gem-${slot}`).value.trim(); return key ? gemKey(slot, {key}, save) : show('s-gem-msg', 'err', 'Paste the key first.'); }
+  if (gone) return gemKey(gone.dataset.gkx, {remove:true}, gone);
+  if (e.target.closest('#s-gem-ai')) return gemKey('free', {useAi:true}, $('s-gem-ai'));
+  if (top){ busy(top, true, 'Saving…'); try { setUsage(await call('audio', {action:'toppedUp'})); renderAudioSettings(); } catch(x){ busy(top, false); show('s-gem-msg', 'err', errHtml(x)); } }
+});
+// using the paid key has to be a deliberate choice
+$('s-gem-fb').onchange = async () => {
+  const on = $('s-gem-fb').checked, G = AUDIO.settings.gemini;
+  if (on && !await ask({title:'Use your paid key?', ok:'Turn it on', html:`<p class="hint" style="margin-top:0">When Google says today’s free requests have run out, StuSend will carry on with your paid key without asking each time, until the free ones start again. That costs about ${gbp(AUDIO.usage.gemini.models[G.model].out * .09 * AUDIO.settings.allowance.rate)} an hour of audio, from your Prepay credit.</p><p class="hint">Check that auto-reload is off in AI Studio, so it can’t take more than you’ve put in.</p>`})){ $('s-gem-fb').checked = false; return; }
+  G.fallback = on; renderEngine(); try { const r = await call('audio', {action:'saveSettings', settings:AUDIO.settings}); setUsage(r.usage); renderAudioSettings(); } catch(e){ G.fallback = !on; renderEngine(); show('s-gem-msg', 'err', errHtml(e)); }
+};
 // every voice for one language, one type at a time: star, note, hide, listen
 async function voiceSheet(code){
   await loadCloudVoices();
   const l = langSet(code), S = () => AUDIO.settings; let noting = null;
   const flip = (list, r, on) => { const i = list.indexOf(r); if (on && i < 0) list.push(r); if (!on) for (let k = list.indexOf(r); k >= 0; k = list.indexOf(r)) list.splice(k, 1); };
-  let type = S().type;
+  let type = S().type === 'phone' ? 'phone' : cloudType();
   const tags = v => ['f', 'm'].filter(w => defaultRef(type, code, w) === v.ref).map(w => `Default ${w.toUpperCase()}`);
   const row = v => `<div class="vrow" data-v="${esc(v.ref)}">${isHidden(v.ref) ? '' : `<button class="btn small ghost icon star${isStar(v.ref) ? ' on' : ''}" type="button" data-va="star" aria-label="Star" aria-pressed="${isStar(v.ref)}">${isStar(v.ref) ? '★' : '☆'}</button>`}
-    <span class="vn">${esc(voiceText(v.ref, true))}<small>${esc([voiceNote(v), ...tags(v)].join(' · '))}</small>${noting === v.ref ? `<input type="text" data-vn maxlength="60" value="${esc(noteOf(v.ref))}" placeholder="e.g. Younger male voice" aria-label="Note">` : ''}</span>${playBtn(v)}
+    <span class="vn">${esc(voiceText(v.ref, true))}<small>${esc([voiceNote(v), ...tags(v)].join(' · '))}</small>${noting === v.ref ? `<input type="text" data-vn maxlength="60" value="${esc(noteOf(v.ref))}" placeholder="e.g. Younger male voice" aria-label="Note">` : ''}</span>${playBtn(v, code)}
     ${isHidden(v.ref) ? '' : `<button class="btn small ghost" type="button" data-va="note">${noting === v.ref ? 'Save' : noteOf(v.ref) ? 'Edit note' : 'Add note'}</button>`}<button class="btn small ghost" type="button" data-va="show">${isHidden(v.ref) ? 'Show' : 'Hide'}</button></div>`;
-  const ofThis = () => allVoices().filter(v => v.tier === type && langCode(v.locale) === code && (type === 'phone' || v.locale === l.locale || isStar(v.ref)));
+  const ofThis = () => allVoices().filter(v => v.tier === type && offered(v, l)).sort((a, b) => near(b, l) - near(a, l));
   const draw = () => {
     const list = ofThis(), on = list.filter(v => !isHidden(v.ref)), off = list.filter(v => isHidden(v.ref)), group = (name, vs, all) => vs.length ? `<div class="hrow" style="margin-top:14px"><span class="vgroup" style="margin:0">${esc(name)}</span><button class="btn small ghost" type="button" data-all="${all}">${all === 'hide' ? 'Hide all' : 'Show all'}</button></div>${vs.map(row).join('')}` : '';
-    return (cloudErr ? `<div class="msg err">${errHtml(cloudErr)}</div>` : '') + `<label class="f" for="vs-type" style="margin-top:0">Type of voice</label><select class="sel" id="vs-type" style="width:100%">${typeOptions(type, code)}</select><p class="hint">${esc(TYPES[type].hint)} Starred voices appear in the drop-downs, next to your defaults.${type === 'phone' ? '' : ' ▶ plays Google’s own sample, which is free.'}</p>` +
+    return (cloudErr ? `<div class="msg err">${errHtml(cloudErr)}</div>` : '') + `<label class="f" for="vs-type" style="margin-top:0">Type of voice</label><select class="sel" id="vs-type" style="width:100%">${typeOptions(type, code)}</select><p class="hint">${esc(TYPES[type].hint)} Starred voices appear in the drop-downs, next to your defaults.${type === 'phone' ? '' : type === 'gemini' ? ' ' + SAMPLES_USE : ' ▶ plays Google’s own sample, which is free.'}</p>` +
       (list.length ? '' : `<p class="hint">${type === 'phone' ? 'No phone voices yet. They appear here once the Android app is connected.' : `Google has ${esc(noneText(code))}.`}</p>`) +
       group(`${TYPES[type].n} voices`, on, 'hide') + group('Hidden by you', off, 'show');
   };
@@ -2177,6 +2325,7 @@ async function voiceSheet(code){
 
 /* ---------- allowance and spending ----------
    Google gives four free allowances a month, one for each kind of cloud voice. USAGE is how they stand; it comes with the home screen, so the banner can show anywhere. */
+document.addEventListener('click', e => { if (e.target.closest('[data-engine]')){ e.preventDefault(); openSetting('set-engine'); } });
 let USAGE = null, bannerWas = '';
 const pct = n => `${n > 0 && n < .1 ? 'under 0.1' : String(Math.floor(n * 10) / 10)}%`;
 function setUsage(u){ USAGE = u || null; if (AUDIO && u) AUDIO.usage = u; renderBanner(); }
@@ -2228,8 +2377,8 @@ async function takeFigures(b){
   } catch(e){ busy(b, false); toast(errText(e)); }
 }
 function renderWatch(){
-  const W = WATCH, last = W && Math.min(...['prices', 'voices'].map(k => W.ok[k] || 0)), bad = W ? Object.entries(W.err) : [], name = {prices:'Prices', voices:'Voices', gemini:'Gemini models'};
-  $('s-watch').innerHTML = `<h2 style="margin-top:20px">Changes at Google</h2><p class="hint" style="margin-top:0">Once a day, when you open StuSend, it checks Google’s prices and free limits, the voices in your languages, and the Gemini models your AI commands can use. If something has changed, a banner flashes at the top.</p>` +
+  const W = WATCH, last = W && Math.min(...['prices', ...(classicOff() ? [] : ['voices'])].map(k => W.ok[k] || 0)), bad = W ? Object.entries(W.err) : [], name = {prices:'Prices', voices:'Voices', gemini:'Gemini models'};
+  $('s-watch').innerHTML = `<h2 style="margin-top:20px">Changes at Google</h2><p class="hint" style="margin-top:0">Once a day, when you open StuSend, it checks Google’s prices and free limits, the voices in your languages, and the Gemini models it can use for AI commands and reading aloud. If something has changed, a banner flashes at the top.</p>` +
     (!W ? '' : `<p class="hint">${last ? `Last checked on ${whenAt(last)}.` : 'Not checked yet.'}${last && !W.news.length ? ` Nothing has changed since it started, on ${day(W.since)}.` : ''}</p>` + (bad.length ? `<div class="msg err">${bad.map(([k, e]) => `<b>${name[k]}:</b> ${esc(e)}`).join('<br>')}<br>StuSend will keep trying.</div>` : '') +
       (W.news.length ? `<div class="ulog">${W.news.map(n => `<div class="field"><span>${esc(n.title)}<span class="ps" style="display:block">${esc(n.text)}</span></span><span class="ps" style="flex:none">${day(n.at)}</span></div>`).join('')}</div>` : '')) +
     '<div class="btns" style="margin-top:10px"><button class="btn small ghost" id="s-watch-now">Check now</button></div><div id="s-watch-msg"></div>';
@@ -2281,7 +2430,7 @@ function usageLog(u){
 function renderUsage(){
   const u = AUDIO.usage, f = n => n.toLocaleString('en-GB'), high = Object.values(u.pots).filter(p => p.state).length;
   $('s-usage-sum').textContent = u.spent > 0 ? `about ${gbp(u.spent)}` : high ? 'running low' : 'free so far';
-  $('s-usage').innerHTML = `<p class="hint" style="margin-top:0">${new Date(u.month + '-15').toLocaleDateString('en-GB', {month:'long', year:'numeric'})}. Google gives you four separate free allowances each month. Your phone’s voices are always free and aren’t counted.</p>` +
+  $('s-usage').innerHTML = `<p class="hint" style="margin-top:0">${new Date(u.month + '-15').toLocaleDateString('en-GB', {month:'long', year:'numeric'})}. Google gives you four separate free allowances each month for its classic voices. Your phone’s are always free and aren’t counted. <b>Gemini works completely differently:</b> <a href="#" data-engine>see what it costs</a>.</p>${classicOff() ? '<div class="msg info">The classic voices are switched off, so none of this is being used.</div>' : ''}` +
     Object.values(u.pots).map(p => `<div class="field" style="display:block"><div class="hrow"><b>${esc(p.name)}</b><span class="ps">${f(p.used)} of ${f(p.free)}${p.used ? ` · ${pct(p.pc)}` : ''}</span></div><div class="bar"><div class="${p.state === 'stop' ? 'stop' : p.state ? 'hot' : ''}" style="width:${p.used ? Math.min(100, Math.max(1, p.pc)) : 0}%"></div></div><span class="ps">${esc(p.note)}. ${p.used <= p.free ? `About ${listenTime((p.free - p.used) / 15)} of listening left` : `${f(p.used - p.free)} past the free allowance`}</span></div>`).join('') +
     `<div class="field"><span>Spent past the allowances</span><b>${u.spent > 0 ? 'about ' + gbp(u.spent) : '£0'}</b></div><p class="hint">This is StuSend’s own count of what it has asked Google to read, and costs are rough. The month starts and ends on US Pacific time, as Google’s does.</p>`;
   $('s-usage-log').innerHTML = usageLog(u);

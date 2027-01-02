@@ -24,11 +24,12 @@ export function id3({title, album, artist = 'StuSend', chapters = [], ms, date =
 }
 
 /* Cut a script's items into requests of a sensible size. A request never crosses from one page to the next, so changing a page
-   only means asking for that page again.  → [{items, first}]  */
+   only means asking for that page again. Gemini's pieces already say which request they go in (g), as it's the requests that are limited.
+   → [{items, first}]  */
 export function requests(items, max = 5000, most = 40){
   const out = []; let cur = null, n = 0;
   items.forEach((it, i) => {
-    if (!cur || it.page !== cur.page || n + it.text.length > max || cur.items.length >= most){ cur = {items:[], first:i, page:it.page}; out.push(cur); n = 0; }
+    if (!cur || (it.g ?? null) !== cur.g || (it.g == null && (it.page !== cur.page || n + it.text.length > max || cur.items.length >= most))){ cur = {items:[], first:i, page:it.page, g:it.g ?? null}; out.push(cur); n = 0; }
     cur.items.push(it); n += it.text.length;
   });
   return out;

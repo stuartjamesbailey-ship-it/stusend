@@ -3,7 +3,7 @@
    Once a day, when StuSend is opened, this compares three of Google's own lists with what they said last time:
      prices   its price list for cloud voices (lib/prices.js): the four charges StuSend uses, and anything new
      voices   its list of voices: new types, and voices that come or go in your languages
-     gemini   the Flash and Flash-Lite models your Gemini key can use. Google doesn't publish their free limits, so those can't be checked
+     gemini   the Flash and Flash-Lite models your Gemini key can use, for AI commands and for reading aloud. Google doesn't publish their free limits, so those can't be checked
    The first look at anything is only remembered. Something that disappears has to be missing from two checks half a day apart before it counts,
    as Google's lists are occasionally incomplete for a moment.
 
@@ -15,9 +15,10 @@ const SP = require('./speech');
 const {POTS} = require('./allowance');
 const {MODELS} = require('./gemini');
 const {UserError} = require('./extract');
+const GV = require('./gemini-voices');
 const HOUR = 3600e3, EVERY = 20 * HOUR, RETRY = 2 * HOUR, TWICE = 12 * HOUR, STALE = 14 * 24 * HOUR, KEEP = 30;
 const TYPE = {hd:'Natural', studio:'Studio', neural:'Neural', basic:'WaveNet'}, FAMILY = {'Chirp3-HD':'hd', Studio:'studio', Neural2:'neural', Wavenet:'basic', Standard:'basic'};
-const MODEL = /^gemini-(\d[\d.]*-flash(-lite)?|flash(-lite)?-latest)$/;
+const MODEL = /^gemini-(\d[\d.]*-flash(-lite)?(-tts)?|flash(-lite)?-latest)$/, SPEECH = /-tts$/;
 const n_ = n => n.toLocaleString('en-GB'), usd = n => '$' + (Number.isInteger(n) ? n_(n) : n.toFixed(2)), and = l => l.length > 1 ? `${l.slice(0, -1).join(', ')} and ${l.at(-1)}` : l[0] || '';
 /* What Google's own name for a charge means → {what, per}. Its list has all sorts: "Count of characters for Chirp3-HD voices", "Cloud TTS API audio output
    token count for Gemini 3.8 Flash" (each Gemini model has one for text in and one for audio out), and things that aren't charged by the million at all. */
@@ -87,13 +88,15 @@ function voices(was, now, gone, at, used){
 
 // now: {model name:what Google calls it}
 function gemini(was, now, gone, at){
-  const news = [], seen = Object.assign({}, now), mine = Object.values(MODELS).map(l => l[0]);
+  const news = [], seen = Object.assign({}, now), mine = [...Object.values(MODELS).map(l => l[0]), ...Object.values(GV.MODELS).map(m => m.id)];
   if (!was) return {seen, news};
-  const fresh = Object.keys(now).filter(m => !was[m]);
+  const all = Object.keys(now).filter(m => !was[m]), fresh = all.filter(m => !SPEECH.test(m)), voices = all.filter(m => SPEECH.test(m) && Object.keys(was).some(x => SPEECH.test(x)));
+  if (voices.length) news.push({title:`New Gemini model${voices.length > 1 ? 's' : ''} for reading aloud: ${and(voices.map(m => now[m]))}`, text:'StuSend keeps using the two it knows, so it would need updating to use this.'});
   if (fresh.length) news.push({title:`New Gemini model${fresh.length > 1 ? 's' : ''}: ${and(fresh.map(m => now[m]))}`, text:'Your AI commands ask for Google’s latest Flash or Flash-Lite, so they move to new ones without you doing anything. The free limits can change when that happens, and Google doesn’t publish those.'});
   const lost = vanished(mine.filter(m => was[m]).map(m => 'model ' + m), k => !!now[k.slice(6)], gone, at).map(k => k.slice(6));
   for (const m of mine) if (was[m] && !now[m] && !lost.includes(m)) seen[m] = was[m];
-  if (lost.length) news.push({title:`Google has withdrawn ${and(lost.map(m => was[m]))}`, text:'Your AI commands use that. StuSend will try an older model in its place, which may stop working too.', bad:true});
+  const mute = lost.filter(m => SPEECH.test(m)); if (mute.length) news.push({title:`Google has withdrawn ${and(mute.map(m => was[m]))}`, text:'That’s one of the models Gemini’s voices use here. Choose the other one in Settings, under Voice engine.', bad:true});
+  if (lost.length > mute.length) news.push({title:`Google has withdrawn ${and(lost.filter(m => !mute.includes(m)).map(m => was[m]))}`, text:'Your AI commands use that. StuSend will try an older model in its place, which may stop working too.', bad:true});
   return {seen, news};
 }
 
@@ -115,13 +118,13 @@ async function check({was, settings, geminiKey, now = Date.now()}){
   const w = Object.assign({since:now, ok:{}, err:{}, seen:{}, gone:{}, news:[]}, was ? JSON.parse(JSON.stringify(was)) : {}), news = [];
   const parts = {
     prices:async () => { const x = await PR.skus(); if (!Object.values(POTS).some(p => x[p.sku] && x[p.sku].usd != null)) throw new UserError('Google’s price list couldn’t be understood.'); return prices(w.seen.prices || null, x, w.gone, now); },
-    voices:async () => voices(w.seen.voices || null, await voicesNow(settings), w.gone, now, usedVoices(settings)),
+    voices:settings.classic === false ? async () => null : async () => voices(w.seen.voices || null, await voicesNow(settings), w.gone, now, usedVoices(settings)),
     gemini:geminiKey ? async () => gemini(w.seen.gemini || null, await modelsNow(geminiKey), w.gone, now) : null
   };
   await Promise.all(Object.entries(parts).map(async ([k, fn]) => {
     delete w.err[k];
     if (!fn){ delete w.ok[k]; delete w.seen[k]; return; }
-    try { const r = await fn(); w.seen[k] = r.seen; w.ok[k] = now; news.push(...r.news); }
+    try { const r = await fn(); if (!r) return; w.seen[k] = r.seen; w.ok[k] = now; news.push(...r.news); }
     catch(e){ if (!(e instanceof UserError)) console.error('watch', k, e); w.err[k] = e instanceof UserError ? e.message : 'Google couldn’t be reached.'; }
   }));
   news.sort((a, b) => !!b.bad - !!a.bad);
