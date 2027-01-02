@@ -18,8 +18,13 @@ const {UserError} = require('./extract');
 const HOUR = 3600e3, EVERY = 20 * HOUR, RETRY = 2 * HOUR, TWICE = 12 * HOUR, STALE = 14 * 24 * HOUR, KEEP = 30;
 const TYPE = {hd:'Natural', studio:'Studio', neural:'Neural', basic:'WaveNet'}, FAMILY = {'Chirp3-HD':'hd', Studio:'studio', Neural2:'neural', Wavenet:'basic', Standard:'basic'};
 const MODEL = /^gemini-(\d[\d.]*-flash(-lite)?|flash(-lite)?-latest)$/;
-const n_ = n => n.toLocaleString('en-GB'), usd = n => '$' + (Number.isInteger(n) ? n : n.toFixed(2)), and = l => l.length > 1 ? `${l.slice(0, -1).join(', ')} and ${l.at(-1)}` : l[0] || '';
-const plain = d => String(d || 'Something without a name').replace(/^(Cloud TTS API |Count of characters for (using )?)/i, '').replace(/\.$/, '');
+const n_ = n => n.toLocaleString('en-GB'), usd = n => '$' + (Number.isInteger(n) ? n_(n) : n.toFixed(2)), and = l => l.length > 1 ? `${l.slice(0, -1).join(', ')} and ${l.at(-1)}` : l[0] || '';
+/* What Google's own name for a charge means → {what, per}. Its list has all sorts: "Count of characters for Chirp3-HD voices", "Cloud TTS API audio output
+   token count for Gemini 3.8 Flash" (each Gemini model has one for text in and one for audio out), and things that aren't charged by the million at all. */
+function charge(name){
+  const s = String(name || '').trim().replace(/\.$/, ''), t = /^Cloud TTS API (text|audio) (?:input|output) token count for (.+?)(?: TTS)?$/i.exec(s), c = /^Count of characters for (?:using )?(.+)$/i.exec(s);
+  return t ? {what:`${t[2]} speech`, per:`million tokens of ${t[1].toLowerCase()}`} : c ? {what:c[1], per:'million characters'} : {what:s || 'something without a name', per:/character/i.test(s) ? 'million characters' : /token/i.test(s) ? 'million tokens' : null};
+}
 
 // which of these have really gone? gone remembers when each was first missed
 function vanished(things, here, gone, now){
@@ -33,17 +38,18 @@ function vanished(things, here, gone, now){
 
 /* Each of these takes what was seen last time and what's there now → {seen, news}. was is null the first time */
 function prices(was, now, gone, at){
-  const news = [], seen = Object.assign({}, now), pots = Object.entries(POTS), skuOf = id => pots.find(([, p]) => p.sku === id);
+  const news = [], added = new Map(), seen = Object.assign({}, now), pots = Object.entries(POTS), skuOf = id => pots.find(([, p]) => p.sku === id);
   if (!was) return {seen, news};
   for (const [id, x] of Object.entries(now)){
     const o = was[id], pot = skuOf(id);
-    if (!o) news.push({title:`New on Google’s price list: ${plain(x.name)}`, text:`${x.usd == null ? '' : `${x.free ? `${n_(x.free)} free a month, then ` : ''}${usd(x.usd)} per million. `}StuSend doesn’t use this at the moment.`, link:'prices'});
+    if (!o){ const {what, per} = charge(x.name); added.set(what, [...(added.get(what) || []), x.usd != null && per && `${x.free ? `${n_(x.free)} free a month, then ` : ''}${usd(x.usd)} per ${per}`].filter(Boolean)); }
     else if (pot && x.usd != null && o.usd != null && (o.free !== x.free || o.usd !== x.usd)){
       const free = o.free !== x.free, price = o.usd !== x.usd;
       news.push({title:`${pot[1].name}: Google has changed ${free && price ? 'the free limit and the price' : free ? 'the free limit' : 'the price'}`, bad:x.free < o.free || x.usd > o.usd, set:{[pot[0]]:{free:x.free, usd:x.usd}}, link:'prices',
         text:[free && `${n_(x.free)} free characters a month, was ${n_(o.free)}.`, price && `After that, ${usd(x.usd)} a million, was ${usd(o.usd)}.`].filter(Boolean).join(' ')});
     }
   }
+  for (const [what, each] of added) news.push({title:`New on Google’s price list: ${what}`, text:`${each.length ? and(each) + '. ' : ''}StuSend doesn’t use this at the moment.`, link:'prices'});
   const mine = pots.map(([, p]) => p.sku).filter(id => was[id] && was[id].usd != null), lost = vanished(mine.map(id => 'price ' + id), k => { const x = now[k.slice(6)]; return !!x && x.usd != null; }, gone, at).map(k => k.slice(6));
   for (const id of lost) news.push({title:`${skuOf(id)[1].name}: no longer on Google’s price list`, text:'StuSend is still using the old free limit and price. Check Google’s price page before relying on them.', bad:true, link:'prices'});
   for (const id of mine) if (!lost.includes(id) && !(now[id] && now[id].usd != null)) seen[id] = was[id];            // missed once: remembered until it's certain
