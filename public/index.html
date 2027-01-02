@@ -584,7 +584,11 @@ details.set>div{padding:0 16px 16px}
       <div id="s-msg"></div>
     </div></details>
     <details class="card set" id="set-engine"><summary>Voice engine <small id="s-eng-sum"></small></summary><div>
-      <div class="field tall" style="border:0;padding-top:0"><span>Engine<small>Reads new audio books, and cloud ones where you haven’t chosen a voice</small></span><div class="seg" id="s-engine" role="group" aria-label="Engine"><button type="button" data-eng="classic">Classic Cloud TTS</button><button type="button" data-eng="gemini">Gemini API TTS<br><small>AI Studio</small></button></div><p class="hint" id="s-eng-hint"></p></div>
+      <div class="field tall" style="border:0;padding-top:0"><span>Engine<small>Reads new audio books, and cloud ones where you haven’t chosen a voice</small></span><div class="seg" id="s-engine" role="group" aria-label="Engine"><button type="button" data-eng="classic">Classic Cloud TTS</button><button type="button" data-eng="gemini">Gemini API TTS<br><small id="s-eng-need">AI Studio</small></button></div><p class="hint" id="s-eng-hint"></p>
+        <div class="msg info hidden" id="s-eng-key"><b>Gemini needs your free key first</b><br><span id="s-eng-key-t"></span>
+          <input type="password" id="s-eng-in" placeholder="AIza… or AQ.…" aria-label="Free Gemini key" autocomplete="off" autocapitalize="off" style="margin:10px 0 8px">
+          <div class="btns"><button class="btn small" type="button" id="s-eng-save">Check and save</button><button class="btn small ghost hidden" type="button" id="s-eng-ai">Use my AI commands key</button></div></div>
+        <div id="s-eng-msg"></div></div>
       <label class="bigsw" id="s-classic-box"><span><b id="s-classic-t">Classic Cloud TTS is on</b><small id="s-classic-d"></small></span><input type="checkbox" id="s-classic"><span class="tg"></span></label>
       <h2 style="margin-top:20px">Gemini API TTS (AI Studio)</h2>
       <div id="s-gem-state"></div>
@@ -2233,17 +2237,20 @@ $('s-type').onchange = () => { AUDIO.settings.type = $('s-type').value; renderAu
    Classic Cloud TTS and Gemini API TTS are kept completely apart: different addresses, different keys, different ways of charging. The rules for when the paid
    key may be used are on the server (gemini-keys.js); this only shows them. */
 const KEY_HELP = {free:'From a project in <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">AI Studio</a> with <b>no billing</b>. It can’t cost anything: when the day’s requests run out, it stops.', paid:'Only needed if you want to carry on after that. From a <b>different</b> project, on Prepay with auto-reload off. It charges from the first word, with no free requests first.'};
+let engWait = false;      // Gemini's been picked, but there's no key for it yet: it takes over as soon as there is
 function renderEngine(){
   const S = AUDIO.settings, g = AUDIO.usage.gemini, off = classicOff(), eng = S.type === 'phone' ? 'phone' : cloudType() === 'gemini' ? 'gemini' : 'classic', put = (el, v) => { if (document.activeElement !== el) el.value = v; };
   $('s-eng-sum').textContent = eng === 'gemini' ? 'Gemini' : eng === 'phone' ? 'your phone' : 'Classic';
-  document.querySelectorAll('#s-engine button').forEach(b => { b.classList.toggle('on', b.dataset.eng === eng); b.setAttribute('aria-pressed', b.dataset.eng === eng); b.disabled = b.dataset.eng === 'classic' && off; b.classList.toggle('greyed', b.disabled); });
+  document.querySelectorAll('#s-engine button').forEach(b => { const on = b.dataset.eng === (engWait ? 'gemini' : eng); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); b.disabled = b.dataset.eng === 'classic' && off; b.classList.toggle('greyed', b.disabled); });
   $('s-eng-hint').textContent = eng === 'phone' ? 'New audio books use your phone’s own voices at the moment. Pick an engine to change that.' : eng === 'gemini' ? (g.hasFree ? (off ? 'Your phone’s voices can still be picked for a book, page or sentence.' : 'Any voice can still be picked for a book, page or sentence.') : 'Gemini needs your free key, below, before it can read anything.') : `Using ${TYPES[cloudType()].n} voices. You can change which in Voices and languages.`;
   $('s-classic').checked = !off; $('s-classic-t').textContent = `Classic Cloud TTS is ${off ? 'off' : 'on'}`;
   $('s-classic-d').textContent = off ? 'Nothing is sent to it, and its voices are greyed out. Gemini reads anything that was set to one. Your choices come back if you switch it on again.' : 'Natural, Neural, WaveNet and Studio voices. Switch this off and StuSend won’t send anything to it, so it can’t charge you.';
   document.querySelectorAll('#s-gem-model button').forEach(b => { b.classList.toggle('on', b.dataset.gm === S.gemini.model); b.setAttribute('aria-pressed', b.dataset.gm === S.gemini.model); });
   put($('s-gem-style'), S.gemini.style);
   for (const [k, has] of [['free', g.hasFree], ['paid', g.hasPaid]]){ $(`s-gem-${k}`).placeholder = has ? '•••• saved (paste to replace)' : 'AIza… or AQ.…'; $(`s-gem-${k}-s`).innerHTML = KEY_HELP[k]; document.querySelector(`[data-gkx="${k}"]`).classList.toggle('hidden', !has); }
-  $('s-gem-ai').classList.toggle('hidden', g.hasFree || !g.hasAi);
+  $('s-gem-ai').classList.toggle('hidden', g.hasFree || !g.hasAi); $('s-eng-ai').classList.toggle('hidden', !g.hasAi);
+  const need = !g.hasFree && (engWait || eng === 'gemini'); $('s-eng-key').classList.toggle('hidden', !need); $('s-eng-hint').classList.toggle('hidden', need); $('s-eng-need').textContent = g.hasFree ? 'AI Studio' : 'AI Studio. Needs a free key';
+  $('s-eng-key-t').innerHTML = `Paste it here and Gemini takes over straight away.${eng === 'gemini' ? '' : ` Until then, ${eng === 'phone' ? 'your phone’s voices carry' : 'Classic carries'} on as normal.`} Use a key f${KEY_HELP.free.slice(1)}`;
   $('s-gem-fb').checked = S.gemini.fallback && g.hasPaid; $('s-gem-fb').disabled = !g.hasPaid; $('s-gem-fb').closest('label').classList.toggle('greyed', !g.hasPaid);
   $('s-gem-fb-d').textContent = g.hasPaid ? `Only once Google says the daily limit has been reached. It goes back to the free key at ${g.when.split(' ')[0]}. AI commands have their own switch, under AI with Gemini.` : 'Add a paid key first.';
   const time = s => listenTime(s), left = g.limit ? `${Math.max(0, g.limit - g.used)} of ${g.limit} left` : `${g.used} used`;
@@ -2288,12 +2295,12 @@ $('s-ai-fb').onchange = async () => {
   G.textFallback = on; renderAIKey(); try { const r = await call('audio', {action:'saveSettings', settings:AUDIO.settings}); setUsage(r.usage); renderAudioSettings(); } catch(e){ G.textFallback = !on; renderAIKey(); show('s-gemini-msg', 'err', errHtml(e)); }
 };
 document.querySelectorAll('#s-engine button').forEach(b => b.onclick = () => {
-  const S = AUDIO.settings; if (b.dataset.eng === 'gemini' && !AUDIO.usage.gemini.hasFree){ show('s-gem-msg', 'info', 'Add your free key first, then you can choose Gemini.'); return $('s-gem-free').focus(); }
+  const S = AUDIO.settings; show('s-eng-msg'); engWait = b.dataset.eng === 'gemini' && !AUDIO.usage.gemini.hasFree; if (engWait) return renderEngine();
   S.type = b.dataset.eng === 'gemini' ? 'gemini' : CLASSIC.includes(keep.get('classic', '')) ? keep.get('classic') : 'hd'; renderAudioSettings(); saveAudioSettings(false, 's-gem-msg');
 });
 // the big switch
 $('s-classic').onchange = async () => {
-  const S = AUDIO.settings, on = $('s-classic').checked; S.classic = on;
+  const S = AUDIO.settings, on = $('s-classic').checked; S.classic = on; engWait = false;
   if (!on){ if (CLASSIC.includes(S.type)) keep.set('classic', S.type); if (S.type !== 'phone') S.type = 'gemini'; } else if (!AUDIO.usage.gemini.hasFree && S.type === 'gemini') S.type = CLASSIC.includes(keep.get('classic', '')) ? keep.get('classic') : 'hd';
   renderAudioSettings(); toast(on ? 'Classic Cloud TTS is on again.' : 'Classic Cloud TTS is off. Nothing will be sent to it.');
   clearTimeout(asTimer); try { const r = await call('audio', {action:'saveSettings', settings:S}); setUsage(r.usage); show('s-gem-msg'); } catch(e){ S.classic = !on; renderAudioSettings(); return show('s-gem-msg', 'err', errHtml(e)); }
@@ -2301,13 +2308,17 @@ $('s-classic').onchange = async () => {
 };
 document.querySelectorAll('#s-gem-model button').forEach(b => b.onclick = async () => { AUDIO.settings.gemini.model = b.dataset.gm; renderEngine(); try { const r = await call('audio', {action:'saveSettings', settings:AUDIO.settings}); setUsage(r.usage); renderAudioSettings(); } catch(e){ show('s-gem-msg', 'err', errHtml(e)); } });
 $('s-gem-style').onchange = () => { AUDIO.settings.gemini.style = $('s-gem-style').value.trim(); saveAudioSettings(false, 's-gem-msg'); };
-async function gemKey(slot, extra, btn){
-  busy(btn, true, extra.remove ? 'Removing…' : 'Checking…'); show('s-gem-msg');
+async function gemKey(slot, extra, btn, at = 's-gem-msg'){
+  busy(btn, true, extra.remove ? 'Removing…' : 'Checking…'); show(at);
   try {
-    const r = await call('audio', {action:'geminiKey', slot, ...extra}, 120000); if (r.gemini) AUDIO.settings.gemini = r.gemini; setUsage(r.usage); $(`s-gem-${slot}`).value = ''; busy(btn, false); renderAudioSettings(); loadCloudVoices(true);
-    show('s-gem-msg', 'ok', extra.remove ? 'Key removed.' : slot === 'paid' ? 'Paid key saved. It won’t be used unless you turn on the switch below.' : r.checked === 'free' ? 'Free key saved. Google confirms it’s on the Free tier, so it can’t be charged.' : 'Free key saved, but StuSend couldn’t confirm that it’s on the Free tier. Check in AI Studio that its project has no billing.');
-  } catch(e){ busy(btn, false); show('s-gem-msg', 'err', errHtml(e)); }
+    const r = await call('audio', {action:'geminiKey', slot, ...extra}, 120000); if (r.gemini) AUDIO.settings.gemini = r.gemini; setUsage(r.usage); $(`s-gem-${slot}`).value = ''; if (slot === 'free') $('s-eng-in').value = ''; busy(btn, false);
+    const start = slot === 'free' && !extra.remove && engWait; if (start){ engWait = false; AUDIO.settings.type = 'gemini'; await call('audio', {action:'saveSettings', settings:AUDIO.settings}).then(x => setUsage(x.usage)); }
+    renderAudioSettings(); loadCloudVoices(true);
+    show(at, 'ok', (start ? 'Gemini now reads new audio books. ' : '') + (extra.remove ? 'Key removed.' : slot === 'paid' ? 'Paid key saved. It won’t be used unless you turn on the switch below.' : r.checked === 'free' ? 'Free key saved. Google confirms it’s on the Free tier, so it can’t be charged.' : 'Free key saved, but StuSend couldn’t confirm that it’s on the Free tier. Check in AI Studio that its project has no billing.'));
+  } catch(e){ busy(btn, false); show(at, 'err', errHtml(e)); }
 }
+$('s-eng-save').onclick = () => { const key = $('s-eng-in').value.trim(); return key ? gemKey('free', {key}, $('s-eng-save'), 's-eng-msg') : show('s-eng-msg', 'err', 'Paste the key first.'); };
+$('s-eng-ai').onclick = () => gemKey('free', {useAi:true}, $('s-eng-ai'), 's-eng-msg');
 $('set-engine').addEventListener('click', async e => {
   const save = e.target.closest('[data-gk]'), gone = e.target.closest('[data-gkx]'), top = e.target.closest('#s-gem-top');
   if (save){ const slot = save.dataset.gk, key = $(`s-gem-${slot}`).value.trim(); return key ? gemKey(slot, {key}, save) : show('s-gem-msg', 'err', 'Paste the key first.'); }
