@@ -181,7 +181,7 @@ details.more[open] summary::before{content:"▾ "}
 #toast{position:fixed;left:16px;right:16px;margin:0 auto;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateY(30px);opacity:0;pointer-events:none;z-index:60;background:var(--ink);color:var(--on);border-radius:12px;padding:12px 15px;font-size:14px;display:flex;gap:12px;align-items:center;width:fit-content;box-shadow:0 6px 24px rgba(0,0,0,.25);transition:.2s}
 #toast.on{opacity:1;transform:none;pointer-events:auto}
 #toast button{border:0;background:none;color:var(--toast-link);font-weight:600;padding:4px;cursor:pointer;white-space:nowrap}
-@media (prefers-reduced-motion:reduce){#toast,.chap .tog i{transition:none}}
+@media (prefers-reduced-motion:reduce){#toast,.chap .tog i{transition:none}#banner .flash{animation:none;outline:3px solid var(--accent)}}
 .steps{margin:6px 0 0;padding-left:20px;font-size:14px}
 .steps li{margin:4px 0}
 a{color:var(--accent)}
@@ -258,6 +258,9 @@ input.num{width:74px!important;padding:8px 10px!important;text-align:right;font-
 .vpair input{display:block;margin-top:3px;color:var(--ink)}
 #banner .msg{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
 #banner .btn{flex:none;margin:-3px -5px 0 0;color:inherit}#banner a{color:inherit}
+#banner .acts{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin-top:7px}#banner .acts .btn{margin:0;background:var(--card);color:var(--ink)}
+#banner .flash{animation:flash .7s ease-in-out 3}
+@keyframes flash{50%{box-shadow:0 0 0 5px var(--accent);transform:scale(1.008)}}
 a.btn{text-decoration:none;display:inline-block}
 /* an audio page: a box for each sentence */
 .aphead{display:flex;gap:10px 18px;flex-wrap:wrap;align-items:flex-end}
@@ -403,6 +406,7 @@ details.set>div{padding:0 16px 16px}
         <button class="btn ghost" id="quick-audio">Quick audio</button>
       </div>
     </div>
+    <div id="q-making"></div>
     <div id="queue"></div>
     </div><div>
     <div id="send-msg"></div>
@@ -575,7 +579,8 @@ details.set>div{padding:0 16px 16px}
       <div class="field tall"><label for="s-type">Default type of voice<small>For new audio books, and cloud ones where you haven’t chosen</small></label><select class="sel" id="s-type"></select><p class="hint" id="s-type-hint"></p></div>
       <div class="langs" id="s-langs"><p class="hint">Loading…</p></div>
       <div class="field"><span>Add a language</span><select class="sel" id="s-lang-add"></select></div>
-      <div class="field tall"><label for="s-quick">Quick audio voice<small>English, read by your phone</small></label><select class="sel" id="s-quick"></select></div>
+      <div class="field tall"><span>Quick audio voice<small>For the Quick audio button on a page. English only</small></span>
+        <div class="vpair" style="grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)"><label>Type<select class="sel" id="s-qtype"></select></label><label>Voice<select class="sel" id="s-quick"></select></label></div><p class="hint" id="s-quick-hint"></p></div>
     </div></details>
     <details class="card set" id="set-usage"><summary>Allowance and spending <small id="s-usage-sum"></small></summary><div>
       <div id="s-usage"></div>
@@ -589,6 +594,7 @@ details.set>div{padding:0 16px 16px}
       <div id="s-pots" style="margin-top:8px"></div>
       <div class="field"><label for="s-rate">Pounds to the dollar<small>Google’s prices are in dollars</small></label><span class="unit">£<input type="text" inputmode="decimal" class="num" id="s-rate"></span></div>
       <p class="hint" id="s-prices-at"></p>
+      <div id="s-watch"></div>
       <div id="s-usage-log"></div>
     </div></details>
     </div><div>
@@ -743,7 +749,7 @@ function bringLook(){
 Au.onAuthStateChanged(auth, async u => {
   $('tabs').classList.toggle('hidden', !u);
   $('who').textContent = u ? u.email : '';
-  if (!u){ setUsage(null); showApp(false); return view('signin'); }
+  if (!u){ WATCH = null; watchAt = 0; setUsage(null); showApp(false); return view('signin'); }
   const known = keep.get('me', null) === u.uid;
   const open = () => { showApp(true); view('pages'); loadHome(); };
   if (known) open(); else { view(null); }
@@ -756,7 +762,9 @@ Au.onAuthStateChanged(auth, async u => {
   if (!known){ if (!bad) keep.set('me', u.uid); open(); }
   if (bad) show('send-msg', 'err', esc(errText(bad))); else { fillSettings(); bringLook(); }
   handleIncoming();
+  if (!bad) watchGoogle();
 });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && auth.currentUser && SETTINGS) watchGoogle(); });
 // come back to the page after being elsewhere (the Android app, say) and see what's changed
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && auth.currentUser && ['pages', 'books'].includes(VIEW) && EDIT.mode === 'new') loadHome(); });
 
@@ -1290,15 +1298,26 @@ async function quickAudio(pageId, btn){
   try {
     const r = await call('audio', {action:'queue', kind:'quick', pageId});
     if (btn) busy(btn, false);
+    if (r.here) return quickHere(r.pageId, r.title);
     if (r.notEnglish){
       const pick = await menu(`This looks like ${r.language}`, [['abook', 'Make an audio book instead', `It can use a ${r.language} voice. The page moves out of Pages and into a new book.`], ['force', 'Read it in the English voice anyway']], '<p class="hint" style="margin-top:0">Quick audio only reads English.</p>');
       if (pick === 'abook') return audioBookFrom(pageId, r.title);
-      if (pick === 'force') return queued(await call('audio', {action:'queue', kind:'quick', pageId, force:true}), r.title);
+      if (pick === 'force'){ const f = await call('audio', {action:'queue', kind:'quick', pageId, force:true}); return f.here ? quickHere(f.pageId, f.title) : queued(f, r.title); }
       return;
     }
     return queued(r, r.job.title);
   } catch(e){ if (btn) busy(btn, false); show('send-msg', 'err', errHtml(e)); $('send-msg').scrollIntoView({block:'center'}); }
 }
+// with one of Google's voices, it's made here and downloaded, like a cloud audio book
+let QUICK = null;
+async function quickHere(pageId, title){
+  if (QUICK) return toast('Let the one being made finish first.');
+  const job = QUICK = {stop:false}; $('q-making').innerHTML = '';
+  setTimeout(() => $('q-making').scrollIntoView({behavior:'smooth', block:'center'}), 80);
+  const r = await makeFile({title, what:{pageId}, at:'q-making', job, on:() => true}); QUICK = null;
+  if (r){ renderQueue(); loadHome(); }
+}
+$('q-making').addEventListener('click', e => { if (e.target.closest('[data-shut]')) $('q-making').innerHTML = ''; });
 // a one-page audio book, where the voices and gaps can be chosen
 async function audioBookFrom(pageId, title){
   try { const r = await call('books', {action:'movePages', bookId:'inbox', pageIds:[pageId], newTitle:title, newType:'audio'}); await loadHome(); openBook(r.book.id); toast('Moved out of Pages and into this new book.'); }
@@ -1856,29 +1875,33 @@ async function cleared(what){
       '<p class="hint">Allowing it covers this job only. The next one will ask again. You could also use your phone’s voices or another kind of cloud voice, or wait until next month.</p>'});
   return yes ? {allow:(await call('audio', {action:'quote', ...what, allow:true})).allow} : null;
 }
-async function makeHere(book){
-  const btn = $('bk-make'), job = MAKING = {bookId:book.id, stop:false};
-  btn.disabled = true;
-  const say = (done, total, text) => { if (!BOOK || BOOK.book.id !== book.id) return; $('bk-progress').innerHTML = `<div class="count"><div class="hrow"><span>${esc(text)}</span><button class="btn small ghost" id="mk-stop">Stop</button></div><div class="bar"><div style="width:${total ? Math.round(done / total * 100) : 0}%"></div></div><span class="hint">Keep this page open until it’s finished.</span></div>`; $('mk-stop').onclick = () => { job.stop = true; $('mk-stop').textContent = 'Stopping…'; }; };
-  let wake = null; const stay = async () => { try { wake = await navigator.wakeLock.request('screen'); } catch {} };
+/* what: {bookId} or {pageId}. at: the id of where to show how it's going, and on() whether that's still the right thing to show there.
+   job.stop can be set to stop it → what the server says once it's made, or null if it wasn't */
+async function makeFile({title, what, at, job, on}){
+  const el = $(at), put = html => { if (on()) el.innerHTML = html; };
+  const say = (done, total, text) => {
+    put(`<div class="count"><div class="hrow"><span>${esc(text)}</span><button class="btn small ghost" data-stop>Stop</button></div><div class="bar"><div style="width:${total ? Math.round(done / total * 100) : 0}%"></div></div><span class="hint">Keep this page open until it’s finished.</span></div>`);
+    const b = on() && el.querySelector('[data-stop]'); if (b) b.onclick = () => { job.stop = true; b.textContent = 'Stopping…'; };
+  };
+  let wake = null, made = null; const stay = async () => { try { wake = await navigator.wakeLock.request('screen'); } catch {} };
   const back = () => { if (document.visibilityState === 'visible') stay(); };
   const warn = e => { e.preventDefault(); e.returnValue = ''; };
   document.addEventListener('visibilitychange', back); window.addEventListener('beforeunload', warn); stay(); cache.tidy();
   try {
     say(0, 1, 'Getting ready…');
-    const [{id3, requests, msOf}, s] = await Promise.all([import('/mp3.js'), call('audio', {action:'script', bookId:book.id}, 200000)]);
+    const [{id3, requests, msOf}, s] = await Promise.all([import('/mp3.js'), call('audio', {action:'script', ...what}, 200000)]);
     // anything already made on this device doesn't need asking for again
     const files = s.files.map(f => ({f, reqs:requests(f.items).map(r => ({...r, items:r.items.map(({name, text, speed, gap}) => ({name, text, speed, gap}))}))}));
     const voices = {}, all = files.flatMap(x => x.reqs);
     for (const r of all){ r.key = await keyOf(r.items); r.part = await cache.get(r.key); r.n = r.items.reduce((a, i) => a + i.text.length, 0); if (!r.part) for (const i of r.items) voices[i.name] = (voices[i.name] || 0) + i.text.length; }
     const ok = Object.keys(voices).length ? await cleared({voices}) : {}; if (!ok) throw new Error('__stop');
     const total = all.reduce((a, r) => a + r.n, 0); let done = all.filter(r => r.part).reduce((a, r) => a + r.n, 0);
-    say(done, total, `Reading “${book.title}”…`);
+    say(done, total, `Reading “${title}”…`);
     const todo = all.filter(r => !r.part);
     await Promise.all([0, 1].map(async () => {
       while (todo.length && !job.stop && !job.err){
         const r = todo.shift();
-        try { const a = await call('audio', {action:'speak', items:r.items, allow:ok.allow, title:book.title}, 280000); r.part = {blob:new Blob([b64(a.mp3)]), starts:a.starts, at:Date.now()}; await cache.put(r.key, r.part); done += r.n; say(done, total, `Reading “${book.title}”…`); }
+        try { const a = await call('audio', {action:'speak', items:r.items, allow:ok.allow, title}, 280000); r.part = {blob:new Blob([b64(a.mp3)]), starts:a.starts, at:Date.now()}; await cache.put(r.key, r.part); done += r.n; if (!job.stop) say(done, total, `Reading “${title}”…`); }
         catch(e){ job.err = job.err || e; }
       }
     }));
@@ -1889,17 +1912,23 @@ async function makeHere(book){
     for (const {f, reqs} of files){
       const starts = []; let ms = 0;
       for (const r of reqs){ r.part.starts.forEach((t, i) => { starts[r.first + i] = ms + t; }); ms += msOf(r.part.blob.size); }
-      const tag = id3({title:f.title, album:book.title, chapters:f.marks.map(m => ({title:m.title, start:starts[m.at] || 0})), ms});
+      const tag = id3({title:f.title, album:title, chapters:f.marks.map(m => ({title:m.title, start:starts[m.at] || 0})), ms});
       const name = fileName(f.name) + '.mp3', blob = new Blob([tag, ...reqs.map(r => r.part.blob)], {type:'audio/mpeg'});
       out.push({name, size:blob.size, ms, url:save(blob, name)});
       if (files.length > 1) await new Promise(ok => setTimeout(ok, 600));
     }
-    $('bk-progress').innerHTML = `<div class="msg ok"><b>${out.length > 1 ? `${out.length} files downloaded` : 'Downloaded'}</b><br>${out.map(o => `<a href="${o.url}" download="${esc(o.name)}">${esc(o.name)}</a> · ${listenTime(o.ms / 1000)}, ${mb(o.size)}`).join('<br>')}<br><span class="hint">Tap a name to download it again. In Pocket Casts, add it from Profile, then Files.</span></div>`;
-    const b = await call('audio', {action:'made', bookId:book.id, allow:ok.allow}); if (BOOK && BOOK.book.id === b.id) BOOK.book.lastMadeAt = b.lastMadeAt; loadHome();
+    put(`<div class="msg ok"><b>${out.length > 1 ? `${out.length} files downloaded` : 'Downloaded'}</b><br>${out.map(o => `<a href="${o.url}" download="${esc(o.name)}">${esc(o.name)}</a> · ${listenTime(o.ms / 1000)}, ${mb(o.size)}`).join('<br>')}<br><span class="hint">Tap a name to download it again. In Pocket Casts, add it from Profile, then Files.</span>${what.pageId ? '<br><button class="btn small ghost" type="button" data-shut style="margin-top:7px">Close</button>' : ''}</div>`);
+    made = await call('audio', {action:'made', ...what, allow:ok.allow});
   } catch(e){
-    if (BOOK && BOOK.book.id === book.id) $('bk-progress').innerHTML = e.message === '__stop' ? (job.stop ? '<p class="hint">Stopped. What was already read is kept on this device for a week, so it won’t be counted twice.</p>' : '') : `<div class="msg err">${errHtml(e)}<br>What was already read is kept on this device, so trying again carries on from there.</div>`;
+    put(e.message === '__stop' ? (job.stop ? '<p class="hint">Stopped. What was already read is kept on this device for a week, so it won’t be counted twice.</p>' : '') : `<div class="msg err">${errHtml(e)}<br>What was already read is kept on this device, so trying again carries on from there.</div>`);
   }
   document.removeEventListener('visibilitychange', back); window.removeEventListener('beforeunload', warn); try { if (wake) await wake.release(); } catch {}
+  return made;
+}
+async function makeHere(book){
+  const btn = $('bk-make'), job = MAKING = {bookId:book.id, stop:false}; btn.disabled = true;
+  const b = await makeFile({title:book.title, what:{bookId:book.id}, at:'bk-progress', job, on:() => !!BOOK && BOOK.book.id === book.id});
+  if (b){ if (BOOK && BOOK.book.id === b.id) BOOK.book.lastMadeAt = b.lastMadeAt; loadHome(); }
   MAKING = null; if (BOOK && isAudio()){ btn.disabled = false; refreshCount(true); }
 }
 
@@ -2086,8 +2115,9 @@ function renderAudioSettings(){
       <div class="btns" style="margin-top:6px"><button class="btn small ghost" data-l="voices">All ${esc(langName(l.code))} voices</button>${l.code === 'en' ? '' : '<button class="btn small ghost" data-l="remove">Remove</button>'}</div></div></details>`;
   }).join('');
   $('s-lang-add').innerHTML = '<option value="">Choose…</option>' + Object.entries(L).filter(([c]) => !langSet(c)).map(([c, x]) => `<option value="${c}">${esc(x.name)}</option>`).join('');
-  $('s-quick').innerHTML = voiceOptions({type:'phone', source:'phone', value:S.quickVoice, code:'en'});
-  renderLimits(); renderUsage(); renderPron(); renderApp();
+  const qt = typeOf(S.quickVoice) || 'phone'; $('s-qtype').innerHTML = typeOptions(qt, 'en'); $('s-quick').innerHTML = voiceOptions({type:qt, source:qt === 'phone' ? 'phone' : 'cloud', value:S.quickVoice, code:'en'});
+  $('s-quick-hint').textContent = qt === 'phone' ? 'The StuSend Audio app on your phone makes these. Always free.' : `Made by the website and downloaded straight away, on any device. Uses your ${TYPES[qt].n} allowance.`;
+  renderLimits(); renderUsage(); renderWatch(); renderPron(); renderApp();
 }
 const accent = l => ({'en-GB':'British', 'en-US':'American', 'en-AU':'Australian', 'en-IN':'Indian', 'fr-FR':'France', 'fr-CA':'Canada', 'es-ES':'Spain', 'es-US':'United States', 'pt-PT':'Portugal', 'pt-BR':'Brazil', 'nl-NL':'Netherlands', 'nl-BE':'Belgium'})[l] || l;
 $('s-langs').addEventListener('change', async e => {
@@ -2105,7 +2135,8 @@ $('s-langs').addEventListener('click', async e => {
   else voiceSheet(code);
 });
 $('s-lang-add').onchange = () => { const c = $('s-lang-add').value; if (!c) return; AUDIO.settings.languages.push({code:c, locale:AUDIO.langs[c].locale, speed:1, main:'f'}); renderAudioSettings(); saveAudioSettings(); };
-$('s-quick').onchange = async () => { let v = $('s-quick').value || null; if (v === '__more'){ v = await pickVoice({title:'Quick audio voice', type:'phone', code:'en', fixed:true}); if (v === undefined) return renderAudioSettings(); } AUDIO.settings.quickVoice = v; renderAudioSettings(); saveAudioSettings(); };
+$('s-quick').onchange = async () => { let v = $('s-quick').value || null; if (v === '__more'){ v = await pickVoice({title:'Quick audio voice', type:$('s-qtype').value, code:'en'}); if (v === undefined) return renderAudioSettings(); } AUDIO.settings.quickVoice = v; renderAudioSettings(); saveAudioSettings(); };
+$('s-qtype').onchange = () => { const t = $('s-qtype').value, S = AUDIO.settings; S.quickVoice = retyped(t, S.quickVoice); renderAudioSettings(); saveAudioSettings(); };
 $('s-type').onchange = () => { AUDIO.settings.type = $('s-type').value; renderAudioSettings(); saveAudioSettings(); };
 // every voice for one language, one type at a time: star, note, hide, listen
 async function voiceSheet(code){
@@ -2146,18 +2177,68 @@ async function voiceSheet(code){
 
 /* ---------- allowance and spending ----------
    Google gives four free allowances a month, one for each kind of cloud voice. USAGE is how they stand; it comes with the home screen, so the banner can show anywhere. */
-let USAGE = null;
+let USAGE = null, bannerWas = '';
 const pct = n => `${n > 0 && n < .1 ? 'under 0.1' : String(Math.floor(n * 10) / 10)}%`;
 function setUsage(u){ USAGE = u || null; if (AUDIO && u) AUDIO.usage = u; renderBanner(); }
 function renderBanner(){
   const u = USAGE, f = n => n.toLocaleString('en-GB'), next = u && new Date(Number(u.month.slice(0, 4)), Number(u.month.slice(5)), 1).toLocaleDateString('en-GB', {day:'numeric', month:'long'}), closed = keep.get('banner', []);
   const list = u ? Object.entries(u.pots).filter(([k, p]) => p.state && !closed.includes(`${u.month} ${k} ${p.state}`)) : [];
-  $('banner').innerHTML = list.map(([k, p]) => `<div class="msg ${p.state === 'stop' ? 'err' : 'info'}"><span><b>${esc(p.name)}: ${pct(p.pc)} of this month’s free allowance used.</b> ${p.state === 'stop' ? `That’s past your ${pct(u.stop)} stop, so StuSend will ask before each job that uses them, until ${next}.` : `${f(Math.max(0, p.free - p.used))} characters are left. StuSend stops at ${pct(u.stop)}.`} <a href="#" data-allowance>See the allowance</a></span><button class="btn small ghost icon" data-close="${u.month} ${k} ${p.state}" aria-label="Close">✕</button></div>`).join('');
+  const html = newsBanner() + list.map(([k, p]) => `<div class="msg ${p.state === 'stop' ? 'err' : 'info'}"><span><b>${esc(p.name)}: ${pct(p.pc)} of this month’s free allowance used.</b> ${p.state === 'stop' ? `That’s past your ${pct(u.stop)} stop, so StuSend will ask before each job that uses them, until ${next}.` : `${f(Math.max(0, p.free - p.used))} characters are left. StuSend stops at ${pct(u.stop)}.`} <a href="#" data-allowance>See the allowance</a></span><button class="btn small ghost icon" data-close="${u.month} ${k} ${p.state}" aria-label="Close">✕</button></div>`).join('');
+  if (html !== bannerWas) $('banner').innerHTML = bannerWas = html;             // drawing it again would start the flashing again
 }
 $('banner').addEventListener('click', e => {
+  const n = e.target.closest('[data-news]'); if (n) return newsDone([n.dataset.news]);
+  const take = e.target.closest('[data-take]'); if (take) return takeFigures(take);
+  if (e.target.closest('[data-changes]')){ e.preventDefault(); openSetting('set-usage'); setTimeout(() => $('s-watch').scrollIntoView({behavior:'smooth', block:'start'}), 700); return; }
+  if (e.target.closest('[data-voices]')){ e.preventDefault(); return openSetting('set-voices'); }
   const x = e.target.closest('[data-close]');
   if (x){ keep.set('banner', [...keep.get('banner', []).filter(k => k.startsWith(USAGE.month)), x.dataset.close]); renderBanner(); }       // it comes back if things move on from warning to stopped
   if (e.target.closest('[data-allowance]')){ e.preventDefault(); openSetting('set-usage'); }
+});
+/* ---------- has Google changed anything? ----------
+   The server compares Google's prices, voices and Gemini models with last time, at most once a day; this asks it when StuSend is opened or come back to.
+   Anything new flashes at the top until it's closed, and stays listed in Settings. */
+let WATCH = null, watchAt = 0;
+const FLASHED = new Set(), openNews = () => WATCH ? WATCH.news.filter(n => !n.closed) : [], PRICES = 'https://cloud.google.com/text-to-speech/pricing';
+async function watchGoogle(force){
+  if (!force && Date.now() - watchAt < 3 * 3600e3) return;
+  watchAt = Date.now();
+  try { WATCH = await call('audio', {action:'watch', force:!!force}); } catch(e){ if (force) throw e; return; }
+  renderBanner(); renderWatch();
+  const now = openNews().map(n => n.id); setTimeout(() => { now.forEach(id => FLASHED.add(id)); renderBanner(); }, 2600);
+}
+// new figures that StuSend isn't using yet
+const untaken = n => !!n.set && !!USAGE && Object.entries(n.set).some(([k, x]) => { const p = USAGE.pots[k]; return p && (p.free !== x.free || p.usd !== x.usd); });
+function newsBanner(){
+  const list = openNews(), more = list.length - 3;
+  return (WATCH && WATCH.stale ? '<div class="msg err"><span><b>StuSend hasn’t been able to check Google’s prices or voices for two weeks.</b> They may have changed. <a href="#" data-changes>See why</a></span></div>' : '') +
+    list.slice(0, 3).map(n => `<div class="msg ${n.bad ? 'err' : 'info'}${FLASHED.has(n.id) ? '' : ' flash'}"><span><b>${esc(n.title)}</b><br>${esc(n.text)}${untaken(n) ? ' StuSend goes on using the old figures until you change them.' : ''}<span class="acts">${untaken(n) ? `<button class="btn small" data-take="${n.id}">Use the new figures</button>` : ''}${n.link === 'prices' ? `<a href="${PRICES}" target="_blank" rel="noopener">Google’s price page</a>` : n.link === 'voices' ? '<a href="#" data-voices>Voices and languages</a>' : ''}</span></span><button class="btn small ghost icon" data-news="${n.id}" aria-label="Close">✕</button></div>`).join('') +
+    (more > 0 ? `<div class="msg info"><span>${more === 1 ? 'One more change' : `${more} more changes`} at Google. <a href="#" data-changes>See ${more === 1 ? 'it' : 'them'} in Settings</a></span></div>` : '');
+}
+function newsDone(ids){
+  WATCH.news.forEach(n => { if (ids.includes(n.id)) n.closed = true; }); renderBanner(); renderWatch();
+  return call('audio', {action:'closeNews', ids}).catch(() => {});
+}
+// Google's new free limit and price go into Settings, as "Fill in from Google" would do
+async function takeFigures(b){
+  const n = WATCH.news.find(x => x.id === b.dataset.take); busy(b, true, 'Saving…');
+  try {
+    await loadAudio(); for (const [k, x] of Object.entries(n.set)) Object.assign(AUDIO.settings.allowance.pots[k], x);
+    const s = await call('audio', {action:'saveSettings', settings:AUDIO.settings}); setUsage(s.usage); renderAudioSettings(); await newsDone([n.id]); toast('StuSend is using Google’s new figures.');
+  } catch(e){ busy(b, false); toast(errText(e)); }
+}
+function renderWatch(){
+  const W = WATCH, last = W && Math.min(...['prices', 'voices'].map(k => W.ok[k] || 0)), bad = W ? Object.entries(W.err) : [], name = {prices:'Prices', voices:'Voices', gemini:'Gemini models'};
+  $('s-watch').innerHTML = `<h2 style="margin-top:20px">Changes at Google</h2><p class="hint" style="margin-top:0">Once a day, when you open StuSend, it checks Google’s prices and free limits, the voices in your languages, and the Gemini models your AI commands can use. If something has changed, a banner flashes at the top.</p>` +
+    (!W ? '' : `<p class="hint">${last ? `Last checked on ${whenAt(last)}.` : 'Not checked yet.'}${last && !W.news.length ? ` Nothing has changed since it started, on ${day(W.since)}.` : ''}</p>` + (bad.length ? `<div class="msg err">${bad.map(([k, e]) => `<b>${name[k]}:</b> ${esc(e)}`).join('<br>')}<br>StuSend will keep trying.</div>` : '') +
+      (W.news.length ? `<div class="ulog">${W.news.map(n => `<div class="field"><span>${esc(n.title)}<span class="ps" style="display:block">${esc(n.text)}</span></span><span class="ps" style="flex:none">${day(n.at)}</span></div>`).join('')}</div>` : '')) +
+    '<div class="btns" style="margin-top:10px"><button class="btn small ghost" id="s-watch-now">Check now</button></div><div id="s-watch-msg"></div>';
+}
+$('s-watch').addEventListener('click', async e => {
+  const b = e.target.closest('#s-watch-now'); if (!b) return; busy(b, true, 'Asking Google…');
+  const was = new Set((WATCH ? WATCH.news : []).map(n => n.id));
+  try { await watchGoogle(true); const n = WATCH.news.filter(x => !was.has(x.id)).length; if (!Object.keys(WATCH.err).length) show('s-watch-msg', 'ok', n ? `${n === 1 ? 'One change' : `${n} changes`} found, listed above.` : 'Nothing has changed since the last check.'); }
+  catch(x){ busy(b, false); show('s-watch-msg', 'err', errHtml(x)); }
 });
 // Google's own figures. Cost comes by way of StuSchedule's spending guard; characters from Google's billing export, once it's switched on
 let GOOG = null;
@@ -2228,6 +2309,7 @@ $('s-prices').onclick = async () => {
     for (const [k, n] of Object.entries(r.pots)) Object.assign(A.pots[k], n);
     if (r.rate) A.rate = r.rate; A.checked = r.checked;
     const s = await call('audio', {action:'saveSettings', settings:AUDIO.settings}); setUsage(s.usage); b.blur(); renderLimits(); renderUsage();
+    const done = openNews().filter(n => n.set && !untaken(n)).map(n => n.id); if (done.length) newsDone(done);
     show('s-prices-msg', r.missing.length ? 'info' : 'ok', (was.length ? `Updated from Google.<br>${was.map(esc).join('<br>')}` : 'Checked with Google. The limits and prices haven’t changed.') + (r.missing.length ? `<br>Google’s list had nothing for ${esc(r.missing.join(' or '))}, so check that on its price page.` : ''));
   } catch(e){ show('s-prices-msg', 'err', errHtml(e)); }
   busy(b, false);

@@ -38,4 +38,6 @@ async function check(now = Date.now()){
   const sku = gbp.find(s => s.skuId === POTS.hd.sku), rate = sku && Number(((sku.pricingInfo || []).at(-1) || {}).currencyConversionRate);
   return {pots, rate:rate > 0 ? round(rate, 1e4) : null, checked:now, missing};
 }
-module.exports = {check, read};
+// everything on the list, for lib/watch.js → {id:{name, free, usd}}, with no figures if they don't look the way they should
+async function skus(now = Date.now()){ return Object.fromEntries((await list('USD')).map(s => [s.skuId, Object.assign({name:s.description || '', free:null, usd:null}, read(s, now))])); }
+module.exports = {check, read, skus};

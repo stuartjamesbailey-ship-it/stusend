@@ -13,13 +13,15 @@ let mailFails = null;
 mail.sendToKindle = async (creds, m) => { if (mailFails){ const X = require('../functions/lib/extract'); throw new X.UserError(mailFails); } sent.push(m); };
 const TTS = require('../functions/lib/tts');
 const wav = sec => { const n = 24000 * sec | 0, b = Buffer.alloc(44 + n * 2); b.write('RIFF', 0); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.write('data', 36); b.writeUInt32LE(n * 2, 40); return b; };
-const asked = []; let googleFails = false;
+const asked = []; let googleFails = false, models = ['gemini-flash-latest', 'gemini-flash-lite-latest', 'gemini-3.8-flash', 'gemini-3.8-pro', 'gemini-3.8-flash-preview-12-2026'];
+const voicesAre = {now:[{name:'en-GB-Chirp3-HD-Kore', ssmlGender:'FEMALE'}, {name:'en-GB-Studio-B', ssmlGender:'MALE'}, {name:'en-US-Studio-MultiSpeaker', ssmlGender:'MALE'}, {name:'en-GB-News-G', ssmlGender:'MALE'}, {name:'fr-FR-Wavenet-A', ssmlGender:'FEMALE'}]};
 TTS.deps.token = async () => 'token';
 TTS.deps.fetch = async (url, o) => {
   if (url.startsWith('https://bigquery.googleapis.com/')) return BQ.answer(url, o);
   if (url.startsWith('https://cloudbilling.googleapis.com/')) return P.answer(url);
   if (googleFails) return {ok:false, status:400, json:async () => ({error:{message:'nope'}})};
-  if (url.endsWith('/voices')) return {ok:true, json:async () => ({voices:[{name:'en-GB-Chirp3-HD-Kore', ssmlGender:'FEMALE'}, {name:'en-GB-Studio-B', ssmlGender:'MALE'}, {name:'en-US-Studio-MultiSpeaker', ssmlGender:'MALE'}, {name:'en-GB-News-G', ssmlGender:'MALE'}, {name:'fr-FR-Wavenet-A', ssmlGender:'FEMALE'}]})};
+  if (url.startsWith('https://generativelanguage.googleapis.com/v1beta/models?')) return /^good/.test(o.headers['x-goog-api-key']) ? {ok:true, json:async () => ({models:models.map(m => ({name:'models/' + m, displayName:m.replace(/-/g, ' ').replace('gemini', 'Gemini')}))})} : {ok:false, status:400, json:async () => ({error:{message:'API key not valid'}})};
+  if (url.endsWith('/voices')) return {ok:true, json:async () => ({voices:voicesAre.now})};
   const b = JSON.parse(o.body); asked.push(b);
   return {ok:true, json:async () => ({audioContent:wav(b.input.text.length / 15).toString('base64')})};
 };
@@ -503,4 +505,54 @@ test('the default type of voice: what new audio books start with, and which allo
   assert.equal((await books('duplicate', {bookId:b.id, type:'audio'})).audio.source, 'cloud');
   assert.equal((await books('set', {bookId:b.id, type:'audio'})).audio.source, 'cloud'); await books('set', {bookId:b.id, audio:{source:'phone'}}); await books('set', {bookId:b.id, type:'text'});
   assert.equal((await books('set', {bookId:b.id, type:'audio'})).audio.source, 'phone');
+});
+
+test('Quick audio with one of Google’s voices is made by the website, not the phone', async () => {
+  const save = async v => audio('saveSettings', {settings:Object.assign((await audio('settings')).settings, {quickVoice:v})});
+  const en = await books('addPage', Object.assign({bookId:'inbox'}, page('Quick two', '<p>This is an ordinary English page about the weather and the trains.</p>'))), it = await books('addPage', Object.assign({bookId:'inbox'}, page('Italiano', '<p>Il treno parte dalla stazione alle nove e mezza e arriva prima di pranzo.</p>')));
+  const waiting = async () => (await audio('jobs')).filter(j => j.pageId === en.pageId && j.status === 'queued').length;
+  await save(null); const j = (await audio('queue', {kind:'quick', pageId:en.pageId})).job; assert.equal(j.status, 'queued'); assert.equal(await waiting(), 1);
+  await save('cloud:@f.hd'); const r = await audio('queue', {kind:'quick', pageId:en.pageId}); assert.deepEqual(r, {here:true, pageId:en.pageId, title:'Quick two'}); assert.equal(await waiting(), 0, 'the phone needn’t make it as well');
+  const s = await audio('script', {pageId:en.pageId}); assert.ok(s.files[0].items.length === 2 && s.files[0].items.every(i => i.engine === 'cloud' && i.name === 'en-GB-Chirp3-HD-Kore')); assert.deepEqual(Object.keys(s.total.cloud), ['hd']);
+  await audio('made', {pageId:en.pageId}); assert.ok((await books('home')).pages.find(p => p.id === en.pageId).madeAt);
+  await save('cloud:en-GB-Studio-B'); assert.equal((await audio('script', {pageId:en.pageId})).files[0].items[0].name, 'en-GB-Studio-B');
+  // still English only, unless you say otherwise
+  assert.equal((await audio('queue', {kind:'quick', pageId:it.pageId})).language, 'Italian'); assert.equal((await audio('queue', {kind:'quick', pageId:it.pageId, force:true})).here, true); await save(null);
+});
+
+test('changes at Google: noticed once, and only when they’re real', async () => {
+  const HOUR = 3600e3, key = `${U}/watch/google`, was = P.skus, voices = voicesAre.now, had = models, later = h => { const w = F.store.get(key); w.next = 0; for (const k of Object.keys(w.gone)) w.gone[k] -= h * HOUR; }, look = async (h = 0) => { later(h); return audio('watch'); }, titles = w => w.news.filter(n => !n.closed).map(n => n.title);
+  const S0 = (await audio('settings')).settings; await audio('saveSettings', {settings:Object.assign({}, S0, {languages:[{code:'en', locale:'en-GB', studioM:'cloud:en-GB-Studio-B'}, {code:'fr', locale:'fr-FR'}], starred:[]})});
+  await F.db.doc('stusend/secrets/users/u1').set({geminiKey:'good-key'}, {merge:true});
+  // the first look is only remembered, and Google isn't asked again the same day
+  let w = await audio('watch'); assert.deepEqual([w.news, Object.keys(w.ok).sort(), w.err, w.stale], [[], ['gemini', 'prices', 'voices'], {}, false]); assert.ok(w.next > Date.now() + 19 * HOUR);
+  let n = P.asked.length; await audio('watch'); assert.equal(P.asked.length, n); await audio('watch', {force:true}); assert.equal(P.asked.length, n + 1); assert.deepEqual(titles(await look()), []);
+  // prices and limits
+  P.skus = Object.assign({}, was, {'F977-2280-6F1B':['Count of characters for Chirp3-HD voices', 5e5, 32.5], 'A247-37D7-C094':['Count of characters for Chirp Voice Cloning', 0, 70], 'AAAA-BBBB-CCCC':['Count of characters for Chirp 4 HD voices', 1e6, 40]});
+  w = await look(); assert.deepEqual(titles(w), ['Natural voices: Google has changed the free limit and the price', 'New on Google’s price list: Chirp 4 HD voices']);
+  assert.deepEqual([w.news[0].text, w.news[0].bad, w.news[0].set], ['500,000 free characters a month, was 1,000,000. After that, $32.50 a million, was $30.', true, {hd:{free:5e5, usd:32.5}}]); assert.match(w.news[1].text, /^1,000,000 free a month, then \$40 per million\./);
+  assert.equal((await audio('settings')).settings.allowance.pots.hd.free, 1e6, 'your own figures are left for you to change'); assert.equal((await look()).news.length, 2, 'said once');
+  w = await audio('closeNews', {ids:w.news.map(x => x.id)}); assert.deepEqual([titles(w), w.news.length], [[], 2]);
+  // voices: new ones, a new type in a language, and a type StuSend doesn't know
+  voicesAre.now = [...voices, {name:'en-GB-Chirp3-HD-Puck', ssmlGender:'MALE'}, {name:'fr-FR-Studio-A', ssmlGender:'FEMALE'}, {name:'de-DE-Studio-B', ssmlGender:'MALE'}, {name:'en-GB-Chirp4-HD-Kore', ssmlGender:'FEMALE'}];
+  assert.deepEqual(titles(w = await look()), ['New type of voice from Google: Chirp4-HD', 'A new Natural voice in English', 'Google now has Studio voices in French']); await audio('closeNews', {ids:w.news.map(x => x.id)});
+  // something missing for a moment isn't news; missing half a day later, it is
+  const less = voicesAre.now.filter(v => !/en-GB-(Studio-B|Chirp3-HD-Puck)/.test(v.name)), all = voicesAre.now; voicesAre.now = less; assert.deepEqual(titles(await look()), []); voicesAre.now = all; assert.deepEqual(titles(await look(13)), []); assert.deepEqual(F.store.get(key).gone, {});
+  voicesAre.now = less; assert.deepEqual(titles(await look()), []); assert.deepEqual(titles(await look(2)), []); w = await look(13); assert.deepEqual(titles(w), ['Google has withdrawn Natural Puck and Studio B in English']); assert.match(w.news[0].text, /^Studio B is in your defaults or starred voices/); assert.equal(w.news[0].bad, true);
+  await audio('closeNews', {ids:[w.news[0].id]}); assert.deepEqual(titles(await look(13)), []);
+  // a whole type going is one item, not one for each language
+  voicesAre.now = less.filter(v => !/Studio/.test(v.name)); await look(); w = await look(13); assert.deepEqual(titles(w), ['Google has withdrawn its Studio voices']); await audio('closeNews', {ids:[w.news[0].id]});
+  // a new language has nothing to compare with yet
+  await audio('saveSettings', {settings:Object.assign({}, (await audio('settings')).settings, {languages:[{code:'en', locale:'en-GB'}, {code:'fr', locale:'fr-FR'}, {code:'de', locale:'de-DE'}]})}); assert.deepEqual(titles(await look()), []);
+  // Gemini: new Flash models, but not previews or others; and the one that's used disappearing
+  models = [...had, 'gemini-3.9-flash', 'gemini-3.9-pro', 'gemini-3.9-flash-preview']; w = await look(); assert.deepEqual(titles(w), ['New Gemini model: Gemini 3.9 flash']); await audio('closeNews', {ids:[w.news[0].id]});
+  models = models.filter(m => m !== 'gemini-flash-latest' && m !== 'gemini-3.8-flash'); await look(); w = await look(13); assert.deepEqual(titles(w), ['Google has withdrawn Gemini flash latest']); await audio('closeNews', {ids:[w.news[0].id]});
+  // one of the charges vanishing from the list
+  P.skus = Object.assign({}, P.skus); delete P.skus['84AB-48C0-F9C3']; assert.deepEqual(titles(await look()), []); w = await look(13); assert.deepEqual(titles(w), ['Studio voices: no longer on Google’s price list']); await audio('closeNews', {ids:[w.news[0].id]});
+  // when Google can't be read it says so, tries again sooner, and eventually warns that no news means nothing
+  const err = console.error; console.error = () => {}; P.state = 'down'; await F.db.doc('stusend/secrets/users/u1').set({geminiKey:'bad'}, {merge:true}); w = await look(); console.error = err;
+  assert.match(w.err.prices, /couldn’t be read/); assert.match(w.err.gemini, /key/); assert.deepEqual([w.stale, w.next < Date.now() + 3 * HOUR, titles(w)], [false, true, []]);
+  const rec = F.store.get(key); rec.ok.prices -= 15 * 24 * HOUR; rec.since -= 20 * 24 * HOUR; rec.next = Date.now() + HOUR; assert.equal((await audio('watch')).stale, true); P.state = 'ok'; await F.db.doc('stusend/secrets/users/u1').set({geminiKey:null}, {merge:true});
+  w = await look(); assert.deepEqual([w.err, 'gemini' in w.ok, w.stale, titles(w)], [{}, false, false, []]);
+  P.skus = was; voicesAre.now = voices; models = had; F.store.delete(key); await audio('saveSettings', {settings:S0});
 });

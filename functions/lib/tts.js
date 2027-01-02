@@ -38,12 +38,14 @@ async function google(path, body, tries = 3){
 const sampleUrl = name => `https://docs.cloud.google.com/static/text-to-speech/docs/audio/${name}.wav`;
 
 let voiceCache = null;
-// → [{name, locale, gender, tier, label}], leaving out the special-purpose ones. tier is the pot it uses (lib/allowance.js)
-async function listVoices(){
-  if (voiceCache && Date.now() - voiceCache.at < 12 * 3600e3) return voiceCache.list;
+// → {list:[{name, locale, gender, tier, label}], families:{'Chirp3-HD':how many, …}}. list leaves out the special-purpose ones; tier is the pot a voice uses
+// (lib/allowance.js). families counts every type Google has, including any StuSend doesn't know. fresh: ask again, even if it was asked lately
+async function voiceList(fresh){
+  if (!fresh && voiceCache && Date.now() - voiceCache.at < 12 * 3600e3) return voiceCache;
   const j = await google('voices');
-  const list = [];
+  const list = [], families = {};
   for (const v of j.voices || []){
+    const f = /^[a-z]{2,3}-[A-Za-z0-9]{2,4}-(.+)-[^-]+$/.exec(v.name); if (f) families[f[1]] = (families[f[1]] || 0) + 1;
     if (!/^[a-z]{2,3}-[A-Z]{2}-(Chirp3-HD|Studio|Neural2|Wavenet|Standard)-/.test(v.name) || /MultiSpeaker/i.test(v.name)) continue;
     const m = /^([a-z]{2,3}-[A-Z]{2})-(.+?)-([^-]+)$/.exec(v.name), tier = cloudTier(v.name);
     const kind = {'Chirp3-HD':'', Studio:'Studio ', Neural2:'Neural ', Wavenet:'WaveNet ', Standard:'Standard '}[m[2]] ?? '';
@@ -51,9 +53,9 @@ async function listVoices(){
   }
   const order = {hd:0, studio:1, neural:2, basic:3};
   list.sort((a, b) => a.locale.localeCompare(b.locale) || order[a.tier] - order[b.tier] || a.label.localeCompare(b.label));
-  voiceCache = {at:Date.now(), list};
-  return list;
+  return voiceCache = {at:Date.now(), list, families};
 }
+const listVoices = async () => (await voiceList()).list;
 
 // The audio inside a WAV file, as 16-bit samples
 function wavSamples(buf){
@@ -113,4 +115,4 @@ async function readAloud(items, onRead){
   return {mp3, starts, ms:Math.floor(mp3.length / FRAME_BYTES) * FRAME_MS};
 }
 
-module.exports = {sampleUrl, monthKey, listVoices, readAloud, wavSamples, deps, RATE, FRAME_BYTES, FRAME_MS, FRAME_SAMPLES};
+module.exports = {sampleUrl, monthKey, listVoices, voiceList, readAloud, wavSamples, deps, RATE, FRAME_BYTES, FRAME_MS, FRAME_SAMPLES};

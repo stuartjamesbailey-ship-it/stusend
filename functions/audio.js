@@ -7,6 +7,7 @@ const SP = require('./lib/speech');
 const TTS = require('./lib/tts');
 const AL = require('./lib/allowance');
 const PR = require('./lib/prices');
+const WA = require('./lib/watch');
 const {figures} = require('./lib/google-figures');
 
 const CODE_LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -15,10 +16,11 @@ const PAIR_MINUTES = 15, ALLOW_DAYS = 7;
 module.exports = ({db, FieldValue, call, onRequest, settingsRef, booksCol, pagesCol, keysCol, keyHash, isAllowed, helpers}) => {
   const jobsCol = uid => db.collection(`stusend/data/users/${uid}/jobs`);
   const usageRef = uid => db.doc(`stusend/data/users/${uid}/usage/${TTS.monthKey()}`);
+  const watchRef = uid => db.doc(`stusend/data/users/${uid}/watch/google`);
   const allowCol = uid => db.collection(`stusend/data/users/${uid}/allow`);
   const pairCol = () => db.collection('stusend/pair/items');
   const NOW = () => FieldValue.serverTimestamp();
-  const {getBook, fullPages, loadPage, bookOut, bookAudio, ungz, millis, cleanVoice, cleanBoxes, boxesIn, packBoxes, pageRecord, sanitise} = helpers;
+  const {getBook, fullPages, loadPage, bookOut, bookAudio, ungz, millis, cleanVoice, cleanBoxes, boxesIn, packBoxes, pageRecord, sanitise, geminiKey} = helpers;
 
   async function state(uid){
     const s = await settingsRef(uid).get(), st = s.exists ? s.data() : {};
@@ -132,12 +134,17 @@ module.exports = ({db, FieldValue, call, onRequest, settingsRef, booksCol, pages
   async function queue(uid, d){
     let rec;
     if (d.kind === 'quick'){
-      const bookId = String(d.bookId || 'inbox'), {pref, data} = await loadPage(uid, bookId, d.pageId);
+      const bookId = String(d.bookId || 'inbox'), {pref, data} = await loadPage(uid, bookId, d.pageId), {settings} = await state(uid);
       if (!d.force){
         // Quick audio only reads English; anything else needs an audio book, where the voices can be chosen
-        const {settings} = await state(uid), known = [...new Set(['en', ...settings.languages.map(l => l.code), 'fr', 'it', 'es', 'de', 'pt'])];
+        const known = [...new Set(['en', ...settings.languages.map(l => l.code), 'fr', 'it', 'es', 'de', 'pt'])];
         const text = SP.paragraphs(ungz(data.htmlGz)).map(p => p.t).join('\n').slice(0, 6000), lang = text.length < 60 ? 'en' : SP.detect(text, known, 'en');
         if (lang !== 'en') return {notEnglish:true, language:SP.LANGS[lang].name, title:data.title};
+      }
+      if (quickSource(settings) === 'cloud'){
+        // the website makes this one itself, so there's nothing for the phone to do
+        await dropJobs(uid, j => j.kind === 'quick' && j.pageId === pref.id);
+        return {here:true, pageId:pref.id, title:data.title};
       }
       rec = {kind:'quick', bookId, pageId:pref.id, title:data.title};
     } else {
@@ -149,14 +156,20 @@ module.exports = ({db, FieldValue, call, onRequest, settingsRef, booksCol, pages
     const ref = await jobsCol(uid).add(Object.assign(rec, {status:'queued', at:NOW()}));
     return {ok:true, job:jobOut(await ref.get()), connected:!!(await state(uid)).phoneApp};
   }
+  /* Quick audio: one page in English, by whichever type of voice is chosen for it in Settings. Phone voices go through the queue; the others are made by
+     the website. A job already in the queue stays with the phone, even if that choice has changed since. */
+  const quickSource = settings => settings.quickVoice && SP.typeOf(settings.quickVoice) !== 'phone' ? 'cloud' : 'phone';
+  async function quickScript(uid, bookId, pageId, source){
+    const st = await state(uid), [{pref, data}, cloudVoices] = await Promise.all([loadPage(uid, bookId, pageId), cloudList(source)]);
+    const page = {id:pref.id, title:data.title, lang:'en', audio:{}, html:ungz(data.htmlGz)};
+    return SP.buildScript({title:data.title, audio:{}}, [page], st.settings, {phoneVoices:st.phoneVoices, cloudVoices, quick:source});
+  }
   async function jobScript(uid, id){
     const s = await jobsCol(uid).doc(String(id)).get();
     if (!s.exists) throw new X.UserError('That’s no longer waiting to be made.');
     const j = s.data();
     if (j.kind === 'book') return (await bookScript(uid, j.bookId)).script;
-    const st = await state(uid), {pref, data} = await loadPage(uid, j.bookId, j.pageId);
-    const page = {id:pref.id, title:data.title, lang:'en', audio:{}, html:ungz(data.htmlGz)};
-    return SP.buildScript({title:data.title, audio:{}}, [page], st.settings, {phoneVoices:st.phoneVoices, quick:true});
+    return quickScript(uid, j.bookId, j.pageId, 'phone');
   }
   async function jobStatus(uid, d){
     const ref = jobsCol(uid).doc(String(d.id)), s = await ref.get();
@@ -169,6 +182,25 @@ module.exports = ({db, FieldValue, call, onRequest, settingsRef, booksCol, pages
       await target.update(j.kind === 'book' ? {lastMadeAt:NOW()} : {madeAt:NOW()}).catch(() => {});
     }
     return {ok:true};
+  }
+
+  /* ---------- has Google changed anything? ----------
+     Asked each time StuSend is opened, but Google's only looked at once a day (or when force is set). See lib/watch.js */
+  async function watch(uid, force){
+    const ref = watchRef(uid), now = Date.now();
+    const {w, skip} = await db.runTransaction(async t => {
+      const s = await t.get(ref), w = s.exists ? s.data() : null;
+      if (w && (now - (w.trying || 0) < 60e3 || (!force && now < (w.next || 0)))) return {w, skip:true};            // trying: another device is in the middle of it
+      t.set(ref, {trying:now}, {merge:true}); return {w};
+    });
+    if (skip) return WA.out(w);
+    const [{settings}, key] = await Promise.all([state(uid), geminiKey(uid)]), r = await WA.check({was:w, settings, geminiKey:key, now});
+    await ref.set(r);
+    return WA.out(r);
+  }
+  async function closeNews(uid, ids){
+    const ref = watchRef(uid), list = (Array.isArray(ids) ? ids : []).map(String);
+    return db.runTransaction(async t => { const s = await t.get(ref); if (!s.exists) return WA.out({}); const news = (s.data().news || []).map(n => list.includes(n.id) ? Object.assign({}, n, {closed:true}) : n); t.update(ref, {news}); return WA.out(Object.assign({}, s.data(), {news})); });
   }
 
   /* ---------- settings ---------- */
@@ -204,6 +236,8 @@ module.exports = ({db, FieldValue, call, onRequest, settingsRef, booksCol, pages
       case 'usage': return usage(uid);
       case 'google': return figures(db, uid);
       case 'prices': return PR.check();
+      case 'watch': return watch(uid, !!d.force);
+      case 'closeNews': return closeNews(uid, d.ids);
       case 'quote': {
         // what a job would do to the pots. allow: the override's been pressed, so let this one job through
         const need = await needs(uid, d), {settings} = await state(uid), u = await usage(uid, settings), cost = AL.quote(u.used, need, settings.allowance);
@@ -215,6 +249,7 @@ module.exports = ({db, FieldValue, call, onRequest, settingsRef, booksCol, pages
         return {total:script.total, pages:script.pages, chapters:script.chapters, files:script.files.length, usage:u, cost:AL.quote(u.used, script.total.cloud, settings.allowance)};
       }
       case 'script': {
+        if (d.pageId){ const s = await quickScript(uid, 'inbox', d.pageId, 'cloud'); return {files:s.files, total:s.total}; }
         const {book, script} = await bookScript(uid, d.bookId);
         if (book.audio && book.audio.source !== 'cloud') throw new X.UserError('Books that use phone voices are made by the Android app.');
         return {files:script.files, total:script.total};
@@ -238,7 +273,10 @@ module.exports = ({db, FieldValue, call, onRequest, settingsRef, booksCol, pages
         return onePage(uid, d.bookId, d.pageId);
       }
       case 'speak': { const r = await speak(uid, d.items, {allow:d.allow, sample:!!d.sample, title:d.title}); return {mp3:r.mp3.toString('base64'), starts:r.starts, ms:r.ms}; }
-      case 'made': { const {ref} = await getBook(uid, d.bookId); await ref.update({lastMadeAt:NOW()}); await allowDone(uid, d.allow); return bookOut(await ref.get()); }
+      case 'made': {
+        if (d.pageId){ await pagesCol(uid, 'inbox').doc(String(d.pageId)).update({madeAt:NOW()}).catch(() => {}); await allowDone(uid, d.allow); return {ok:true}; }
+        const {ref} = await getBook(uid, d.bookId); await ref.update({lastMadeAt:NOW()}); await allowDone(uid, d.allow); return bookOut(await ref.get());
+      }
       case 'queue': return queue(uid, d);
       case 'jobs': return listJobs(uid);
       case 'cancel': { await jobsCol(uid).doc(String(d.id)).delete(); return {ok:true}; }

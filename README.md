@@ -13,7 +13,9 @@ Turn web articles, pasted text and documents into something to read on a Kindle 
 
 **Settings**: Kindle and email, voices and languages (the default type, a male and a female default of every type for each language, star, hide, note, speed), the four free allowances and where to warn and stop, pronunciation, the Android app, things deleted in the last week, Gemini commands, web scrapers.
 
-**StuSend Audio** (`android/`) is a small companion app. Only an app can save audio in the phone's own voices, so the website queues the work and the app does it. Quick audio, and books using phone or mixed voices, are made there; cloud-only books are made in the browser.
+**StuSend Audio** (`android/`) is a small companion app. Only an app can save audio in the phone's own voices, so the website queues the work and the app does it. Books using phone or mixed voices are made there; cloud-only books are made in the browser. Quick audio is made in whichever fits the type of voice chosen for it in Settings.
+
+**Changes at Google**: when the website is opened, `lib/watch.js` compares Google's price list, its voices in your languages and its Gemini Flash models with last time, at most once a day. Anything new is shown in a banner until it's closed, and listed in Settings. Something that vanishes has to be missing twice, half a day apart. It's kept in `watch/google` beside the other data. Nothing is changed by itself: new limits and prices wait for a tap. Google doesn't publish Gemini's free limits, so those aren't covered. To see it locally, run `node test/local.js`, open the page, visit `/fake/news`, then reload.
 
 **The free allowance** is four separate monthly ones ("pots"), one for each of Google's billing codes: natural (Chirp 3 HD), studio, neural (Neural2) and basic (WaveNet and Standard together). `lib/allowance.js` has the sums. Each pot's free limit and price can be typed into Settings or filled in from Google's price list (`lib/prices.js`, the Cloud Billing Catalog). At one percentage a banner appears; at the other StuSend stops, and every job that would go past it has to be allowed. The override leaves a one-job allowance in `…/allow/{id}`, for exactly as many characters as that job needs, which the server uses up as it reads.
 
@@ -50,6 +52,7 @@ functions/lib/speech.js  page → paragraphs → language and voice for each →
 functions/lib/tts.js     Google Text-to-Speech → MP3
 functions/lib/allowance.js  the four free pots: limits, prices, and when to warn and stop
 functions/lib/prices.js  fetches those limits and prices from Google
+functions/lib/watch.js   has Google changed its prices, voices or Gemini models?
 functions/lib/extract.js link / text / file → clean article HTML
 functions/lib/scrape.js  the web scrapers
 functions/lib/epub.js    article HTML → EPUB (pictures via sharp)

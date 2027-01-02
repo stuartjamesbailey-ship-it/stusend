@@ -416,8 +416,9 @@ function tally(items){
   return s;
 }
 
+// quick: 'phone' or 'cloud', for Quick audio: one page, all in English, in the voice chosen for that
 function buildScript(book, pages, settings, {phoneVoices, cloudVoices, quick} = {}){
-  const a = book.audio || {}, source = quick ? 'phone' : a.source || 'phone', gap = a.gap != null ? Number(a.gap) : .6, titles = a.titles !== false;
+  const a = book.audio || {}, source = quick || a.source || 'phone', gap = a.gap != null ? Number(a.gap) : .6, titles = a.titles !== false;
   const chapters = [{id:null, title:null}, ...(book.chapters || [])];
   const known = new Set(chapters.map(c => c.id));
   const item = (r, text, g, extra) => Object.assign({engine:engineOf(r.voice), name:nameOf(r.voice), locale:r.locale, lang:r.lang, speed:r.speed, text, gap:g}, extra);

@@ -102,4 +102,4 @@ async function tidy(key, {html, title, feature}){
   throw new UserError(`None of the Gemini models StuSend knows about are available to your key${last && last.error ? ` (${last.error.message})` : ''}.`);
 }
 
-module.exports = {tidy};
+module.exports = {tidy, MODELS};

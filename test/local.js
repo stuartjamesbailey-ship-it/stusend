@@ -16,7 +16,7 @@ TTS.deps.fetch = async (url, o) => {
   if (url.startsWith('https://cloudbilling.googleapis.com/')) return PL.answer(url);
   if (url.endsWith('/voices')){
     if (process.env.NO_API) return {ok:false, status:403, json:async () => ({error:{message:'Cloud Text-to-Speech API has not been used in project before or it is disabled.', details:[{reason:'SERVICE_DISABLED'}]}})};
-    return {ok:true, json:async () => ({voices:['en-GB', 'en-US', 'fr-FR', 'it-IT', 'es-ES'].flatMap(l => [...STARS.map((s, i) => ({name:`${l}-Chirp3-HD-${s}`, ssmlGender:i % 2 ? 'MALE' : 'FEMALE'})), ...['Wavenet-A', 'Wavenet-B', 'Standard-A', 'Standard-B', 'Neural2-A', 'Neural2-B', 'Neural2-C', ...(l === 'it-IT' ? [] : ['Studio-C', 'Studio-B'])].map(n => ({name:`${l}-${n}`, ssmlGender:n.endsWith('B') ? 'MALE' : 'FEMALE'}))])})};    // as at Google, there's no Italian studio voice
+    return {ok:true, json:async () => ({voices:['en-GB', 'en-US', 'fr-FR', 'it-IT', 'es-ES'].flatMap(l => [...STARS.map((s, i) => ({name:`${l}-Chirp3-HD-${s}`, ssmlGender:i % 2 ? 'MALE' : 'FEMALE'})), ...['Wavenet-A', 'Wavenet-B', 'Standard-A', 'Standard-B', 'Neural2-A', 'Neural2-B', 'Neural2-C', ...(l === 'it-IT' ? [] : ['Studio-C', 'Studio-B'])].map(n => ({name:`${l}-${n}`, ssmlGender:n.endsWith('B') ? 'MALE' : 'FEMALE'}))]).concat((global.extraVoices || []).map(name => ({name, ssmlGender:'FEMALE'})))})};    // as at Google, there's no Italian studio voice
   }
   const b = JSON.parse(o.body); global.asked.push(b); await new Promise(ok => setTimeout(ok, Number(process.env.SLOW) || 60));
   return {ok:true, json:async () => ({audioContent:wav(b.input.text.length / 15, 140 + b.voice.name.length * 4).toString('base64')})};
@@ -50,6 +50,10 @@ const server = http.createServer((req, res) => {
       await F.db.doc('users/u1/stuschedule/settings').set({billing:{on:1, limit:5}}); await F.db.doc('users/u1/stuschedule/billing').set({last:{at:Date.now() - 11 * 3600e3, cost:.12, limit:5, currency:'GBP', since:was + '-01T08:00:00Z', action:'none'}}); return res.end();
     }
     if (u.pathname === '/fake/spend'){ await F.db.doc(`stusend/data/users/u1/usage/${TTS.monthKey()}`).set(Object.fromEntries([...u.searchParams].map(([k, v]) => [k, Number(v)]))); return res.end(); }   // pretend this much has been used: /fake/spend?hd=900000&basic=5
+    if (u.pathname === '/fake/news'){                                         // Google changes a price and brings out some voices, and it's time to look again: /fake/news, then open the page
+      const ref = F.db.doc('stusend/data/users/u1/watch/google'), s = await ref.get(); if (s.exists) await ref.update({next:0});
+      PL.skus = Object.assign({}, PL.skus, {'F977-2280-6F1B':['Count of characters for Chirp3-HD voices', 5e5, 32.5], 'AAAA-BBBB-CCCC':['Count of characters for Chirp 4 HD voices', 1e6, 40]}); global.extraVoices = ['it-IT-Studio-A', 'en-GB-Chirp4-HD-Kore', 'en-GB-Neural2-D', 'en-GB-Neural2-F']; return res.end();
+    }
     if (u.pathname === '/fake/prices'){ PL.state = u.search.slice(1); return res.end(); }                        // Google's price list: ok, off or down
     if (u.pathname.startsWith('/fake/')){ res.setHeader('Content-Type', 'text/javascript'); return res.end(FAKE[u.pathname.slice(6)] || ''); }
     // a newer version of the Android app, for trying its own update button (android/try.sh)

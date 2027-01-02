@@ -358,7 +358,8 @@ async function listPages(uid, bookId){ const q = await pagesCol(uid, bookId).sel
 
 /* ---------- listening: see audio.js ---------- */
 const audio = require('./audio')({db, FieldValue, call, onRequest, settingsRef, booksCol, pagesCol, keysCol, keyHash, isAllowed,
-  helpers:{getBook, fullPages, loadPage, bookOut, bookAudio, ungz, millis, cleanVoice, cleanBoxes, boxesIn, packBoxes, pageRecord, sanitise:X.sanitise}});
+  helpers:{getBook, fullPages, loadPage, bookOut, bookAudio, ungz, millis, cleanVoice, cleanBoxes, boxesIn, packBoxes, pageRecord, sanitise:X.sanitise,
+    geminiKey:async uid => { const k = await secretRef(uid).get(); return (k.exists && k.data().geminiKey) || null; }}});
 
 const books = call({memory:'1GiB', timeoutSeconds:540}, async (d, user) => {
   const uid = user.uid;
